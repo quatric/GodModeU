@@ -524,9 +524,21 @@ static void fsa_start(void)
         Mocha_UnlockFSClientEx(fsa_client);
 }
 
+/* Counting free space can mean reading a drive's whole allocation bitmap, so it's only redone after a change. */
+static bool space_stale[DEV_COUNT];
+
+void vfs_space_changed(int dev)
+{
+    if (dev >= 0 && dev < DEV_COUNT)
+        space_stale[dev] = true;
+}
+
 void vfs_update_space(int dev)
 {
     vfs_dev *d = &g_devs[dev];
+    if (d->mounted && d->space_known && !space_stale[dev])
+        return;
+    space_stale[dev] = false;
     d->space_known = false;
     if (!d->mounted)
         return;
@@ -589,8 +601,9 @@ static void mount_all(void)
     mount_usb();
     mount_usb_extras();
     mount_internal();
+    /* Counted when a drive is opened, not for every drive at startup. */
     for (int i = 0; i < DEV_COUNT; i++)
-        vfs_update_space(i);
+        g_devs[i].space_known = false;
 }
 
 void vfs_init(void)
@@ -775,6 +788,7 @@ bool vfs_mkdir(const char *path)
     if (dev < 0 || arcfs_is_path(path) || !unlocked_for_write(path) || !to_real(path, real, sizeof(real)))
         return false;
     arcfs_flush();
+    vfs_space_changed(dev);
     return mkdir(real, 0777) == 0;
 }
 
@@ -785,6 +799,7 @@ bool vfs_remove(const char *path, bool is_dir)
     if (arcfs_is_path(path) || !unlocked_for_write(path) || !to_real(path, real, sizeof(real)))
         return false;
     arcfs_flush();
+    vfs_space_changed(vfs_dev_of(path));
     if (is_dir ? rmdir(real) == 0 : unlink(real) == 0)
         return true;
     /* FAT refuses to delete a read-only entry: make it writable and try again */
@@ -804,6 +819,7 @@ bool vfs_rename(const char *from, const char *to)
     if (!to_real(from, rf, sizeof(rf)) || !to_real(to, rt, sizeof(rt)))
         return false;
     arcfs_flush();
+    vfs_space_changed(a);
     return rename(rf, rt) == 0;
 }
 
@@ -841,6 +857,7 @@ bool vfs_open_write(vfs_file *f, const char *path)
     if (!to_real(path, real, sizeof(real)))
         return false;
     arcfs_flush();
+    vfs_space_changed(f->dev);
     f->fp = fopen(real, "wb");
     return f->fp != NULL;
 }

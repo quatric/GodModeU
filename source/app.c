@@ -1493,7 +1493,7 @@ static void actions_menu(void)
     case A_ALL:     select_all(true); break;
     case A_NONE:    select_all(false); break;
     case A_INVERT:  invert_marks(); break;
-    case A_REFRESH: vfs_update_space(dev); reload_keep(); break;
+    case A_REFRESH: vfs_space_changed(dev); vfs_update_space(dev); reload_keep(); break;
     }
 }
 
