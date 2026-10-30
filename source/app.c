@@ -154,6 +154,7 @@ static bool load_dir(const char *path, const char *select_name)
 {
     vfs_entry *list;
     int n;
+    vfs_refresh_space(vfs_dev_of(path));
     ui_busy_begin("Loading...");
     bool listed = vfs_list_visible(path, &list, &n);
     ui_busy_end();
@@ -1019,6 +1020,7 @@ static void do_mkdir(void)
     else if (!vfs_mkdir(dst))
         ui_message("ERROR", C_RED, g_write_err ? g_write_err : "Could not create the folder.");
     else {
+        vfs_space_changed(dev);
         vfs_update_space(dev);
         pride_check(name);
     }
@@ -1042,6 +1044,7 @@ static void do_mkfile(void)
     else if (!vfs_open_write(&f, dst) || !vfs_close_checked(&f))
         ui_message("ERROR", C_RED, g_write_err ? g_write_err : "Could not create the file.");
     else {
+        vfs_space_changed(dev);
         vfs_update_space(dev);
         pride_check(name);
     }
@@ -1501,7 +1504,7 @@ static void actions_menu(void)
 static void reload_keep_safe(void)
 {
     for (int i = 0; i < DEV_COUNT; i++)
-        vfs_update_space(i);
+        vfs_refresh_space(i);
     if (cwd[0])
         reload_keep();
 }

@@ -788,7 +788,7 @@ bool ops_paste(char **srcs, int n, bool cut, const char *dst_dir)
     finish();
 
     for (int i = 0; i < DEV_COUNT; i++)
-        vfs_update_space(i);
+        vfs_refresh_space(i);
     return all_ok && !X.cancelled;
 }
 
@@ -812,7 +812,7 @@ bool ops_copy_each(char **srcs, char **dst_dirs, int n, const char *title)
     finish();
 
     for (int i = 0; i < DEV_COUNT; i++)
-        vfs_update_space(i);
+        vfs_refresh_space(i);
     return all_ok && !X.cancelled;
 }
 
@@ -842,7 +842,7 @@ bool ops_delete(char **srcs, int n)
     finish();
 
     for (int i = 0; i < DEV_COUNT; i++)
-        vfs_update_space(i);
+        vfs_refresh_space(i);
     return ok && !X.cancelled;
 }
 
