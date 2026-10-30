@@ -375,7 +375,7 @@ static bool copy_file(const char *src, const char *dst)
             if (disc_src && input_cancel_held())
                 X.cancelled = true;
             else
-                fail(io_error("Read error", X.file_done), src);
+                fail(g_write_err ? g_write_err : io_error("Read error", X.file_done), src);
             ok = false;
             break;
         }

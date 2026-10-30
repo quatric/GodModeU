@@ -14,6 +14,7 @@
 
 #include "usbfat.h"
 #include "gmu_types.h"
+#include "rawguard.h"
 
 #define SECTOR    512
 #define DMA_ALIGN 0x40      /* FSA's raw I/O wants 64-byte-aligned buffers, as Dumpling uses */
@@ -24,10 +25,13 @@ typedef struct {
     FSAClientHandle client;
     int32_t handle;
     u8 *bounce;             /* MAX_IO sectors, for buffers FSA can't use directly */
+    RawGuard guard;
 } RawDisc;
 
 static bool raw_io(RawDisc *d, u8 *p, sec_t first, sec_t n, bool write)
 {
+    if (!rawguard_ok(&d->guard, d->client, d->handle, d->bounce))
+        return false;
     while (n) {
         sec_t chunk = n < MAX_IO ? n : MAX_IO;
         bool direct = ((uintptr_t)p & (DMA_ALIGN - 1)) == 0;
@@ -38,6 +42,8 @@ static bool raw_io(RawDisc *d, u8 *p, sec_t first, sec_t n, bool write)
                           : FSAEx_RawReadEx(d->client, io, SECTOR, chunk, first, d->handle);
         if (e < 0)
             return false;
+        if (write)
+            rawguard_wrote(&d->guard, io, first, chunk);
         if (!write && !direct)
             memcpy(p, io, chunk * SECTOR);
         p += chunk * SECTOR;
@@ -136,13 +142,15 @@ static int ext_version(const u8 *sb)
     return rd32le(sb + 0x5C) & 0x4 ? 3 : 2;
 }
 
-/* Finds the volume the way FatFs does (VBR at sector 0, else GPT basic data, else MBR), from GodModeWii. */
-static int volume_type(RawDisc *d, u8 *buf)
+/* Finds the volume the way FatFs does (VBR at sector 0, else GPT basic data, else MBR), from GodModeWii,
+ * and where it starts. */
+static int volume_type(RawDisc *d, u8 *buf, u32 *at)
 {
     static const u8 gpt_basic_data[16] = { 0xA2, 0xA0, 0xD0, 0xEB, 0xE5, 0xB9, 0x33, 0x44,
                                            0x87, 0xC0, 0x68, 0xB6, 0xB7, 0x26, 0x99, 0xC7 };
     u32 start[128];
     int n = 0;
+    *at = 0;
     if (!raw_io(d, buf, 0, 1, false))
         return VOL_NONE;
     if (!memcmp(buf + 3, "EXFAT   ", 8))
@@ -169,11 +177,13 @@ static int volume_type(RawDisc *d, u8 *buf)
     for (int i = 0; i < n; i++) {
         if (!start[i] || !raw_io(d, buf, start[i], 1, false))
             continue;
+        *at = start[i];
         if (!memcmp(buf + 3, "EXFAT   ", 8))
             return VOL_EXFAT;
         if (is_fat_vbr(buf))
             return VOL_FAT;
     }
+    *at = 0;
     return VOL_NONE;
 }
 
@@ -209,8 +219,8 @@ int usbfat_mount_dev(FSAClientHandle client, const char *dev, const char *name, 
     if (!d)
         return USBFAT_NONE;
     /* FatFs mounts lazily and would accept anything, so only drives with a FAT or exFAT volume go on. */
-    u32 start = 0;
-    int type = volume_type(d, d->bounce), ext = 0;
+    u32 start = 0, vbr;
+    int type = volume_type(d, d->bounce, &vbr), ext = 0;
     if (type == VOL_NONE && find_ext(d, d->bounce, &start)) {
         type = VOL_EXT;
         ext = ext_version(d->bounce);
@@ -225,6 +235,8 @@ int usbfat_mount_dev(FSAClientHandle client, const char *dev, const char *name, 
     /* ext is read-only: the disc refuses writes, and the driver mounts without journal replay. */
     if (type == VOL_EXT)
         d->base.features &= ~FEATURE_MEDIUM_CANWRITE;
+    /* An ext volume's first sector may be blank; its superblock holds the UUID. */
+    rawguard_arm(&d->guard, client, d->handle, type == VOL_EXT ? start + 2 : vbr, d->bounce);
 
     /* The cache takes over the raw disc and destroys it with the volume. */
     DvmDisc *disc = dvmDiscCacheCreate(&d->base, 8, 64);
@@ -322,6 +334,7 @@ bool usbfat_mount_part(FSAClientHandle client, int slot, u32 start, const char *
     RawDisc *d = open_raw(client, slot);
     if (!d)
         return false;
+    rawguard_arm(&d->guard, client, d->handle, start, d->bounce);
     DvmDisc *disc = dvmDiscCacheCreate(&d->base, 8, 64);
     if (!dvmMountVolume(name, disc, start, "vfat")) {
         disc->vt->destroy(disc);
