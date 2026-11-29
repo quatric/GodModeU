@@ -451,3 +451,11 @@ GodModeU stands on a lot of other people's work. Thank you!
 * [GodMode9](https://github.com/d0k3/GodMode9) (d0k3) and [GodMode9i](https://github.com/DS-Homebrew/GodMode9i) (DS-Homebrew): the look, feel and workflow, and the write permission colours
 * MoonCalc and Morning Timer (for MoonShell): the calculator and the alarm
 * [WiiXplorer](https://github.com/niuus/wiixplorer) (Dimok, niuus and contributors): the file manager reference
+
+
+---
+
+## Contact
+
+- Email: quatricsoftware@gmail.com
+- Discord: https://discord.gg/GDsUqK498S
