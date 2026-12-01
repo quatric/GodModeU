@@ -773,7 +773,8 @@ static void show_info(char **paths, int n)
 static void show_credits(void)
 {
     static const char *const pages[] = {
-        "quatric & cmyksoda\n\n"
+        "quatric & cmyksoda\n"
+        "Ideas and testing: 1nicboy and Sowden.\n\n"
         "GodModeU " GMW_VERSION " - a GodMode9-style file manager for the Wii U, the Wii U port of GodModeWii.\n"
         "Inspired by GodMode9 (d0k3), GodMode9i (DS-Homebrew), ftpii and WiiXplorer (Dimok, niuus).\n"
         "Built with devkitPPC and wut (devkitPro). GPL-3.0-or-later. See README.",

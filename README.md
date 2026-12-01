@@ -387,7 +387,7 @@ LGPL-3.0 / GPL-3.0 / Apache-2.0 code it is built with (libmocha, unarr, libwiiui
 
 ## Credits
 
-GodModeU stands on a lot of other people's work. Thank you!
+GodModeU is by quatric & cmyksoda, with ideas and testing from 1nicboy and Sowden, and it stands on a lot of other people's work. Thank you!
 
 **Code included**
 
