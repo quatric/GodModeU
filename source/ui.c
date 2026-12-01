@@ -820,6 +820,22 @@ bool ui_text_edit(const char *title, char *buf, int maxlen)
 
 /* ---------------------------------------------------------------- splash */
 
+/* One tip under the logo, held for 8 seconds while a progress screen redraws often. */
+static const char *const TIPS[] = {
+    "HOME opens the menu: drives, saves, console, settings.",
+    "Hold B to cancel a copy; half-written files are cleaned up.",
+    "Multi-select files, then copy, cut or delete them all at once.",
+    "Archives open like folders: zip, 7z, RAR and more.",
+    "The viewer is picked from what is inside a file, not its name.",
+    "FAT, FAT32, exFAT and NTFS drives can be read and written.",
+    "FTP server: pick Read-only to just browse and download.",
+    "Wiiload sends homebrew from your PC and installs it for you.",
+    "Settings has colour themes; pick one that suits your screen.",
+    "Settings > Screensaver sets when the screen saver starts.",
+    "The calculator, clock, alarm and sketchpad are in the HOME menu.",
+    "Install Wii U titles from WUP folders or WUD / WUX disc images.",
+};
+
 void ui_splash(const char *status)
 {
     ui_clear();
@@ -838,6 +854,26 @@ void ui_splash(const char *status)
     }
     ui_reset();
     ui_field(r + 7, 0, g_cols - 1, "%*s%s", (g_cols - (int)strlen(status)) / 2, "", status);
+    static unsigned tip = 0;
+    static u64 tip_at;
+    u64 now = ticks_to_millisecs(gettime());
+    const unsigned nt = sizeof(TIPS) / sizeof(TIPS[0]);
+    if (!tip) tip = (unsigned)(now / 7) % nt + 1;
+    else if (now - tip_at >= 8000) tip++;
+    if (!tip_at || now - tip_at >= 8000) tip_at = now;
+    char l1[128], l2[128] = "";
+    snprintf(l1, sizeof l1, "Tip: %s", TIPS[(tip - 1) % nt]);
+    int lim = g_cols - 4;
+    if ((int)strlen(l1) > lim) {                        /* too long for one row: break at a space */
+        int k = lim;
+        while (k > 0 && l1[k] != ' ') k--;
+        snprintf(l2, sizeof l2, "%s", l1 + k + 1);
+        l1[k] = '\0';
+    }
+    ui_color(C_MAGENTA, true);
+    ui_field(r + 10, 0, g_cols - 1, "%*s%s", (g_cols - (int)strlen(l1)) / 2, "", l1);
+    if (l2[0]) ui_field(r + 11, 0, g_cols - 1, "%*s%s", (g_cols - (int)strlen(l2)) / 2, "", l2);
+    ui_reset();
 }
 
 /* ---------------------------------------------------------------- loading box */
