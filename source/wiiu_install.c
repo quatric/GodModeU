@@ -12,6 +12,7 @@
 #include <coreinit/mcp.h>
 #include <coreinit/ios.h>
 #include <coreinit/thread.h>
+#include <coreinit/energysaver.h>
 #include <coreinit/time.h>
 
 #include "wiiu_install.h"
@@ -100,6 +101,9 @@ static bool install_one(const char *path, bool usb)
     char *ipath = memalign(0x40, MCP_PATH_MAX + 1);
     IOSVec *vec = memalign(0x40, 0x40);
     bool ok = false;
+    uint32_t apd = 0;
+    IMIsAPDEnabled(&apd);              /* like WUP Installer GX2: no auto power down in the middle of an install */
+    if (apd) IMDisableAPD();
     if (!info || !ipath || !vec) {
         msg(C_RED, "INSTALL", "Out of memory.");
         goto out;
@@ -166,6 +170,7 @@ static bool install_one(const char *path, bool usb)
     }
     ok = true;
 out:
+    if (apd) IMEnableAPD();
     free(info);
     free(ipath);
     free(vec);
@@ -192,8 +197,10 @@ void wup_install_paths(char **paths, int n)
     int t = pick_target(what);
     if (t < 0) return;
     int good = 0;
-    for (int i = 0; i < n; i++)
-        if (install_one(paths[i], t == 1)) good++;
+    for (int i = 0; i < n; i++) {
+        if (!install_one(paths[i], t == 1)) break;       /* WUP Installer GX2 stops at the first failure */
+        good++;
+    }
     input_flush();
     if (good == n && n == 1)
         msg(C_GREEN, "INSTALL", "%s installed. It shows up on the Wii U Menu.", vfs_basename(paths[0]));
