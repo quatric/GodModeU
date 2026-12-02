@@ -1211,9 +1211,18 @@ static void saver_stop(void)
 bool ui_saver_active(void) { return saver_on; }
 
 /* Before each flip: the next frame. */
+static void saver_draw_frame(void);
+
 void ui_saver_draw(void)
 {
     if (!saver_on) return;
+    screen_hold(true);                          /* the frame is cleared first: shown half drawn, it flashes */
+    saver_draw_frame();
+    screen_hold(false);
+}
+
+static void saver_draw_frame(void)
+{
     saver_frame++;
     ptr_hide();                                 /* its saved pixels are last frame's: put back mid-draw they flash old glyphs */
     screen_clear(COLOR_BLACK);
@@ -1266,6 +1275,8 @@ void ui_saver_draw(void)
 bool ui_saver_input(bool activity)
 {
     u64 now = saver_now();
+    if (!saver_idle_since)                      /* the clock counts from the console's start: idle from now on */
+        saver_idle_since = now;
     if (activity) {
         saver_idle_since = now;
         if (saver_on) { saver_stop(); return true; }

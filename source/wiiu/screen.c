@@ -45,6 +45,7 @@ static OSMutex lock;
 static OSThread thread;
 static uint8_t *stack;
 static volatile uint32_t frames;
+static volatile int hold;                 /* the app is redrawing the whole frame: keep showing the last one */
 static volatile uint32_t border = 0x00800080;
 static bool border_dirty[2];              /* per screen: the staging border is stale */
 
@@ -264,7 +265,7 @@ static void draw_drc(scr_t *s, const uint8_t *src)
 static void present(void)
 {
     OSLockMutex(&lock);
-    if (!ready || gx2_on) {
+    if (!ready || gx2_on || hold) {
         OSUnlockMutex(&lock);
         return;
     }
@@ -467,6 +468,8 @@ void screen_plugin_menu(void)
 uint8_t *screen_xfb(void) { return xfb; }
 
 void screen_show(const uint8_t *yuy2) { src_buf = yuy2; }
+
+void screen_hold(bool on) { hold += on ? 1 : -1; }
 
 void screen_set_border(uint32_t yuy2_pair)
 {

@@ -103,6 +103,8 @@ the bar keeps your theme's.
 * Development console (RVT) WADs and discs open with the dev common key
 * WBFS drives and images open as folders of games, and a USB drive that isn't FAT can be formatted as FAT32 from the HOME menu
 * Protected drives locked behind a Konami code, each with its own code
+* A brick guard: what would stop the Wii U or vWii from starting (IOSU, system.xml, the Wii U Menu and the other
+  system titles, the title the Wii U boots, the Wii Menu and its IOS) is refused even with the code or in Risky Mode
 * Forced risky mode, switched on or off with the Konami code on the logo screen
 
 **Viewing and playing**

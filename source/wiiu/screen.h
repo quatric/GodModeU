@@ -25,6 +25,8 @@ uint8_t *screen_xfb(void);
 void screen_show(const uint8_t *yuy2);
 /* The colour around the picture (the theme's background, as a YUY2 pixel pair). */
 void screen_set_border(uint32_t yuy2_pair);
+/* Around a redraw of the whole frame (clear, then draw): the screens keep the last picture until it is done. */
+void screen_hold(bool on);
 /* Fills the whole framebuffer with one YUY2 pixel pair. */
 void screen_clear(uint32_t yuy2_pair);
 /* Waits for the next frame to be shown (VIDEO_WaitVSync). */
