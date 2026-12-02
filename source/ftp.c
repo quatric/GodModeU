@@ -392,7 +392,7 @@ static void transfer_end(sess_t *s, bool ok, const char *err)
         }
         if (!good) {
             ok = false;
-            err = "Could not finalise the upload";
+            err = "451 Could not finalise the upload";
         } else {
             s->t_tmp[0] = '\0';
         }
