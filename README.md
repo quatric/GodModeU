@@ -204,7 +204,7 @@ exit and power.
 * Calculator
 * Clock and calendar
 * Colour themes
-* Sound effects, which can be turned off
+* Sound effects (off until you turn them on in Settings)
 * Lock the protected drives again, remount, restart, power off, exit to the Homebrew Launcher or Wii U Menu
 * A TiVo sound mode, as an easter egg
 

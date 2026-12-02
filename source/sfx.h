@@ -56,7 +56,7 @@ void sfx_wait(void);
 void sfx_cancel(void);
 bool sfx_enabled(void);
 void sfx_set_enabled(bool on);
-/* sd:/wiiu/apps/GodModeU/sfx_off exists: the sounds were turned off last time;
+/* sd:/wiiu/apps/GodModeU/sfx_on exists: the sounds were turned on (they start off);
  * sd:/wiiu/apps/GodModeU/tivo exists: TiVo mode is on. */
 void sfx_load_setting(void);
 

@@ -1780,9 +1780,9 @@ static bool system_menu(void)
             ui_saver_start();
             return false;
         case M_SFX:
-            sfx_set_enabled(!sfx_enabled());      /* saved on the card (sd:/apps/GodModeWii/sfx_off) */
+            sfx_set_enabled(!sfx_enabled());      /* saved on the card (sd:/wiiu/apps/GodModeU/sfx_on) */
             sfx_play(SFX_CLICK);
-            status(C_GREEN, sfx_enabled() ? "Sound effects on." : "Sound effects off (saved on the card).");
+            status(C_GREEN, sfx_enabled() ? "Sound effects on (saved on the card)." : "Sound effects off.");
             return false;
         case M_SAVES:
             saves_export_all();
