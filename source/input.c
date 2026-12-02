@@ -23,6 +23,19 @@
 #include "alarm.h"
 #include "app.h"
 
+static int last_remote = -1;                    /* the Wii Remote channel that pressed something last, or -1 */
+
+/* After each INPUT_Update: which controller is in use, so the system keyboard opens on its screen. */
+static void note_device(void)
+{
+    input_device d;
+    for (int i = 0; INPUT_DeviceGet(i, &d); i++)
+        if (d.down)
+            last_remote = (d.kind == INPUT_DEV_WIIMOTE || d.kind == INPUT_DEV_PRO) && d.port >= 0 && d.port < 4 ? d.port : -1;
+}
+
+int input_last_remote(void) { return last_remote; }
+
 void input_init(void)
 {
     /* the pointer, touch screen and mouse drive the viewers' cursor */
@@ -127,12 +140,15 @@ static u32 detect(u8 DownOrHeld, bool wait)
         g_quit_request = true;
 
     INPUT_Update();
+
+    note_device();
     stick_update();
     bool combo = aroma_combo();
     if (combo && !combo_down) {
         combo_down = true;
         ui_plugin_menu();
         INPUT_Update();
+        note_device();
         return 0;
     }
     combo_down = combo;
@@ -169,6 +185,7 @@ u32 input_poll_nowait(void)
 u32 input_poll_raw(void)
 {
     INPUT_Update();
+    note_device();
     return INPUT_ButtonsDown();
 }
 
@@ -203,6 +220,7 @@ u32 input_pressed(void)
 bool input_cancel_held(void)
 {
     INPUT_Update();
+    note_device();
     if (!WHBProcIsRunning())
         g_quit_request = true;
     return (INPUT_ButtonsHeld() & WPAD_BUTTON_B) != 0;
