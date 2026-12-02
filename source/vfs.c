@@ -214,20 +214,6 @@ static void set_real(int dev, const char *vol)
         g_devs[dev].real[--l] = '\0';
 }
 
-static void mount_sd(void)
-{
-    vfs_dev *d = &g_devs[DEV_SD];
-    d->mounted = false;
-    d->real[0] = '\0';
-    d->note[0] = '\0';
-    const char *mp = WHBMountSdCard() ? WHBGetSdCardMountPath() : NULL;
-    if (mp && *mp) {
-        set_real(DEV_SD, mp);
-        d->mounted = dir_exists(d->real);
-    }
-    if (!d->mounted)
-        snprintf(d->note, sizeof(d->note), "no SD card (insert one, then Remount)");
-}
 
 /* An app may lack permission for a system volume. Aroma's Mocha can then reach it through an
  * unlocked client, as a devoptab named after the volume. */
@@ -330,6 +316,51 @@ bool vfs_drive_write(void *slot, u64 lba, u32 n, const void *buf)
     return true;
 }
 
+static bool sdfat_on, sdntfs_on;
+
+/* Cafe OS only mounts FAT32 cards: an exFAT, NTFS or ext card is read through Mocha's raw sector access by the
+ * USB drives' own drivers. FAT is left to Cafe OS even then, so two drivers never share a card. */
+static void mount_sd(void)
+{
+    vfs_dev *d = &g_devs[DEV_SD];
+    d->mounted = false;
+    d->real[0] = '\0';
+    d->note[0] = '\0';
+    d->fat = false;
+    d->exfat = false;
+    d->readonly = false;
+    const char *mp = WHBMountSdCard() ? WHBGetSdCardMountPath() : NULL;
+    if (mp && *mp) {
+        set_real(DEV_SD, mp);
+        d->mounted = d->fat = dir_exists(d->real);
+    }
+    if (!d->mounted && fsa_ready && mocha_ready) {
+        int fs = usbfat_mount_dev(fsa_client, "/dev/sdcard01", "sdfat", false);
+        if (fs != USBFAT_NONE) {
+            sdfat_on = d->mounted = true;
+            d->exfat = fs == USBFAT_EXFAT;
+            d->readonly = fs >= USBFAT_EXT2;
+            snprintf(d->real, sizeof(d->real), "sdfat:");
+            if (fs >= USBFAT_EXT2)
+                snprintf(d->note, sizeof(d->note), "ext%d  read-only", fs - USBFAT_EXT2 + 2);
+            else
+                snprintf(d->note, sizeof(d->note), "exFAT");
+        } else {
+            int nt = usbntfs_mount_dev(fsa_client, USBNTFS_SD_SLOT, "/dev/sdcard01", "sdntfs");
+            if (nt == USBNTFS_MOUNTED) {
+                sdntfs_on = d->mounted = d->exfat = true;
+                snprintf(d->real, sizeof(d->real), "sdntfs:");
+                snprintf(d->note, sizeof(d->note), "NTFS");
+            } else if (nt != USBNTFS_NONE) {
+                snprintf(d->note, sizeof(d->note), "%s",
+                         nt == USBNTFS_DIRTY ? "NTFS: shut Windows down fully" : "NTFS: can't mount");
+            }
+        }
+    }
+    if (!d->mounted && !d->note[0])
+        snprintf(d->note, sizeof(d->note), "no SD card (insert one, then Remount)");
+}
+
 static void detach_all(void)
 {
     arcfs_unpin_all();
@@ -350,6 +381,11 @@ static void detach_all(void)
             usbntfs_unmount(i, name);
         usbntfs_on[i] = false;
     }
+    if (sdfat_on)
+        usbfat_unmount("sdfat");
+    if (sdntfs_on)
+        usbntfs_unmount(USBNTFS_SD_SLOT, "sdntfs");
+    sdfat_on = sdntfs_on = false;
 }
 
 /* Cafe OS mounts a Wii U-formatted drive as /vol/storage_usb01; external01 is the SD card. */
@@ -488,13 +524,34 @@ static void fsa_start(void)
         Mocha_UnlockFSClientEx(fsa_client);
 }
 
+/* Counting free space can mean reading a drive's whole allocation bitmap (two seconds for the system's own count on
+ * an SD card), so a count is kept until GodModeU changes the drive; Refresh and Remount count again. */
+static bool space_stale[DEV_COUNT];
+
+void vfs_space_changed(int dev)
+{
+    if (dev >= 0 && dev < DEV_COUNT)
+        space_stale[dev] = true;
+}
+
+void vfs_refresh_space(int dev)
+{
+    if (dev >= 0 && dev < DEV_COUNT && g_devs[dev].space_known && space_stale[dev])
+        vfs_update_space(dev);
+}
+
 void vfs_update_space(int dev)
 {
     vfs_dev *d = &g_devs[dev];
+    bool own = (dev >= DEV_USB0 && dev < DEV_USB0 + USB_SLOTS && (usbfat_on[dev - DEV_USB0] || usbntfs_on[dev - DEV_USB0])) ||
+               (dev == DEV_SD && (sdfat_on || sdntfs_on));
+    if (d->mounted && d->space_known && !space_stale[dev])
+        return;
+    space_stale[dev] = false;
     d->space_known = false;
     if (!d->mounted)
         return;
-    if (dev >= DEV_USB0 && dev < DEV_USB0 + USB_SLOTS && (usbfat_on[dev - DEV_USB0] || usbntfs_on[dev - DEV_USB0])) {
+    if (own) {
         char root[24];
         struct statvfs sv;
         snprintf(root, sizeof(root), "%s/", d->real);
@@ -552,8 +609,9 @@ static void mount_all(void)
     mount_usb();
     mount_usb_extras();
     mount_internal();
+    /* Counted when a drive is opened, not for every drive at startup. */
     for (int i = 0; i < DEV_COUNT; i++)
-        vfs_update_space(i);
+        g_devs[i].space_known = false;
 }
 
 void vfs_init(void)
@@ -738,6 +796,7 @@ bool vfs_mkdir(const char *path)
     if (dev < 0 || arcfs_is_path(path) || !unlocked_for_write(path) || !to_real(path, real, sizeof(real)))
         return false;
     arcfs_flush();
+    vfs_space_changed(dev);
     return mkdir(real, 0777) == 0;
 }
 
@@ -748,6 +807,7 @@ bool vfs_remove(const char *path, bool is_dir)
     if (arcfs_is_path(path) || !unlocked_for_write(path) || !to_real(path, real, sizeof(real)))
         return false;
     arcfs_flush();
+    vfs_space_changed(vfs_dev_of(path));
     if (is_dir ? rmdir(real) == 0 : unlink(real) == 0)
         return true;
     /* FAT refuses to delete a read-only entry: make it writable and try again */
@@ -767,6 +827,7 @@ bool vfs_rename(const char *from, const char *to)
     if (!to_real(from, rf, sizeof(rf)) || !to_real(to, rt, sizeof(rt)))
         return false;
     arcfs_flush();
+    vfs_space_changed(a);
     return rename(rf, rt) == 0;
 }
 
@@ -804,6 +865,7 @@ bool vfs_open_write(vfs_file *f, const char *path)
     if (!to_real(path, real, sizeof(real)))
         return false;
     arcfs_flush();
+    vfs_space_changed(f->dev);
     f->fp = fopen(real, "wb");
     return f->fp != NULL;
 }

@@ -11,6 +11,9 @@ enum { USBFAT_NONE, USBFAT_FAT, USBFAT_EXFAT, USBFAT_EXT2, USBFAT_EXT3, USBFAT_E
  * (ext read-only), and says which. The client must be unlocked by Mocha. Never call it for a slot Cafe OS
  * mounted as WFS. */
 int usbfat_mount(FSAClientHandle client, int slot, const char *name);
+/* The same for any raw device ("/dev/sdcard01"). allow_fat false skips FAT volumes, which Cafe OS mounts itself
+ * on the SD card, so two drivers never share a card. */
+int usbfat_mount_dev(FSAClientHandle client, const char *dev, const char *name, bool allow_fat);
 void usbfat_unmount(const char *name);
 
 /* The other partitions of a drive: primary MBR / GPT partitions holding FAT32, exFAT or NTFS, in table order. */
