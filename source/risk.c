@@ -254,8 +254,8 @@ static const char *slc_reason(const char *p)
     if (!strcmp(p, "/scfm.img"))
         return "This is scfm.img, the SLC's cache of the MLC. The two have to stay a matching pair.";
     const char *why;
-    if (!under(p, "/sys"))                  /* the same files if this drive is the system volume itself */
-        return slc_core(p);
+    if (!under(p, "/sys"))
+        return NULL;
     const char *q = p + 4;
     if (!q[0]) return "This is sys, the Wii U's system folder.";
     if ((why = slc_core(q))) return why;
