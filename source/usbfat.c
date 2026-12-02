@@ -278,7 +278,7 @@ int usbfat_list_parts(FSAClientHandle client, int slot, usbfat_part *out, int ma
     int n = 0;
     if (!d || !buf || !tab || !raw_io(d, tab, 0, 1, false) || tab[510] != 0x55 || tab[511] != 0xAA)
         goto done;
-    if (part_kind(d, buf, 0) >= 0 || !memcmp(tab + 3, "NTFS    ", 8) || !memcmp(tab + 3, "EXFAT   ", 8))
+    if (is_fat_vbr(tab) || !memcmp(tab + 3, "NTFS    ", 8) || !memcmp(tab + 3, "EXFAT   ", 8))
         goto done;                                   /* no partition table: a single volume */
     if (tab[0x1C2] == 0xEE) {
         if (!raw_io(d, buf, 1, 1, false) || memcmp(buf, "EFI PART", 8))
