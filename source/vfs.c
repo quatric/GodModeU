@@ -524,8 +524,8 @@ static void fsa_start(void)
         Mocha_UnlockFSClientEx(fsa_client);
 }
 
-/* Counting free space on a drive GodModeU mounted itself can mean reading its whole allocation bitmap. Only
- * GodModeU writes to those, so their count is kept until it changes them; Cafe OS drives are counted each time. */
+/* Counting free space can mean reading a drive's whole allocation bitmap (two seconds for the system's own count on
+ * an SD card), so a count is kept until GodModeU changes the drive; Refresh and Remount count again. */
 static bool space_stale[DEV_COUNT];
 
 void vfs_space_changed(int dev)
@@ -545,7 +545,7 @@ void vfs_update_space(int dev)
     vfs_dev *d = &g_devs[dev];
     bool own = (dev >= DEV_USB0 && dev < DEV_USB0 + USB_SLOTS && (usbfat_on[dev - DEV_USB0] || usbntfs_on[dev - DEV_USB0])) ||
                (dev == DEV_SD && (sdfat_on || sdntfs_on));
-    if (d->mounted && d->space_known && !space_stale[dev] && own)
+    if (d->mounted && d->space_known && !space_stale[dev])
         return;
     space_stale[dev] = false;
     d->space_known = false;
