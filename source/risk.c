@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <ctype.h>
 #include <string.h>
 #include <strings.h>
 #include <unistd.h>
@@ -151,9 +152,76 @@ static bool slc_warning(void)
     }
 }
 
+/* ---------------------------------------------------------------- the brick guard
+ * vWii NAND changes that leave vWii unable to start are refused outright, Risky Mode or not: the Wii Menu (its
+ * contents and the rest of its title), the IOS it runs on, their tickets, /sys (uid.sys, cert.sys...),
+ * /shared1 (the shared contents and content.map) and the NAND's top folders themselves. SYSCONF isn't here:
+ * without it vWii just runs its initial setup again. */
+static u32 sm_ios(void)
+{
+    static u32 ios;
+    if (ios) return ios;
+    u8 tmd[0x190];
+    vfs_file f;
+    if (vfs_open_read(&f, "nand:/title/00000001/00000002/content/title.tmd")) {
+        if (vfs_read(&f, tmd, sizeof(tmd)) == (s32)sizeof(tmd)) ios = tmd[0x18B];
+        vfs_close(&f);
+    }
+    if (!ios) ios = 80;                                         /* every vWii Wii Menu runs on IOS80 */
+    return ios;
+}
+
+/* path inside the NAND ("/title/..."), lower-case, without a trailing slash */
+const char *risk_brick_reason(const char *path)
+{
+    const char *r = strchr(path, ':');
+    if (!r || vfs_dev_of(path) != DEV_NAND) return NULL;
+    r++;
+    char p[128];
+    size_t n = 0;
+    for (; *r && n < sizeof(p) - 1; r++) {                    /* lower case, repeated slashes collapsed ("nand://title") */
+        if (*r == '/' && n && p[n - 1] == '/') continue;
+        p[n++] = (char)tolower((unsigned char)*r);
+    }
+    while (n > 1 && p[n - 1] == '/') n--;
+    p[n] = 0;
+    static const char *const tops[] = { "", "/", "/title", "/title/00000001", "/ticket", "/ticket/00000001", "/shared2",
+                                        "/shared2/sys", "/tmp", "/import", "/meta", "/wfs" };
+    for (unsigned i = 0; i < sizeof(tops) / sizeof(tops[0]); i++)
+        if (!strcmp(p, tops[i])) return "This is one of the NAND's own top folders.";
+    #define UNDER(d) (!strncmp(p, d, strlen(d)) && (p[strlen(d)] == 0 || p[strlen(d)] == '/'))
+    if (UNDER("/title/00000001/00000002") || !strcmp(p, "/ticket/00000001/00000002.tik"))
+        return "This is the Wii Menu. Without it vWii can't start.";
+    if (UNDER("/sys")) return "This is /sys (uid.sys, cert.sys...), which vWii needs to start.";
+    if (UNDER("/shared1")) return "This is /shared1, the contents the Wii Menu and IOS share.";
+    char t[48], k[48];
+    snprintf(t, sizeof(t), "/title/00000001/%08x", (unsigned)sm_ios());
+    snprintf(k, sizeof(k), "/ticket/00000001/%08x.tik", (unsigned)sm_ios());
+    if (UNDER(t) || !strcmp(p, k)) return "This is the IOS the Wii Menu runs on. Without it vWii can't start.";
+    #undef UNDER
+    return NULL;
+}
+
+static bool brick_refused(const char *path, const char *what, const char *more)
+{
+    const char *why = risk_brick_reason(path);
+    if (!why) return false;
+    char m[400];
+    snprintf(m, sizeof(m), "GodModeU won't %s this:\n\n%s\n\nThis change would brick vWii, so it is refused even in "
+             "Risky Mode.%s", what ? what : "change", why, more);
+    ui_message("WOULD BRICK VWII", C_RED, m);
+    return true;
+}
+
+bool risk_authorize_brick_only(const char *path, const char *what)
+{
+    return !brick_refused(path, what, "");
+}
+
 bool risk_authorize(const char *path, const char *what)
 {
-    (void)what;
+    if (brick_refused(path, what, " (Installing a Wii Menu or IOS WAD is for a WAD manager that checks it first.)"))
+        return false;
     int dev = vfs_dev_of(path);
     if (!vfs_is_protected(dev))
         return true;

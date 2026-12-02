@@ -22,6 +22,9 @@ bool risk_ensure_unlocked(int dev);
 /* Gate for any modifying operation on `path`: asks for the Konami code when
  * needed. Returns false if the user cancelled. */
 bool risk_authorize(const char *path, const char *what);
+/* Only the brick guard (no Konami code), for asking before the user is asked anything else. */
+bool risk_authorize_brick_only(const char *path, const char *what);
+const char *risk_brick_reason(const char *path);   /* why changing this vWii NAND path would brick, or NULL */
 
 /* Startup-only helpers (see main.c). */
 void risk_load_forced(void);
