@@ -793,6 +793,9 @@ static void note_login_failure(sess_t *s)
 
 static void run_command(sess_t *s, char *line)
 {
+    /* clients send ABOR after Telnet "interrupt" bytes (IAC IP IAC DM) */
+    while ((unsigned char)*line >= 0xF0)
+        line++;
     char *arg = line;
     while (*arg && *arg != ' ') { *arg = toupper((unsigned char)*arg); arg++; }
     if (*arg) *arg++ = '\0';
