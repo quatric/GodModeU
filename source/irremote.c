@@ -26,7 +26,7 @@
 #include <vpad/input.h>
 #include <input_wiiu.h>
 #include <ir_wiiu.h>
-#define APP_DIR "sd:/wiiu/apps/GodModeU"
+#define APP_DIR GMW_DIR
 #define SENDER "the GamePad's IR window"
 #else
 #include <gccore.h>
@@ -43,6 +43,7 @@
 #include "irremote.h"
 #include "sfx.h"
 #include "ui.h"
+#include "vfs.h"
 
 #define PRESETS_FILE APP_DIR "/ir_presets.txt"
 #define MAX_PRESETS  32

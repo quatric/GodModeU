@@ -20,7 +20,7 @@
 #include "vfs.h"
 
 #define HBL2HBC_TXT   "sd:/hbl2hbc.txt"
-#define HBL2HBC_SAVED "sd:/wiiu/apps/GodModeU/hbl2hbc.txt.saved"   /* the user's own, put back at the next start */
+#define HBL2HBC_SAVED GMW_DIR "/hbl2hbc.txt.saved"   /* the user's own, put back at the next start */
 
 enum { L_NONE, L_RPX, L_WIIU_MENU, L_VWII_MENU, L_VWII_TITLE };
 static int kind = L_NONE;

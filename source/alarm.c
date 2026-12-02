@@ -12,8 +12,9 @@
 #include "sfx.h"
 #include "ui.h"
 #include "wiilight.h"
+#include "vfs.h"
 
-#define SETTING "sd:/wiiu/apps/GodModeU/alarm"
+#define SETTING GMW_DIR "/alarm"
 #define RING_MAX_MS (5 * 60 * 1000)
 
 static struct { bool on; int h, m; } al = { false, 7, 0 };
@@ -33,7 +34,7 @@ static void save(void)
 {
     mkdir("sd:/wiiu", 0777);
     mkdir("sd:/wiiu/apps", 0777);
-    mkdir("sd:/wiiu/apps/GodModeU", 0777);
+    mkdir(GMW_DIR, 0777);
     FILE *f = fopen(SETTING, "wb");
     if (!f) return;
     fprintf(f, "%d %d %d\n", al.on ? 1 : 0, al.h, al.m);

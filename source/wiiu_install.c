@@ -24,7 +24,7 @@
 #include "sha1.h"
 #include "archive.h"
 
-#define APP_DIR "sd:/wiiu/apps/GodModeU"
+#define APP_DIR GMW_DIR
 
 static u64 le64(const u8 *p) { return (u64)le32(p + 4) << 32 | le32(p); }
 

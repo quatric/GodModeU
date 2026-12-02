@@ -9,8 +9,9 @@
 #include "sfx.h"
 #include "sfx_bin.h"
 #include "tivo_bin.h"
+#include "vfs.h"
 
-#define DIR "sd:/wiiu/apps/GodModeU"
+#define DIR GMW_DIR
 #define SETTING DIR "/sfx_off"
 #define TIVO_SETTING DIR "/tivo"
 

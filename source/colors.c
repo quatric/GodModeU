@@ -7,8 +7,9 @@
 #include "colors.h"
 #include "ui.h"
 #include "console.h"
+#include "vfs.h"
 
-#define SETTING "sd:/wiiu/apps/GodModeU/theme"
+#define SETTING GMW_DIR "/theme"
 
 typedef struct {
     const char *name;
@@ -64,7 +65,7 @@ static const ctheme THEMES[] = {
 };
 #define NTHEMES ((int)(sizeof(THEMES) / sizeof(THEMES[0])))
 #define PRIDE (NTHEMES - 1)                 /* the last one, listed only once it's unlocked */
-#define PRIDE_SETTING "sd:/wiiu/apps/GodModeU/pride"
+#define PRIDE_SETTING GMW_DIR "/pride"
 static bool pride_unlocked;
 
 #define MAX_TABLES 4
@@ -85,7 +86,7 @@ bool colors_unlock_pride(void)
     pride_unlocked = true;
     mkdir("sd:/wiiu", 0777);
     mkdir("sd:/wiiu/apps", 0777);
-    mkdir("sd:/wiiu/apps/GodModeU", 0777);
+    mkdir(GMW_DIR, 0777);
     FILE *f = fopen(PRIDE_SETTING, "wb");
     if (!f) return false;
     fclose(f);
@@ -165,7 +166,7 @@ void colors_apply(int i, bool save)
     if (save) {
         mkdir("sd:/wiiu", 0777);
         mkdir("sd:/wiiu/apps", 0777);
-        mkdir("sd:/wiiu/apps/GodModeU", 0777);
+        mkdir(GMW_DIR, 0777);
         FILE *f = fopen(SETTING, "wb");
         if (f) {
             fprintf(f, "%s\n", t->name);
