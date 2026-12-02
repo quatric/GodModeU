@@ -96,31 +96,47 @@ static void clip_clear(void)
     clip_n = 0;
 }
 
-/* Paths of the marked entries, or the entry under the cursor. */
-static char **targets(int *count)
-{
-    int off = clip_n ? 1 : 0;
-    int n = nmarks ? nmarks : ((cursor - off >= 0 && cursor - off < nents) ? 1 : 0);
-    *count = n;
-    if (!n)
-        return NULL;
-    char **out = calloc(n, sizeof(char *));
-    int k = 0;
-    for (int i = 0; i < nents && k < n; i++) {
-        if (nmarks ? marks[i] : (i == cursor - off)) {
-            out[k] = malloc(VFS_PATH_MAX);
-            vfs_join(out[k], VFS_PATH_MAX, cwd, ents[i].name);
-            k++;
-        }
-    }
-    return out;
-}
-
 static void free_paths(char **p, int n)
 {
     for (int i = 0; i < n; i++)
         free(p[i]);
     free(p);
+}
+
+/* cwd + name into out (VFS_PATH_MAX). A path too long to hold is refused: cut short, it could name another item. */
+static bool join_cwd(char *out, const char *name)
+{
+    if (vfs_join(out, VFS_PATH_MAX, cwd, name))
+        return true;
+    ui_message("PATH TOO LONG", C_RED, "This path is longer than the 511 characters GodModeU can work with. Give a "
+               "folder above it a shorter name first.");
+    return false;
+}
+
+/* Paths of the marked entries, or the entry under the cursor. */
+static char **targets(int *count)
+{
+    int off = clip_n ? 1 : 0;
+    int n = nmarks ? nmarks : ((cursor - off >= 0 && cursor - off < nents) ? 1 : 0);
+    *count = 0;
+    if (!n)
+        return NULL;
+    char **out = calloc(n, sizeof(char *));
+    if (!out)
+        return NULL;
+    int k = 0;
+    for (int i = 0; i < nents && k < n; i++) {
+        if (nmarks ? marks[i] : (i == cursor - off)) {
+            out[k] = malloc(VFS_PATH_MAX);
+            if (!out[k] || !join_cwd(out[k], ents[i].name)) {
+                free_paths(out, k + 1);
+                return NULL;
+            }
+            k++;
+        }
+    }
+    *count = n;
+    return out;
 }
 
 /* ---------------------------------------------------------------- directory */
@@ -961,8 +977,7 @@ static void do_rename(void)
     int e = cursor - off;
     if (e < 0 || e >= nents) return;
     char old[VFS_PATH_MAX];
-    vfs_join(old, sizeof(old), cwd, ents[e].name);
-    if (!risk_authorize(old, "rename"))
+    if (!join_cwd(old, ents[e].name) || !risk_authorize(old, "rename"))
         return;
     int dev = vfs_dev_of(cwd);
     char name[VFS_NAME_MAX];
@@ -970,7 +985,8 @@ static void do_rename(void)
     if (!ui_text_input("RENAME", name, dev == DEV_NAND ? NAND_NAME_MAX : 120))
         return;
     char dst[VFS_PATH_MAX];
-    vfs_join(dst, sizeof(dst), cwd, name);
+    if (!join_cwd(dst, name))
+        return;
     if (vfs_exists(dst))
         ui_message("ERROR", C_RED, "Something with that name already exists.");
     else if (!vfs_rename(old, dst))
@@ -991,7 +1007,8 @@ static void do_mkdir(void)
     if (!ui_text_input("NEW FOLDER", name, dev == DEV_NAND ? NAND_NAME_MAX : 120))
         return;
     char dst[VFS_PATH_MAX];
-    vfs_join(dst, sizeof(dst), cwd, name);
+    if (!join_cwd(dst, name))
+        return;
     if (vfs_exists(dst))
         ui_message("ERROR", C_RED, "Something with that name already exists.");
     else if (!vfs_mkdir(dst))
@@ -1012,7 +1029,8 @@ static void do_mkfile(void)
     if (!ui_text_input("NEW FILE", name, dev == DEV_NAND ? NAND_NAME_MAX : 120))
         return;
     char dst[VFS_PATH_MAX];
-    vfs_join(dst, sizeof(dst), cwd, name);
+    if (!join_cwd(dst, name))
+        return;
     vfs_file f;
     if (vfs_exists(dst))
         ui_message("ERROR", C_RED, "Something with that name already exists.");
