@@ -1819,6 +1819,7 @@ static bool system_menu(void)
         case M_REMOUNT:
             ui_splash("Looking for drives...");
             vfs_remount();
+            risk_boot_title_reload();
             input_flush();
             clip_clear();
             free_dir();
