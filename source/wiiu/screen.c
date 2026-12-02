@@ -273,10 +273,15 @@ static void present(void)
         cur_hash[r] = row_hash(snap + r * SCREEN_W * 2);
     draw_tv(&scr[0], snap);
     draw_drc(&scr[1], snap);
+    /* A flip still pending skips this frame rather than waiting: flips stop while the system takes the
+     * foreground away, and released() needs the lock. */
     uint32_t swaps, flips;
     OSTime last_flip, last_vsync;
     GX2GetSwapStatus(&swaps, &flips, &last_flip, &last_vsync);
-    if (swaps != flips) GX2WaitForFlip();
+    if (swaps != flips) {
+        OSUnlockMutex(&lock);
+        return;
+    }
     for (int i = 0; i < 2; i++) {
         GX2SetContextState(tgt[i].ctx);
         if (scr[i].copy) {
