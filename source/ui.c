@@ -178,7 +178,7 @@ void ui_color(int fg, bool bold)
     cur_bold = bold;
     /* reset first: the console's "0" also puts the text colour back to white, so "30;0" drew black
      * as white (and every highlight's text in the plain text colour) */
-    if (!bold && colors_current() == 0) fg = C_WHITE;  /* Classic keeps how it always looked */
+    if (!bold && colors_current() == 0 && fg != C_BLACK) fg = C_WHITE;  /* Classic keeps how it always looked */
     printf("\x1b[0;%s%dm", bold ? "1;" : "", 30 + fg);
     if (cur_bg >= 0)
         printf("\x1b[%dm", 40 + cur_bg);
