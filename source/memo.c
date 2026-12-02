@@ -246,7 +246,10 @@ void memo_run(void)
         char path[VFS_PATH_MAX + 80];
         snprintf(path, sizeof(path), "%s/%s", dir, names[r - 1]);
         if (act == 0) {
-            if (!media_open_type(path, FT_AUDIO))
+            char shown[VFS_PATH_MAX + 80];      /* the player reads through the file browser's paths */
+            if (!pda_dir_shown("voice", shown, sizeof(shown)) ||
+                snprintf(shown + strlen(shown), sizeof(shown) - strlen(shown), "/%s", names[r - 1]) <= 0 ||
+                !media_open_type(shown, FT_AUDIO))
                 ui_message("VOICE MEMO", C_YELLOW, "This memo couldn't be played.");
         } else if (act == 1 && ui_confirm("DELETE", C_RED, "Delete this voice memo?")) {
             unlink(path);

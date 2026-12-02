@@ -12,7 +12,7 @@
 #include "tivo_bin.h"
 #include "vfs.h"
 
-#define DIR GMW_DIR
+#define DIR GMW_REAL
 #define SETTING DIR "/sfx_on"
 #define TIVO_SETTING DIR "/tivo"
 
@@ -67,8 +67,8 @@ static bool flag_file(const char *path, bool on)
 {
     if (!on)
         return unlink(path) == 0 || access(path, F_OK) != 0;
-    mkdir("sd:/wiiu", 0777);
-    mkdir("sd:/wiiu/apps", 0777);
+    mkdir(GMW_SD_REAL "/wiiu", 0777);
+    mkdir(GMW_SD_REAL "/wiiu/apps", 0777);
     mkdir(DIR, 0777);
     FILE *f = fopen(path, "wb");
     if (!f) return false;

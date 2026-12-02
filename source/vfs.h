@@ -44,8 +44,12 @@ enum {
 };
 
 #define VFS_PATH_MAX 512
-/* where GodModeU keeps its settings */
+/* where GodModeU keeps its settings, as the file browser names it */
 #define GMW_DIR "sd:/wiiu/apps/GodModeU"
+/* The same folder for fopen and mkdir, through the SD card's system mount as copies are: writing through wut's
+ * own sd: device froze the whole console (issue #5). */
+#define GMW_SD_REAL "fs:/vol/external01"
+#define GMW_REAL GMW_SD_REAL "/wiiu/apps/GodModeU"
 #define VFS_NAME_MAX 256
 #define NAND_NAME_MAX 12
 

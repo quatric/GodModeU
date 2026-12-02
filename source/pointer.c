@@ -25,7 +25,7 @@ static int sx = -1, sy, sw_n, sh_n;
 
 static bool overlay = true;
 
-#define IR_SETTING GMW_DIR "/pointer_off"
+#define IR_SETTING GMW_REAL "/pointer_off"
 static bool ir_on = true;
 
 static void set_modes(void)
@@ -43,9 +43,9 @@ void ptr_ir_set_enabled(bool on)
     if (on) {
         unlink(IR_SETTING);
     } else {
-        mkdir("sd:/wiiu", 0777);
-        mkdir("sd:/wiiu/apps", 0777);
-        mkdir(GMW_DIR, 0777);
+        mkdir(GMW_SD_REAL "/wiiu", 0777);
+        mkdir(GMW_SD_REAL "/wiiu/apps", 0777);
+        mkdir(GMW_REAL, 0777);
         FILE *f = fopen(IR_SETTING, "wb");
         if (f) fclose(f);
     }

@@ -3,6 +3,7 @@
  * in the HOME menu, started through Aroma's RPXLoader. One path a line in sd:/wiiu/apps/GodModeU/favorites.txt.
  */
 #include <stdio.h>
+#include <unistd.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
@@ -11,7 +12,7 @@
 #include "favorites.h"
 #include "vfs.h"
 
-#define SETTING GMW_DIR "/favorites.txt"
+#define SETTING GMW_REAL "/favorites.txt"
 
 static char favs[FAV_MAX][VFS_PATH_MAX];
 static char names[FAV_MAX][64];
@@ -61,10 +62,10 @@ static void load(void)
 
 static bool save(void)
 {
-    mkdir("sd:/wiiu", 0777);
-    mkdir("sd:/wiiu/apps", 0777);
-    mkdir(GMW_DIR, 0777);
-    if (!nfav) return remove(SETTING) == 0 || !vfs_exists(SETTING);
+    mkdir(GMW_SD_REAL "/wiiu", 0777);
+    mkdir(GMW_SD_REAL "/wiiu/apps", 0777);
+    mkdir(GMW_REAL, 0777);
+    if (!nfav) return remove(SETTING) == 0 || access(SETTING, F_OK) != 0;
     FILE *f = fopen(SETTING, "w");
     if (!f) return false;
     for (int i = 0; i < nfav; i++) fprintf(f, "%s\n", favs[i]);
