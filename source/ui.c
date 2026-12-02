@@ -1168,9 +1168,9 @@ int ui_saver_minutes(void) { return saver_min; }
 void ui_saver_set_minutes(int m)
 {
     saver_min = m;
-    mkdir(GMW_SD_REAL "/wiiu", 0777);
-    mkdir(GMW_SD_REAL "/wiiu/apps", 0777);
-    mkdir(GMW_REAL, 0777);
+    gmw_mkdir(GMW_SD_REAL "/wiiu");
+    gmw_mkdir(GMW_SD_REAL "/wiiu/apps");
+    gmw_mkdir(GMW_REAL);
     FILE *f = fopen(SAVER_SETTING, "w");
     if (f) { fprintf(f, "%d\n", m); fclose(f); }
 }

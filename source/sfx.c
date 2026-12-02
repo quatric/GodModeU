@@ -67,9 +67,9 @@ static bool flag_file(const char *path, bool on)
 {
     if (!on)
         return unlink(path) == 0 || access(path, F_OK) != 0;
-    mkdir(GMW_SD_REAL "/wiiu", 0777);
-    mkdir(GMW_SD_REAL "/wiiu/apps", 0777);
-    mkdir(DIR, 0777);
+    gmw_mkdir(GMW_SD_REAL "/wiiu");
+    gmw_mkdir(GMW_SD_REAL "/wiiu/apps");
+    gmw_mkdir(DIR);
     FILE *f = fopen(path, "wb");
     if (!f) return false;
     fclose(f);

@@ -43,9 +43,9 @@ void ptr_ir_set_enabled(bool on)
     if (on) {
         unlink(IR_SETTING);
     } else {
-        mkdir(GMW_SD_REAL "/wiiu", 0777);
-        mkdir(GMW_SD_REAL "/wiiu/apps", 0777);
-        mkdir(GMW_REAL, 0777);
+        gmw_mkdir(GMW_SD_REAL "/wiiu");
+        gmw_mkdir(GMW_SD_REAL "/wiiu/apps");
+        gmw_mkdir(GMW_REAL);
         FILE *f = fopen(IR_SETTING, "wb");
         if (f) fclose(f);
     }

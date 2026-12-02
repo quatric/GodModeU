@@ -62,9 +62,9 @@ static void load(void)
 
 static bool save(void)
 {
-    mkdir(GMW_SD_REAL "/wiiu", 0777);
-    mkdir(GMW_SD_REAL "/wiiu/apps", 0777);
-    mkdir(GMW_REAL, 0777);
+    gmw_mkdir(GMW_SD_REAL "/wiiu");
+    gmw_mkdir(GMW_SD_REAL "/wiiu/apps");
+    gmw_mkdir(GMW_REAL);
     if (!nfav) return remove(SETTING) == 0 || access(SETTING, F_OK) != 0;
     FILE *f = fopen(SETTING, "w");
     if (!f) return false;

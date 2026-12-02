@@ -283,9 +283,9 @@ static void presets_load(void)
 static bool presets_save(void)
 {
 #ifdef __WIIU__
-    mkdir(GMW_SD_REAL "/wiiu/apps", 0777);
+    gmw_mkdir(GMW_SD_REAL "/wiiu/apps");
 #endif
-    mkdir(APP_DIR, 0777);
+    gmw_mkdir(APP_DIR);
     FILE *f = fopen(PRESETS_FILE ".new", "w");
     if (!f)
         return false;

@@ -17,8 +17,8 @@ static int pda_dev(const char *sub, char *out, size_t n, bool create)
         snprintf(base, sizeof(base), "%s/GodModeU", d->real);
         snprintf(out, n, "%s/%s", base, sub);
         if (create) {                    /* only when something is about to be saved there */
-            mkdir(base, 0777);
-            mkdir(out, 0777);
+            gmw_mkdir(base);
+            gmw_mkdir(out);
         }
         struct stat st;
         if (stat(out, &st) == 0 && S_ISDIR(st.st_mode)) return order[i];

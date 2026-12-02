@@ -32,9 +32,9 @@ static u64 now_ms(void) { return ticks_to_millisecs(gettime()); }
 
 static void save(void)
 {
-    mkdir(GMW_SD_REAL "/wiiu", 0777);
-    mkdir(GMW_SD_REAL "/wiiu/apps", 0777);
-    mkdir(GMW_REAL, 0777);
+    gmw_mkdir(GMW_SD_REAL "/wiiu");
+    gmw_mkdir(GMW_SD_REAL "/wiiu/apps");
+    gmw_mkdir(GMW_REAL);
     FILE *f = fopen(SETTING, "wb");
     if (!f) return;
     fprintf(f, "%d %d %d\n", al.on ? 1 : 0, al.h, al.m);
