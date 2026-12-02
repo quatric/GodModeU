@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdbool.h>
 #include <gccore.h>
+#include <sys/stat.h>
 
 /* One flat namespace for every storage device the Wii U can mount (GodModeWii's interface, so the
  * code shared with it works unchanged):
@@ -44,8 +45,19 @@ enum {
 };
 
 #define VFS_PATH_MAX 512
-/* where GodModeU keeps its settings */
+/* where GodModeU keeps its settings, as the file browser names it */
 #define GMW_DIR "sd:/wiiu/apps/GodModeU"
+/* The same folder for fopen and mkdir, through the SD card's system mount as copies are: writing through wut's
+ * own sd: device froze the whole console (issue #5). */
+#define GMW_SD_REAL "fs:/vol/external01"
+#define GMW_REAL GMW_SD_REAL "/wiiu/apps/GodModeU"
+/* mkdir for a settings folder, only when it is missing: mkdir on one that exists is how the freeze in #5 started. */
+static inline void gmw_mkdir(const char *path)
+{
+    struct stat st;
+    if (stat(path, &st) != 0)
+        mkdir(path, 0777);
+}
 #define VFS_NAME_MAX 256
 #define NAND_NAME_MAX 12
 

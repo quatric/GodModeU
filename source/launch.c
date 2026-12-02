@@ -117,7 +117,7 @@ static bool priiloader_there(void)
 /* hbl2hbc boots the first channel in its list straight away when there is one line. */
 static bool hbl2hbc_target(uint32_t low, const char *name)
 {
-    if (vfs_exists(HBL2HBC_TXT) && !vfs_exists(HBL2HBC_SAVED)) rename(HBL2HBC_TXT, HBL2HBC_SAVED);
+    if (vfs_exists(HBL2HBC_TXT) && !vfs_exists(HBL2HBC_SAVED)) vfs_rename(HBL2HBC_TXT, HBL2HBC_SAVED);
     FILE *f = fopen(HBL2HBC_TXT, "wb");
     if (!f) return false;
     char id[5] = { (char)(low >> 24), (char)(low >> 16), (char)(low >> 8), (char)low, 0 };
@@ -129,7 +129,7 @@ void launch_restore(void)
 {
     if (!vfs_exists(HBL2HBC_SAVED)) return;
     remove(HBL2HBC_TXT);
-    rename(HBL2HBC_SAVED, HBL2HBC_TXT);
+    vfs_rename(HBL2HBC_SAVED, HBL2HBC_TXT);
 }
 
 bool launch_program(const char *sd_path)

@@ -178,7 +178,10 @@ void ui_color(int fg, bool bold)
     cur_bold = bold;
     /* reset first: the console's "0" also puts the text colour back to white, so "30;0" drew black
      * as white (and every highlight's text in the plain text colour) */
-    if (!bold && colors_current() == 0) fg = C_WHITE;  /* Classic keeps how it always looked */
+    if (colors_current() == 0) {                       /* Classic keeps how it always looked, */
+        if (fg == C_BLACK) bold = false;                /* but black text on a bar is black, not gray */
+        else if (!bold) fg = C_WHITE;
+    }
     printf("\x1b[0;%s%dm", bold ? "1;" : "", 30 + fg);
     if (cur_bg >= 0)
         printf("\x1b[%dm", 40 + cur_bg);
@@ -439,7 +442,7 @@ static int draw_window(const char *title, int color, int content_rows, int w,
     if (left < 0) left = 0;
 
     win_blank(top, left, w, color);
-    ui_color(title_fg(color), true);
+    ui_color(title_fg(color), title_fg(color) != C_BLACK);   /* bright black is gray in every theme */
     ui_field(top, left + 2, w - 4, "%s", title ? title : "");
     for (int r = 1; r < h - 1; r++)
         win_blank(top + r, left, w, body());
@@ -1121,7 +1124,7 @@ bool ui_screenshot(char *out, size_t n)
  * After a few idle minutes (Settings), text rain with the name and the time bouncing over it. Drawn into the back
  * buffer at each input poll, so the screen underneath keeps running (music keeps playing); the first press only
  * wakes it, and the screen comes back exactly as it was (its pixels, the draw cache and the footer hints). */
-#define SAVER_SETTING GMW_DIR "/screensaver"
+#define SAVER_SETTING GMW_REAL "/screensaver"
 #define SAVER_NAME "GodModeU"
 #define SAVER_DROPS 40
 #define SAVER_BYTES (SCREEN_W * SCREEN_H * 2)
@@ -1165,9 +1168,9 @@ int ui_saver_minutes(void) { return saver_min; }
 void ui_saver_set_minutes(int m)
 {
     saver_min = m;
-    mkdir("sd:/wiiu", 0777);
-    mkdir("sd:/wiiu/apps", 0777);
-    mkdir(GMW_DIR, 0777);
+    gmw_mkdir(GMW_SD_REAL "/wiiu");
+    gmw_mkdir(GMW_SD_REAL "/wiiu/apps");
+    gmw_mkdir(GMW_REAL);
     FILE *f = fopen(SAVER_SETTING, "w");
     if (f) { fprintf(f, "%d\n", m); fclose(f); }
 }
@@ -1211,11 +1214,21 @@ static void saver_stop(void)
 bool ui_saver_active(void) { return saver_on; }
 
 /* Before each flip: the next frame. */
+static void saver_draw_frame(void);
+
 void ui_saver_draw(void)
 {
     if (!saver_on) return;
+    screen_hold(true);                          /* the frame is cleared first: shown half drawn, it flashes */
+    saver_draw_frame();
+    screen_hold(false);
+}
+
+static void saver_draw_frame(void)
+{
     saver_frame++;
-    screen_clear(COLOR_BLACK);
+    ptr_hide();                                 /* its saved pixels are last frame's: put back mid-draw they flash old glyphs */
+    screen_clear(wipe_color);                   /* the theme's background, out to the edges */
     memset(fcache, 0, sizeof(fcache));
     cur_bg = -1;
     printf("\x1b[0m\x1b[2J");
@@ -1240,7 +1253,7 @@ void ui_saver_draw(void)
     for (int y = 0; y < BOX_H; y++) {
         u32 *row = (u32 *)(fb + (16 + y) * SCREEN_W * 2) + 8;   /* the console's corner: 16, 16 */
         memcpy(box_px[y], row, BOX_W * 2);
-        for (int x = 0; x < BOX_W / 2; x++) row[x] = 0x10801080;
+        for (int x = 0; x < BOX_W / 2; x++) row[x] = wipe_color;
     }
     char one[2] = { 0, 0 };
     for (int i = 0; i < SAVER_DROPS; i++) {
@@ -1265,6 +1278,8 @@ void ui_saver_draw(void)
 bool ui_saver_input(bool activity)
 {
     u64 now = saver_now();
+    if (!saver_idle_since)                      /* the clock counts from the console's start: idle from now on */
+        saver_idle_since = now;
     if (activity) {
         saver_idle_since = now;
         if (saver_on) { saver_stop(); return true; }

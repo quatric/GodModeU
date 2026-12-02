@@ -9,7 +9,7 @@
 #include "console.h"
 #include "vfs.h"
 
-#define SETTING GMW_DIR "/theme"
+#define SETTING GMW_REAL "/theme"
 
 typedef struct {
     const char *name;
@@ -65,7 +65,7 @@ static const ctheme THEMES[] = {
 };
 #define NTHEMES ((int)(sizeof(THEMES) / sizeof(THEMES[0])))
 #define PRIDE (NTHEMES - 1)                 /* the last one, listed only once it's unlocked */
-#define PRIDE_SETTING GMW_DIR "/pride"
+#define PRIDE_SETTING GMW_REAL "/pride"
 static bool pride_unlocked;
 
 #define MAX_TABLES 4
@@ -84,9 +84,9 @@ int colors_pride(void) { return PRIDE; }
 bool colors_unlock_pride(void)
 {
     pride_unlocked = true;
-    mkdir("sd:/wiiu", 0777);
-    mkdir("sd:/wiiu/apps", 0777);
-    mkdir(GMW_DIR, 0777);
+    gmw_mkdir(GMW_SD_REAL "/wiiu");
+    gmw_mkdir(GMW_SD_REAL "/wiiu/apps");
+    gmw_mkdir(GMW_REAL);
     FILE *f = fopen(PRIDE_SETTING, "wb");
     if (!f) return false;
     fclose(f);
@@ -164,9 +164,9 @@ void colors_apply(int i, bool save)
     theme_bg_word = w[0];
     current = i;
     if (save) {
-        mkdir("sd:/wiiu", 0777);
-        mkdir("sd:/wiiu/apps", 0777);
-        mkdir(GMW_DIR, 0777);
+        gmw_mkdir(GMW_SD_REAL "/wiiu");
+        gmw_mkdir(GMW_SD_REAL "/wiiu/apps");
+        gmw_mkdir(GMW_REAL);
         FILE *f = fopen(SETTING, "wb");
         if (f) {
             fprintf(f, "%s\n", t->name);

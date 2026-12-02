@@ -26,7 +26,7 @@
 #include <vpad/input.h>
 #include <input_wiiu.h>
 #include <ir_wiiu.h>
-#define APP_DIR GMW_DIR
+#define APP_DIR GMW_REAL
 #define SENDER "the GamePad's IR window"
 #else
 #include <gccore.h>
@@ -283,9 +283,9 @@ static void presets_load(void)
 static bool presets_save(void)
 {
 #ifdef __WIIU__
-    mkdir("sd:/wiiu/apps", 0777);
+    gmw_mkdir(GMW_SD_REAL "/wiiu/apps");
 #endif
-    mkdir(APP_DIR, 0777);
+    gmw_mkdir(APP_DIR);
     FILE *f = fopen(PRESETS_FILE ".new", "w");
     if (!f)
         return false;
@@ -369,7 +369,7 @@ static bool db_open(void)
     if (db.count)
         return true;
     ui_message("NO REMOTE LIST", C_YELLOW,
-               "irdb.dat was not found in " APP_DIR "/. It comes in the release zip next to the app: copy it "
+               "irdb.dat was not found in " GMW_DIR "/. It comes in the release zip next to the app: copy it "
                "there.");
     return false;
 }
@@ -1141,7 +1141,7 @@ static const char HELP[] =
     "switches preset, and the controller buzzes once per preset number (1st = one buzz), so it works with "
     "the TV on another input. HOME on its own leaves (hold it for a second when HOME sends a code).\n\n"
     "Shortcut: hold 1 (Y on a GamePad, Classic or GameCube pad) while the app starts.\n\n"
-    "More devices or buttons: add them to irdb_custom.xml in " APP_DIR "/ (it has examples to copy).";
+    "More devices or buttons: add them to irdb_custom.xml in " GMW_DIR "/ (it has examples to copy).";
 
 /* The presets and the remote list only while the IR remote is open. */
 static bool ir_open(void)

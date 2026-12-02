@@ -24,7 +24,9 @@ bool risk_ensure_unlocked(int dev);
 bool risk_authorize(const char *path, const char *what);
 /* Only the brick guard (no Konami code), for asking before the user is asked anything else. */
 bool risk_authorize_brick_only(const char *path, const char *what);
-const char *risk_brick_reason(const char *path);   /* why changing this vWii NAND path would brick, or NULL */
+const char *risk_brick_reason(const char *path);   /* why changing this path would brick, or NULL */
+/* Reads again which title system.xml starts (after Remount). */
+void risk_boot_title_reload(void);
 
 /* Startup-only helpers (see main.c). */
 void risk_load_forced(void);

@@ -84,6 +84,7 @@ static int list_rows(void) { return ui_rows() - 8; }
 /* Set for a plain cursor move: the screen is the same one, so rows are rewritten in place
  * instead of cleared first, which made the header bar blink. */
 static bool cursor_only;
+static int last_screen;   /* 1 = drive list, 2 = folder listing: a switch always repaints everything */
 
 /* ---------------------------------------------------------------- clipboard */
 
@@ -155,7 +156,7 @@ static bool load_dir(const char *path, const char *select_name)
     vfs_entry *list;
     int n;
     vfs_refresh_space(vfs_dev_of(path));
-    ui_busy_begin("Loading...");
+    ui_busy_begin("folder");
     bool listed = vfs_list_visible(path, &list, &n);
     ui_busy_end();
     if (!listed) {
@@ -285,6 +286,8 @@ static void draw_browser(void)
     int off = clip_n ? 1 : 0;
     int total = nents + off;
 
+    if (last_screen != 2) cursor_only = false;
+    last_screen = 2;
     if (!cursor_only)
         ui_clear();
     cursor_only = false;
@@ -444,6 +447,8 @@ static void draw_home(void)
     if (home_cursor < home_scroll) home_scroll = home_cursor;
     if (home_cursor >= home_scroll + vis) home_scroll = home_cursor - vis + 1;
 
+    if (last_screen != 1) cursor_only = false;
+    last_screen = 1;
     if (!cursor_only)
         ui_clear();
     cursor_only = false;
@@ -1159,6 +1164,64 @@ static ftype_t entry_type(const vfs_entry *en)
     return vfs_join(path, sizeof(path), cwd, en->name) ? ftype_detect(path) : FT_NONE;
 }
 
+/* Where each action sits: page * 100 + its place there. Page 0 is the everyday list, 1-3 its submenus. A Wii U
+ * title install only appears on a WUP folder or a disc image, and then it is what X was pressed for. */
+static const short action_rank[A_COUNT] = {
+    [A_PASTE] = 0, [A_CLIP_CLEAR] = 1, [A_COPY] = 2, [A_CUT] = 3, [A_DELETE] = 4, [A_RENAME] = 5, [A_MKDIR] = 6,
+    [A_INFO] = 7, [A_WUP] = 8, [A_WUD] = 9,
+    [A_TEXT] = 100, [A_HEX] = 101, [A_EDIT_TEXT] = 102, [A_EDIT_HEX] = 103, [A_COMPARE] = 104, [A_REPLACE] = 105,
+    [A_INJECT] = 106,
+    [A_ALL] = 200, [A_NONE] = 201, [A_INVERT] = 202,
+    [A_OPEN] = 300, [A_ZIP] = 301, [A_SEARCH] = 302, [A_MKFILE] = 303, [A_USAGE] = 304, [A_TITLEINFO] = 305,
+    [A_WADDUMP] = 306, [A_WADSPLIT] = 307, [A_FAV] = 308, [A_REFRESH] = 309,
+};
+
+/* The everyday actions with View / edit..., Select... and More... under them; B in a submenu goes back to it.
+ * Returns the chosen action's index in items, or -1. */
+static int actions_pick(const char **items, const bool *en, const int *code, int n)
+{
+    static const char *const titles[] = { "ACTIONS", "VIEW / EDIT", "SELECT", "MORE" };
+    static const char *const subs[] = { "View / edit...", "Select...", "More..." };
+    int page = 0, back_to = 0;
+    for (;;) {
+        const char *pi[A_COUNT + 3];
+        bool pe[A_COUNT + 3];
+        int at[A_COUNT + 3], pn = 0;
+        for (int i = 0; i < n; i++) {
+            if (action_rank[code[i]] / 100 != page) continue;
+            int k = pn++;
+            for (; k > 0 && action_rank[code[at[k - 1]]] > action_rank[code[i]]; k--) {
+                pi[k] = pi[k - 1];
+                pe[k] = pe[k - 1];
+                at[k] = at[k - 1];
+            }
+            pi[k] = items[i];
+            pe[k] = en[i];
+            at[k] = i;
+        }
+        if (!page)
+            for (int k = 0; k < 3; k++) {
+                pi[pn] = subs[k];
+                pe[pn] = true;
+                at[pn++] = -1 - k;
+            }
+        int s = ui_menu(titles[page], pi, pe, pn, page ? 0 : back_to);
+        if (s == UI_MENU_HOME || (s < 0 && !page))
+            return -1;
+        draw_browser();
+        if (s < 0) {
+            page = 0;
+            continue;
+        }
+        if (at[s] < 0) {
+            back_to = s;
+            page = -at[s];
+            continue;
+        }
+        return at[s];
+    }
+}
+
 static void actions_menu(void)
 {
     int off = clip_n ? 1 : 0;
@@ -1349,7 +1412,7 @@ static void actions_menu(void)
     en[n] = true;
     code[n++] = A_REFRESH;
 
-    int r = ui_menu("ACTIONS", items, en, n, 0);
+    int r = actions_pick(items, en, code, n);
     if (r < 0)
         return;
     if (!en[r]) {
@@ -1627,8 +1690,19 @@ static bool system_menu(void)
         M_LOADER,
         M_WIIMENU,
         M_RESTART,
-        M_POWER
+        M_POWER,
+        M_FAV,
+        M_POINTER
     };
+
+    /* HOME holds the file and network essentials and the groups; B goes back to HOME and HOME closes the menu
+     * from anywhere. */
+    static const char *const groups[] = {
+        "Titles and saves", "Console and Miis", "Tools", "Settings", "Exit / power",
+    };
+    enum { G_HOME = -1, G_TITLES, G_CONSOLE, G_TOOLS, G_SETTINGS, G_EXIT };
+#define HOME_GROUP(g) (1000 + (g))                   /* a group in HOME's list, apart from the M_ codes */
+    int g = G_HOME, sel[G_EXIT + 2] = { 0 };       /* each level's cursor, by g + 1 */
 
     for (;;) {
         if (cwd[0])
@@ -1636,40 +1710,24 @@ static bool system_menu(void)
         else
             draw_home();
 
-        /* The HOME menu in groups, as GodModeWii's; B in a group goes back to the groups, B there closes the menu. */
-        static const char *const groups[] = {
-            "Drives and network", "Titles and saves", "Console and Miis", "Tools", "Settings", "Exit and power",
-        };
-        enum { G_DRIVES, G_TITLES, G_CONSOLE, G_TOOLS, G_SETTINGS, G_EXIT, G_COUNT };
-        const char *gitems[G_COUNT + 2];
-        int gn = 0, glock = -1, gfav = -1;
-        if (risk_any_unlocked() && !risk_forced()) { glock = gn; gitems[gn++] = "Lock risky options again"; }
-        fav_reload();
-        if (fav_count()) { gfav = gn; gitems[gn++] = "Favorite apps"; }
-        for (int g = 0; g < G_COUNT; g++) gitems[gn++] = groups[g];
-        int gr = ui_menu_ex("HOME", gitems, NULL, gn, 0, "A Open   B / HOME Back");
-        if (gr < 0)
-            return false;
-        if (gr == gfav) {
-            if (favorites_menu()) return true;
-            continue;
-        }
-        int g = gr == glock ? -1 : gr - (glock >= 0 ? 1 : 0) - (gfav >= 0 ? 1 : 0);
-
         char theme_item[48], saver_item[56];
         const char *items[16];
         int code[16];
         int n = 0;
 #define ITEM(text, c) do { items[n] = (text); code[n++] = (c); } while (0)
         switch (g) {
-        case -1:
-            ITEM("Lock risky options again", M_LOCK);
-            break;
-        case G_DRIVES:
-            ITEM("Remount drives (SD / USB / internal)", M_REMOUNT);
+        case G_HOME:
             ITEM("FTP server", M_FTP);
             ITEM("Wiiload (receive apps and files)", M_WIILOAD);
-            ITEM("Format a USB drive as FAT32", M_FORMAT);
+            ITEM("Remount drives (SD / USB / internal)", M_REMOUNT);
+            fav_reload();
+            if (fav_count()) ITEM("Favorite apps", M_FAV);
+            if (risk_any_unlocked() && !risk_forced()) ITEM("Lock risky options again", M_LOCK);
+            ITEM("Titles and saves...", HOME_GROUP(G_TITLES));
+            ITEM("Console and Miis...", HOME_GROUP(G_CONSOLE));
+            ITEM("Tools...", HOME_GROUP(G_TOOLS));
+            ITEM("Settings...", HOME_GROUP(G_SETTINGS));
+            ITEM("Exit / power...", HOME_GROUP(G_EXIT));
             break;
         case G_TITLES:
             ITEM("Install Wii U titles (WUP / WUD help)", M_WUPHELP);
@@ -1688,6 +1746,7 @@ static bool system_menu(void)
             ITEM("Alarm clock", M_ALARM);
             ITEM("Calculator", M_CALC);
             ITEM("Clock and calendar", M_CLOCK);
+            ITEM("Format a USB drive as FAT32", M_FORMAT);
             break;
         case G_SETTINGS:
             snprintf(theme_item, sizeof(theme_item), "Theme: %s", colors_name(colors_current()));
@@ -1697,6 +1756,8 @@ static bool system_menu(void)
             else snprintf(saver_item, sizeof(saver_item), "Screensaver: off (select to change)");
             ITEM(saver_item, M_SAVER);
             ITEM("Show the screensaver now", M_SAVER_NOW);
+            ITEM(ptr_ir_enabled() ? "Wii Remote pointer: ON (select to turn off)"
+                                  : "Wii Remote pointer: OFF (select to turn on)", M_POINTER);
             ITEM("About / credits", M_ABOUT);
             break;
         default:
@@ -1708,11 +1769,37 @@ static bool system_menu(void)
             break;
         }
 #undef ITEM
-        /* HOME closes the menu like the Wii's own HOME Menu; leaving is always an explicit choice. */
-        int r = g < 0 ? 0 : ui_menu_ex(groups[g], items, NULL, n, 0, "A Select   B Back");
-        if (r < 0)
+
+        int *at = &sel[g + 1];
+        if (*at >= n) *at = 0;
+        int r = ui_menu_ex(g == G_HOME ? "HOME" : groups[g], items, NULL, n, *at,
+                           g == G_HOME ? "A Select   B / HOME Close" : "A Select   B Back   HOME Close");
+        if (r == UI_MENU_HOME || (r < 0 && g == G_HOME))
+            return false;
+        if (r < 0) {
+            g = G_HOME;
             continue;
+        }
+
+        *at = r;
+        if (code[r] >= HOME_GROUP(0)) {
+            g = code[r] - HOME_GROUP(0);
+            continue;
+        }
+
+        if (cwd[0])                                     /* the tool starts on a clean screen, not over this menu */
+            draw_browser();
+        else
+            draw_home();
+
         switch (code[r]) {
+        case M_FAV:
+            if (favorites_menu()) return true;
+            break;
+        case M_POINTER:
+            ptr_ir_set_enabled(!ptr_ir_enabled());
+            status(C_GREEN, ptr_ir_enabled() ? "Wii Remote pointer on." : "Wii Remote pointer off (saved on the card).");
+            return false;
         case M_LOCK:
             risk_lock();
             status(C_GREEN, "Risky options locked.");
@@ -1723,6 +1810,7 @@ static bool system_menu(void)
         case M_REMOUNT:
             ui_splash("Looking for drives...");
             vfs_remount();
+            risk_boot_title_reload();
             input_flush();
             clip_clear();
             free_dir();
@@ -1783,9 +1871,9 @@ static bool system_menu(void)
             ui_saver_start();
             return false;
         case M_SFX:
-            sfx_set_enabled(!sfx_enabled());      /* saved on the card (sd:/apps/GodModeWii/sfx_off) */
+            sfx_set_enabled(!sfx_enabled());      /* saved on the card (sd:/wiiu/apps/GodModeU/sfx_on) */
             sfx_play(SFX_CLICK);
-            status(C_GREEN, sfx_enabled() ? "Sound effects on." : "Sound effects off (saved on the card).");
+            status(C_GREEN, sfx_enabled() ? "Sound effects on (saved on the card)." : "Sound effects off.");
             return false;
         case M_SAVES:
             saves_export_all();
@@ -1919,7 +2007,6 @@ int app_run(void)
             !(p & ~(WPAD_BUTTON_UP | WPAD_BUTTON_DOWN | WPAD_BUTTON_LEFT | WPAD_BUTTON_RIGHT));
 
         if (p & WPAD_BUTTON_HOME) {
-            sfx_play(SFX_MENU);                 /* TiVo mode only */
             if (system_menu())
                 break;
             cursor_only = false;            /* the menu (and a splash) drew over the screen: redraw it all */

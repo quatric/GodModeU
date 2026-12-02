@@ -47,6 +47,7 @@ static OSMutex lock;
 static OSThread thread;
 static uint8_t *stack;
 static volatile uint32_t frames;
+static volatile int hold;                 /* the app is redrawing the whole frame: keep showing the last one */
 static volatile uint32_t border = 0x00800080;
 static int border_dirty[2];               /* per screen: buffers whose border is stale */
 
@@ -161,6 +162,9 @@ static void fill_border(scr_t *s, uint32_t *buf, int w, int h, int x0, int pw, i
 
 static uint32_t cur_hash[SCREEN_H];
 static uint32_t rowbuf[2][SCREEN_W];
+/* The app draws into the framebuffer while a frame is converted, so each frame is hashed and converted from one
+ * copy: a row hashed before a redraw and converted after it would otherwise keep the old picture for good. */
+static uint8_t snap[SCREEN_W * SCREEN_H * 2] __attribute__((aligned(64)));
 
 /* TV: two framebuffer rows -> three screen rows (the middle one their average), and two pixels ->
  * three the same way, so the 1.5 scale stays even. */
@@ -224,11 +228,12 @@ static bool same_as(scr_t *s, int half)
 static void present(void)
 {
     OSLockMutex(&lock);
-    if (!ready) {
+    if (!ready || hold) {
         OSUnlockMutex(&lock);
         return;
     }
-    const uint8_t *src = src_buf ? src_buf : xfb;
+    memcpy(snap, src_buf ? src_buf : xfb, sizeof(snap));
+    const uint8_t *src = snap;
     for (int r = 0; r < SCREEN_H; r++)
         cur_hash[r] = row_hash(src + r * SCREEN_W * 2);
     for (int i = 0; i < 2; i++) {
@@ -373,6 +378,8 @@ void screen_plugin_menu(void)
 uint8_t *screen_xfb(void) { return xfb; }
 
 void screen_show(const uint8_t *yuy2) { src_buf = yuy2; }
+
+void screen_hold(bool on) { hold += on ? 1 : -1; }
 
 void screen_set_border(uint32_t yuy2_pair)
 {
