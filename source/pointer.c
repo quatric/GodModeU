@@ -1,9 +1,13 @@
+#include <stdio.h>
 #include <stdlib.h>
+#include <unistd.h>
+#include <sys/stat.h>
 #include <wiiuse/wpad.h>
 #include <input_wii.h>
 
 #include "pointer.h"
 #include "ui.h"
+#include "vfs.h"
 
 #define AW 12
 #define AH 16
@@ -21,13 +25,45 @@ static int sx = -1, sy, sw_n, sh_n;
 
 static bool overlay = true;
 
+#define IR_SETTING GMW_DIR "/pointer_off"
+static bool ir_on = true;
+
+static void set_modes(void)
+{
+    INPUT_SetCursorMode((ir_on ? INPUT_CURSOR_IR : 0) | INPUT_CURSOR_MOUSE | INPUT_CURSOR_TOUCH);
+}
+
+bool ptr_ir_enabled(void) { return ir_on; }
+
+void ptr_ir_set_enabled(bool on)
+{
+    ir_on = on;
+    set_modes();
+    if (!on) ptr_hide();
+    if (on) {
+        unlink(IR_SETTING);
+    } else {
+        mkdir("sd:/wiiu", 0777);
+        mkdir("sd:/wiiu/apps", 0777);
+        mkdir(GMW_DIR, 0777);
+        FILE *f = fopen(IR_SETTING, "wb");
+        if (f) fclose(f);
+    }
+}
+
+void ptr_ir_load_setting(void)
+{
+    ir_on = access(IR_SETTING, F_OK) != 0;
+    set_modes();
+}
+
 void ptr_begin(void)
 {
     int w, h;
     ptr_hide();
     ui_framebuffer(&w, &h);
     INPUT_SetScreenSize(w, h);
-    INPUT_SetCursorMode(INPUT_CURSOR_IR | INPUT_CURSOR_MOUSE | INPUT_CURSOR_TOUCH);
+    set_modes();
     sx = -1;
 }
 

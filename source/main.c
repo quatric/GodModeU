@@ -13,6 +13,7 @@
 #include <sndcore2/core.h>
 
 #include "app.h"
+#include "pointer.h"
 #include "ui.h"
 #include "input.h"
 #include "vfs.h"
@@ -54,6 +55,7 @@ int main(int argc, char **argv)
     bool toggled = risk_startup_poll(2000, began);
     risk_load_forced();
     sfx_load_setting();
+    ptr_ir_load_setting();
     ui_saver_load();
     launch_restore();
     colors_load();
