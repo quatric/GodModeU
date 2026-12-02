@@ -939,7 +939,7 @@ static void run_command(sess_t *s, char *line)
             if (!s->have_rnfr) { reply(s, "503 Send RNFR first"); return; }
             s->have_rnfr = false;
             if (vfs_dev_of(s->rnfr) != dev) { reply(s, "553 Can't move between drives"); return; }
-            if (!can_write(real, dev, &why)) { reply(s, "550 %s", why); return; }
+            if (!can_write(s->rnfr, dev, &why) || !can_write(real, dev, &why)) { reply(s, "550 %s", why); return; }
             if (exists) { reply(s, "553 Target already exists"); return; }
             if (vfs_is_within(real, s->rnfr)) { reply(s, "553 Can't move a folder into itself"); return; }
             reply(s, vfs_rename(s->rnfr, real) ? "250 Renamed" : "550 Rename failed");
