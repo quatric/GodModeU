@@ -1215,6 +1215,7 @@ void ui_saver_draw(void)
 {
     if (!saver_on) return;
     saver_frame++;
+    ptr_hide();                                 /* its saved pixels are last frame's: put back mid-draw they flash old glyphs */
     screen_clear(COLOR_BLACK);
     memset(fcache, 0, sizeof(fcache));
     cur_bg = -1;
