@@ -1629,8 +1629,20 @@ static bool system_menu(void)
         M_LOADER,
         M_WIIMENU,
         M_RESTART,
-        M_POWER
+        M_POWER,
+        M_FAV,
+        M_POINTER,
+        M_MORE,
+        M_EXITS
     };
+
+    /* HOME holds the file and network essentials; the rest is a level down in More... and Exit / power...
+     * B goes back a level and HOME closes the menu from anywhere. */
+    static const char *const groups[] = {
+        "Titles and saves", "Console and Miis", "Tools", "Settings", "Exit / power",
+    };
+    enum { G_HOME = -2, G_MORE = -1, G_TITLES, G_CONSOLE, G_TOOLS, G_SETTINGS, G_EXIT };
+    int g = G_HOME, sel[G_EXIT + 3] = { 0 };       /* each level's cursor, by g + 2 */
 
     for (;;) {
         if (cwd[0])
@@ -1638,40 +1650,27 @@ static bool system_menu(void)
         else
             draw_home();
 
-        /* The HOME menu in groups, as GodModeWii's; B in a group goes back to the groups, B there closes the menu. */
-        static const char *const groups[] = {
-            "Drives and network", "Titles and saves", "Console and Miis", "Tools", "Settings", "Exit and power",
-        };
-        enum { G_DRIVES, G_TITLES, G_CONSOLE, G_TOOLS, G_SETTINGS, G_EXIT, G_COUNT };
-        const char *gitems[G_COUNT + 2];
-        int gn = 0, glock = -1, gfav = -1;
-        if (risk_any_unlocked() && !risk_forced()) { glock = gn; gitems[gn++] = "Lock risky options again"; }
-        fav_reload();
-        if (fav_count()) { gfav = gn; gitems[gn++] = "Favorite apps"; }
-        for (int g = 0; g < G_COUNT; g++) gitems[gn++] = groups[g];
-        int gr = ui_menu_ex("HOME", gitems, NULL, gn, 0, "A Open   B / HOME Back");
-        if (gr < 0)
-            return false;
-        if (gr == gfav) {
-            if (favorites_menu()) return true;
-            continue;
-        }
-        int g = gr == glock ? -1 : gr - (glock >= 0 ? 1 : 0) - (gfav >= 0 ? 1 : 0);
-
         char theme_item[48], saver_item[56];
         const char *items[16];
         int code[16];
         int n = 0;
 #define ITEM(text, c) do { items[n] = (text); code[n++] = (c); } while (0)
         switch (g) {
-        case -1:
-            ITEM("Lock risky options again", M_LOCK);
-            break;
-        case G_DRIVES:
-            ITEM("Remount drives (SD / USB / internal)", M_REMOUNT);
+        case G_HOME:
             ITEM("FTP server", M_FTP);
             ITEM("Wiiload (receive apps and files)", M_WIILOAD);
-            ITEM("Format a USB drive as FAT32", M_FORMAT);
+            ITEM("Remount drives (SD / USB / internal)", M_REMOUNT);
+            fav_reload();
+            if (fav_count()) ITEM("Favorite apps", M_FAV);
+            if (risk_any_unlocked() && !risk_forced()) ITEM("Lock risky options again", M_LOCK);
+            ITEM("More...", M_MORE);
+            ITEM("Exit / power...", M_EXITS);
+            break;
+        case G_MORE:
+            ITEM("Titles and saves...", G_TITLES);
+            ITEM("Console and Miis...", G_CONSOLE);
+            ITEM("Tools...", G_TOOLS);
+            ITEM("Settings...", G_SETTINGS);
             break;
         case G_TITLES:
             ITEM("Install Wii U titles (WUP / WUD help)", M_WUPHELP);
@@ -1690,6 +1689,7 @@ static bool system_menu(void)
             ITEM("Alarm clock", M_ALARM);
             ITEM("Calculator", M_CALC);
             ITEM("Clock and calendar", M_CLOCK);
+            ITEM("Format a USB drive as FAT32", M_FORMAT);
             break;
         case G_SETTINGS:
             snprintf(theme_item, sizeof(theme_item), "Theme: %s", colors_name(colors_current()));
@@ -1699,6 +1699,8 @@ static bool system_menu(void)
             else snprintf(saver_item, sizeof(saver_item), "Screensaver: off (select to change)");
             ITEM(saver_item, M_SAVER);
             ITEM("Show the screensaver now", M_SAVER_NOW);
+            ITEM(ptr_ir_enabled() ? "Wii Remote pointer: ON (select to turn off)"
+                                  : "Wii Remote pointer: OFF (select to turn on)", M_POINTER);
             ITEM("About / credits", M_ABOUT);
             break;
         default:
@@ -1710,11 +1712,45 @@ static bool system_menu(void)
             break;
         }
 #undef ITEM
-        /* HOME closes the menu like the Wii's own HOME Menu; leaving is always an explicit choice. */
-        int r = g < 0 ? 0 : ui_menu_ex(groups[g], items, NULL, n, 0, "A Select   B Back");
-        if (r < 0)
+
+        int *at = &sel[g + 2];
+        if (*at >= n) *at = 0;
+        int r = ui_menu_ex(g == G_HOME ? "HOME" : g == G_MORE ? "More" : groups[g], items, NULL, n, *at,
+                           g == G_HOME ? "A Select   B / HOME Close" : "A Select   B Back   HOME Close");
+        if (r == UI_MENU_HOME || (r < 0 && g == G_HOME))
+            return false;
+        if (r < 0) {
+            g = g == G_MORE || g == G_EXIT ? G_HOME : G_MORE;
             continue;
+        }
+
+        *at = r;
+        if (g == G_MORE) {
+            g = code[r];
+            continue;
+        }
+
+        if (code[r] != M_MORE && code[r] != M_EXITS) {     /* the tool starts on a clean screen, not over this menu */
+            if (cwd[0])
+                draw_browser();
+            else
+                draw_home();
+        }
+
         switch (code[r]) {
+        case M_MORE:
+            g = G_MORE;
+            break;
+        case M_EXITS:
+            g = G_EXIT;
+            break;
+        case M_FAV:
+            if (favorites_menu()) return true;
+            break;
+        case M_POINTER:
+            ptr_ir_set_enabled(!ptr_ir_enabled());
+            status(C_GREEN, ptr_ir_enabled() ? "Wii Remote pointer on." : "Wii Remote pointer off (saved on the card).");
+            return false;
         case M_LOCK:
             risk_lock();
             status(C_GREEN, "Risky options locked.");
