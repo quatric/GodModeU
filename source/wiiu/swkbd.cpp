@@ -19,6 +19,7 @@ extern "C" {
 #include "swkbd.h"
 
 static bool created, failed;
+static bool on_tv;                                  /* a Wii Remote opened it: drawn for the TV */
 static FSClient *fs;
 static void *work;
 
@@ -127,7 +128,8 @@ static void frame(void)
     nn::swkbd::Calc(info);
     if (nn::swkbd::IsNeedCalcSubThreadFont()) nn::swkbd::CalcSubThreadFont();
     if (nn::swkbd::IsNeedCalcSubThreadPredict()) nn::swkbd::CalcSubThreadPredict();
-    screen_gx2_frame(draw_tv, draw_drc);
+    /* drawn once, for the screen its controller uses, and shown on both */
+    screen_gx2_frame(on_tv ? draw_tv : nullptr, on_tv ? nullptr : draw_drc);
 }
 
 extern "C" int swkbd_input(const char *hint, char *buf, int maxlen)
@@ -141,6 +143,7 @@ extern "C" int swkbd_input(const char *hint, char *buf, int maxlen)
     nn::swkbd::AppearArg arg;
     arg.keyboardArg.configArg.languageType = nn::swkbd::LanguageType::English;
     int remote = input_last_remote();               /* a Wii Remote's keyboard is on the TV, with its pointer */
+    on_tv = remote >= 0;
     if (remote >= 0) {
         arg.keyboardArg.configArg.controllerType = (nn::swkbd::ControllerType)remote;
         arg.keyboardArg.configArg.drawSysWiiPointer = true;

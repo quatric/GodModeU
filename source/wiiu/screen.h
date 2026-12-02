@@ -38,7 +38,8 @@ void screen_flush(void);
 void screen_plugin_menu(void);
 
 /* GX2 on both screens for the system keyboard, which can't draw through OSScreen: begin holds the picture
- * and sets GX2 up (false if it couldn't), each frame clears, calls draw_tv / draw_drc and shows them, and
+ * and sets GX2 up (false if it couldn't), each frame clears, calls draw_tv / draw_drc and shows them (a NULL
+ * one shows the other screen's picture, scaled), and
  * end gives the screens back to the picture. Only from the thread that called screen_init(). */
 bool screen_gx2_begin(void);
 void screen_gx2_frame(void (*draw_tv)(void), void (*draw_drc)(void));

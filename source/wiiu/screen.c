@@ -506,6 +506,7 @@ bool screen_gx2_begin(void)
                   &size, &unk);
     tv_scan = fg_alloc(size, GX2_SCAN_BUFFER_ALIGNMENT);
     if (tv_scan) {
+        memset(tv_scan, 0, size);           /* shown as soon as it is set: black, not whatever the memory held */
         GX2Invalidate(GX2_INVALIDATE_MODE_CPU, tv_scan, size);
         GX2SetTVBuffer(tv_scan, size, GX2_TV_RENDER_MODE_WIDE_720P, GX2_SURFACE_FORMAT_UNORM_R8_G8_B8_A8,
                        GX2_BUFFERING_MODE_DOUBLE);
@@ -515,6 +516,7 @@ bool screen_gx2_begin(void)
                    &size, &unk);
     drc_scan = fg_alloc(size, GX2_SCAN_BUFFER_ALIGNMENT);
     if (drc_scan) {
+        memset(drc_scan, 0, size);
         GX2Invalidate(GX2_INVALIDATE_MODE_CPU, drc_scan, size);
         GX2SetDRCBuffer(drc_scan, size, GX2_DRC_RENDER_MODE_SINGLE, GX2_SURFACE_FORMAT_UNORM_R8_G8_B8_A8,
                         GX2_BUFFERING_MODE_DOUBLE);
@@ -536,14 +538,17 @@ void screen_gx2_frame(void (*draw_tv)(void), void (*draw_drc)(void))
     GX2GetSwapStatus(&swaps, &flips, &last_flip, &last_vsync);
     if (swaps != flips) GX2WaitForFlip();
     for (int i = 0; i < 2; i++) {
+        void (*draw)(void) = i == 0 ? draw_tv : draw_drc;
+        if (!draw) continue;
         gx2_target *t = &tgt[i];
         GX2ClearColor(&t->color, 0.0f, 0.0f, 0.0f, 1.0f);
         GX2ClearDepthStencilEx(&t->depth, 1.0f, 0, GX2_CLEAR_FLAGS_BOTH);
         GX2SetContextState(t->ctx);         /* the clears change the state */
-        if (i == 0) { if (draw_tv) draw_tv(); }
-        else if (draw_drc) draw_drc();
-        GX2CopyColorBufferToScanBuffer(&t->color, i == 0 ? GX2_SCAN_TARGET_TV : GX2_SCAN_TARGET_DRC);
+        draw();
     }
+    /* A screen with nothing to draw shows the other one, scaled by the copy. */
+    GX2CopyColorBufferToScanBuffer(&tgt[draw_tv ? 0 : 1].color, GX2_SCAN_TARGET_TV);
+    GX2CopyColorBufferToScanBuffer(&tgt[draw_drc ? 1 : 0].color, GX2_SCAN_TARGET_DRC);
     GX2SwapScanBuffers();
     GX2Flush();
     GX2DrawDone();
