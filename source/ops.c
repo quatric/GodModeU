@@ -49,11 +49,11 @@ static u64 now_ms(void) { return ticks_to_millisecs(gettime()); }
 static bool g_auto;
 static int g_auto_policy;
 #endif
-/* The SD card and FAT32 USB drives have FAT's 4 GiB file size limit; WFS and exFAT drives don't. */
+/* FAT32 drives have FAT's 4 GiB file size limit; WFS, exFAT and NTFS drives don't. */
 static bool fat_volume(const char *path)
 {
     int d = vfs_dev_of(path);
-    return d == DEV_SD || (d >= 0 && g_devs[d].fat);
+    return d >= 0 && g_devs[d].fat;
 }
 
 static void fail(const char *what, const char *path)

@@ -41,7 +41,7 @@ welcome.
 
 | Drive | Path | Notes |
 | --- | --- | --- |
-| SD card | `sd:/` | Read / write. |
+| SD card | `sd:/` | FAT32 read / write, through the system. exFAT / NTFS (read / write) and ext2 / ext3 / ext4 (read-only) cards are mounted by GodModeU itself; Aroma only starts from a FAT32 card, so swap the card while GodModeU runs and pick *Remount*. |
 | USB drives | `usb1:/` to `usb8:/` | Wii U (WFS) drives, FAT32 / exFAT / NTFS (read / write) and ext2 / ext3 / ext4 (read-only). More partitions take the next free `usbN:`. |
 | vWii NAND | `nand:/` | Wii Menu, IOS, Wii channels and saves. Protected. Needs Aroma. |
 | Wii U NAND (SLC) | `slc:/` | The Wii U's own system NAND. Protected, with an extra red warning, because a mistake can stop the console booting at all. Needs Aroma. |
@@ -343,7 +343,7 @@ The **FTP install server** (HOME menu → *FTP server* → *Install server*) unp
 
 These couldn't be checked without a console:
 
-* exFAT USB drives, more than one non-WFS USB drive at once, and the WFS reader on a dump of a real Wii U drive
+* exFAT USB drives, exFAT / NTFS / ext SD cards, more than one non-WFS USB drive at once, and the WFS reader on a dump of a real Wii U drive
 * the screen: a 640x480 picture drawn 1.5x on the TV and 1:1 on the GamePad (`source/wiiu/screen.c`)
 * sound: GodModeWii's sound voices mixed onto two AX voices (`source/wiiu/asnd.c`)
 * installing to the SD card through MCP's `/vol/app_sd/...` path (`source/wiiu_install.c`)

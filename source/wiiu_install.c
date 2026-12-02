@@ -84,6 +84,11 @@ static bool install_one(const char *path, bool usb)
             "folder there (sd:/install/ for example) and install it from there.", name);
         return false;
     }
+    if (!g_devs[DEV_SD].fat) {
+        msg(C_RED, "INSTALL", "%s\n\nThe system installer can only read a FAT32 SD card, and this one is %s.", name,
+            g_devs[DEV_SD].note);
+        return false;
+    }
     /* "sd:/install/x" -> "/vol/app_sd/install/x": how MCP sees the SD card */
     const char *rel = strchr(path, '/');
     while (rel && *rel == '/') rel++;
@@ -1053,8 +1058,9 @@ bool wud_menu(const char *path)
             continue;
         }
         vfs_update_space(DEV_SD);
-        if (!g_devs[DEV_SD].mounted) {
-            msg(C_RED, "WII U DISC IMAGE", "Insert an SD card: the WUP folder is written there.");
+        if (!g_devs[DEV_SD].mounted || !g_devs[DEV_SD].fat) {
+            msg(C_RED, "WII U DISC IMAGE", "Insert a FAT32 SD card: the WUP folder is written there, and the system "
+                "installer only reads FAT32 cards.");
             continue;
         }
         if (g_devs[DEV_SD].space_known && g_devs[DEV_SD].free < d->total + (1 << 20)) {

@@ -23,8 +23,9 @@ static struct {
     FSAClientHandle client;
     int32_t handle;
     bool open;
-} slot[USB_SLOTS];
+} slot[USB_SLOTS + 1];              /* the USB slots, then the SD card (USBNTFS_SD_SLOT) */
 static u8 *bounce;
+_Static_assert(USBNTFS_SD_SLOT == USB_SLOTS, "the SD card takes the slot after the USB ones");
 
 static bool raw_io(int i, uint32_t first, uint32_t n, u8 *p, bool write)
 {
@@ -55,12 +56,13 @@ static bool raw_io(int i, uint32_t first, uint32_t n, u8 *p, bool write)
     static bool wr_##I(uint32_t s, uint32_t n, const void *b) { return raw_io(I, s, n, (u8 *)b, true); } \
     static bool ok_##I(void) { return true; }
 SLOT_IFACE(0) SLOT_IFACE(1) SLOT_IFACE(2) SLOT_IFACE(3)
-SLOT_IFACE(4) SLOT_IFACE(5) SLOT_IFACE(6) SLOT_IFACE(7)
+SLOT_IFACE(4) SLOT_IFACE(5) SLOT_IFACE(6) SLOT_IFACE(7) SLOT_IFACE(8)
 
 #define SLOT_ENTRY(I) { DEVICE_TYPE_WII_U_USB, FEATURE_MEDIUM_CANREAD | FEATURE_MEDIUM_CANWRITE | FEATURE_WII_U_USB, \
                         on_##I, on_##I, rd_##I, wr_##I, ok_##I, ok_##I }
-static DISC_INTERFACE iface[USB_SLOTS] = { SLOT_ENTRY(0), SLOT_ENTRY(1), SLOT_ENTRY(2), SLOT_ENTRY(3),
-                                           SLOT_ENTRY(4), SLOT_ENTRY(5), SLOT_ENTRY(6), SLOT_ENTRY(7) };
+static DISC_INTERFACE iface[USB_SLOTS + 1] = { SLOT_ENTRY(0), SLOT_ENTRY(1), SLOT_ENTRY(2), SLOT_ENTRY(3),
+                                               SLOT_ENTRY(4), SLOT_ENTRY(5), SLOT_ENTRY(6), SLOT_ENTRY(7),
+                                               SLOT_ENTRY(8) };
 
 static void close_slot(int i)
 {
@@ -73,6 +75,11 @@ int usbntfs_mount(FSAClientHandle client, int i, const char *name)
 {
     char dev[24];
     snprintf(dev, sizeof(dev), "/dev/usb%02d", i + 1);
+    return usbntfs_mount_dev(client, i, dev, name);
+}
+
+int usbntfs_mount_dev(FSAClientHandle client, int i, const char *dev, const char *name)
+{
     if (!bounce)
         bounce = memalign(DMA_ALIGN, MAX_IO * SECTOR);
     if (!bounce || FSAEx_RawOpenEx(client, dev, &slot[i].handle) < 0)

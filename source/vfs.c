@@ -214,20 +214,6 @@ static void set_real(int dev, const char *vol)
         g_devs[dev].real[--l] = '\0';
 }
 
-static void mount_sd(void)
-{
-    vfs_dev *d = &g_devs[DEV_SD];
-    d->mounted = false;
-    d->real[0] = '\0';
-    d->note[0] = '\0';
-    const char *mp = WHBMountSdCard() ? WHBGetSdCardMountPath() : NULL;
-    if (mp && *mp) {
-        set_real(DEV_SD, mp);
-        d->mounted = dir_exists(d->real);
-    }
-    if (!d->mounted)
-        snprintf(d->note, sizeof(d->note), "no SD card (insert one, then Remount)");
-}
 
 /* An app may lack permission for a system volume. Aroma's Mocha can then reach it through an
  * unlocked client, as a devoptab named after the volume. */
@@ -330,6 +316,51 @@ bool vfs_drive_write(void *slot, u64 lba, u32 n, const void *buf)
     return true;
 }
 
+static bool sdfat_on, sdntfs_on;
+
+/* Cafe OS only mounts FAT32 cards: an exFAT, NTFS or ext card is read through Mocha's raw sector access by the
+ * USB drives' own drivers. FAT is left to Cafe OS even then, so two drivers never share a card. */
+static void mount_sd(void)
+{
+    vfs_dev *d = &g_devs[DEV_SD];
+    d->mounted = false;
+    d->real[0] = '\0';
+    d->note[0] = '\0';
+    d->fat = false;
+    d->exfat = false;
+    d->readonly = false;
+    const char *mp = WHBMountSdCard() ? WHBGetSdCardMountPath() : NULL;
+    if (mp && *mp) {
+        set_real(DEV_SD, mp);
+        d->mounted = d->fat = dir_exists(d->real);
+    }
+    if (!d->mounted && fsa_ready && mocha_ready) {
+        int fs = usbfat_mount_dev(fsa_client, "/dev/sdcard01", "sdfat", false);
+        if (fs != USBFAT_NONE) {
+            sdfat_on = d->mounted = true;
+            d->exfat = fs == USBFAT_EXFAT;
+            d->readonly = fs >= USBFAT_EXT2;
+            snprintf(d->real, sizeof(d->real), "sdfat:");
+            if (fs >= USBFAT_EXT2)
+                snprintf(d->note, sizeof(d->note), "ext%d  read-only", fs - USBFAT_EXT2 + 2);
+            else
+                snprintf(d->note, sizeof(d->note), "exFAT");
+        } else {
+            int nt = usbntfs_mount_dev(fsa_client, USBNTFS_SD_SLOT, "/dev/sdcard01", "sdntfs");
+            if (nt == USBNTFS_MOUNTED) {
+                sdntfs_on = d->mounted = d->exfat = true;
+                snprintf(d->real, sizeof(d->real), "sdntfs:");
+                snprintf(d->note, sizeof(d->note), "NTFS");
+            } else if (nt != USBNTFS_NONE) {
+                snprintf(d->note, sizeof(d->note), "%s",
+                         nt == USBNTFS_DIRTY ? "NTFS: shut Windows down fully" : "NTFS: can't mount");
+            }
+        }
+    }
+    if (!d->mounted && !d->note[0])
+        snprintf(d->note, sizeof(d->note), "no SD card (insert one, then Remount)");
+}
+
 static void detach_all(void)
 {
     arcfs_unpin_all();
@@ -350,6 +381,11 @@ static void detach_all(void)
             usbntfs_unmount(i, name);
         usbntfs_on[i] = false;
     }
+    if (sdfat_on)
+        usbfat_unmount("sdfat");
+    if (sdntfs_on)
+        usbntfs_unmount(USBNTFS_SD_SLOT, "sdntfs");
+    sdfat_on = sdntfs_on = false;
 }
 
 /* Cafe OS mounts a Wii U-formatted drive as /vol/storage_usb01; external01 is the SD card. */
@@ -494,7 +530,8 @@ void vfs_update_space(int dev)
     d->space_known = false;
     if (!d->mounted)
         return;
-    if (dev >= DEV_USB0 && dev < DEV_USB0 + USB_SLOTS && (usbfat_on[dev - DEV_USB0] || usbntfs_on[dev - DEV_USB0])) {
+    if ((dev >= DEV_USB0 && dev < DEV_USB0 + USB_SLOTS && (usbfat_on[dev - DEV_USB0] || usbntfs_on[dev - DEV_USB0])) ||
+        (dev == DEV_SD && (sdfat_on || sdntfs_on))) {
         char root[24];
         struct statvfs sv;
         snprintf(root, sizeof(root), "%s/", d->real);

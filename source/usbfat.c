@@ -177,24 +177,37 @@ static int volume_type(RawDisc *d, u8 *buf)
     return VOL_NONE;
 }
 
-int usbfat_mount(FSAClientHandle client, int slot, const char *name)
+static RawDisc *open_raw_dev(FSAClientHandle client, const char *dev)
 {
-    char dev[24];
-    snprintf(dev, sizeof(dev), "/dev/usb%02d", slot + 1);
     RawDisc *d = calloc(1, sizeof(*d));
     if (!d)
-        return false;
+        return NULL;
     d->bounce = memalign(DMA_ALIGN, MAX_IO * SECTOR);
     if (!d->bounce || FSAEx_RawOpenEx(client, dev, &d->handle) < 0) {
         free(d->bounce);
         free(d);
-        return USBFAT_NONE;
+        return NULL;
     }
     d->client = client;
     d->base.vt = &raw_iface;
     d->base.features = FEATURE_MEDIUM_CANREAD | FEATURE_MEDIUM_CANWRITE;
     d->base.sector_shift = 9;
     d->base.num_sectors = ~(sec_t)0;
+    return d;
+}
+
+int usbfat_mount(FSAClientHandle client, int slot, const char *name)
+{
+    char dev[24];
+    snprintf(dev, sizeof(dev), "/dev/usb%02d", slot + 1);
+    return usbfat_mount_dev(client, dev, name, true);
+}
+
+int usbfat_mount_dev(FSAClientHandle client, const char *dev, const char *name, bool allow_fat)
+{
+    RawDisc *d = open_raw_dev(client, dev);
+    if (!d)
+        return USBFAT_NONE;
     /* FatFs mounts lazily and would accept anything, so only drives with a FAT or exFAT volume go on. */
     u32 start = 0;
     int type = volume_type(d, d->bounce), ext = 0;
@@ -202,7 +215,7 @@ int usbfat_mount(FSAClientHandle client, int slot, const char *name)
         type = VOL_EXT;
         ext = ext_version(d->bounce);
     }
-    if (type == VOL_NONE) {
+    if (type == VOL_NONE || (type == VOL_FAT && !allow_fat)) {
         raw_destroy(&d->base);
         return USBFAT_NONE;
     }
@@ -239,21 +252,7 @@ static RawDisc *open_raw(FSAClientHandle client, int slot)
 {
     char dev[24];
     snprintf(dev, sizeof(dev), "/dev/usb%02d", slot + 1);
-    RawDisc *d = calloc(1, sizeof(*d));
-    if (!d)
-        return NULL;
-    d->bounce = memalign(DMA_ALIGN, MAX_IO * SECTOR);
-    if (!d->bounce || FSAEx_RawOpenEx(client, dev, &d->handle) < 0) {
-        free(d->bounce);
-        free(d);
-        return NULL;
-    }
-    d->client = client;
-    d->base.vt = &raw_iface;
-    d->base.features = FEATURE_MEDIUM_CANREAD | FEATURE_MEDIUM_CANWRITE;
-    d->base.sector_shift = 9;
-    d->base.num_sectors = ~(sec_t)0;
-    return d;
+    return open_raw_dev(client, dev);
 }
 
 static int part_kind(RawDisc *d, u8 *buf, u32 start)
