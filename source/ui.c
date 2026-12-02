@@ -1275,6 +1275,8 @@ static void saver_draw_frame(void)
 bool ui_saver_input(bool activity)
 {
     u64 now = saver_now();
+    if (!saver_idle_since)                      /* the clock counts from the console's start: idle from now on */
+        saver_idle_since = now;
     if (activity) {
         saver_idle_since = now;
         if (saver_on) { saver_stop(); return true; }
