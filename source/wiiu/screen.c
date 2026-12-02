@@ -501,6 +501,9 @@ bool screen_gx2_begin(void)
     gx2_on = true;
     MEMRecordStateForFrmHeap(MEMGetBaseHeapHandle(MEM_BASE_HEAP_MEM1), GX2_TAG);
     MEMRecordStateForFrmHeap(MEMGetBaseHeapHandle(MEM_BASE_HEAP_FG), GX2_TAG);
+    /* off until GX2's first picture: switching the scan-out showed the old picture read the wrong way */
+    GX2SetTVEnable(FALSE);
+    GX2SetDRCEnable(FALSE);
     uint32_t size, unk;
     GX2CalcTVSize(GX2_TV_RENDER_MODE_WIDE_720P, GX2_SURFACE_FORMAT_UNORM_R8_G8_B8_A8, GX2_BUFFERING_MODE_DOUBLE,
                   &size, &unk);
