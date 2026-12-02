@@ -1689,18 +1689,17 @@ static bool system_menu(void)
         M_RESTART,
         M_POWER,
         M_FAV,
-        M_POINTER,
-        M_MORE,
-        M_EXITS
+        M_POINTER
     };
 
-    /* HOME holds the file and network essentials; the rest is a level down in More... and Exit / power...
-     * B goes back a level and HOME closes the menu from anywhere. */
+    /* HOME holds the file and network essentials and the groups; B goes back to HOME and HOME closes the menu
+     * from anywhere. */
     static const char *const groups[] = {
         "Titles and saves", "Console and Miis", "Tools", "Settings", "Exit / power",
     };
-    enum { G_HOME = -2, G_MORE = -1, G_TITLES, G_CONSOLE, G_TOOLS, G_SETTINGS, G_EXIT };
-    int g = G_HOME, sel[G_EXIT + 3] = { 0 };       /* each level's cursor, by g + 2 */
+    enum { G_HOME = -1, G_TITLES, G_CONSOLE, G_TOOLS, G_SETTINGS, G_EXIT };
+#define HOME_GROUP(g) (1000 + (g))                   /* a group in HOME's list, apart from the M_ codes */
+    int g = G_HOME, sel[G_EXIT + 2] = { 0 };       /* each level's cursor, by g + 1 */
 
     for (;;) {
         if (cwd[0])
@@ -1721,14 +1720,11 @@ static bool system_menu(void)
             fav_reload();
             if (fav_count()) ITEM("Favorite apps", M_FAV);
             if (risk_any_unlocked() && !risk_forced()) ITEM("Lock risky options again", M_LOCK);
-            ITEM("More...", M_MORE);
-            ITEM("Exit / power...", M_EXITS);
-            break;
-        case G_MORE:
-            ITEM("Titles and saves...", G_TITLES);
-            ITEM("Console and Miis...", G_CONSOLE);
-            ITEM("Tools...", G_TOOLS);
-            ITEM("Settings...", G_SETTINGS);
+            ITEM("Titles and saves...", HOME_GROUP(G_TITLES));
+            ITEM("Console and Miis...", HOME_GROUP(G_CONSOLE));
+            ITEM("Tools...", HOME_GROUP(G_TOOLS));
+            ITEM("Settings...", HOME_GROUP(G_SETTINGS));
+            ITEM("Exit / power...", HOME_GROUP(G_EXIT));
             break;
         case G_TITLES:
             ITEM("Install Wii U titles (WUP / WUD help)", M_WUPHELP);
@@ -1771,37 +1767,29 @@ static bool system_menu(void)
         }
 #undef ITEM
 
-        int *at = &sel[g + 2];
+        int *at = &sel[g + 1];
         if (*at >= n) *at = 0;
-        int r = ui_menu_ex(g == G_HOME ? "HOME" : g == G_MORE ? "More" : groups[g], items, NULL, n, *at,
+        int r = ui_menu_ex(g == G_HOME ? "HOME" : groups[g], items, NULL, n, *at,
                            g == G_HOME ? "A Select   B / HOME Close" : "A Select   B Back   HOME Close");
         if (r == UI_MENU_HOME || (r < 0 && g == G_HOME))
             return false;
         if (r < 0) {
-            g = g == G_MORE || g == G_EXIT ? G_HOME : G_MORE;
+            g = G_HOME;
             continue;
         }
 
         *at = r;
-        if (g == G_MORE) {
-            g = code[r];
+        if (code[r] >= HOME_GROUP(0)) {
+            g = code[r] - HOME_GROUP(0);
             continue;
         }
 
-        if (code[r] != M_MORE && code[r] != M_EXITS) {     /* the tool starts on a clean screen, not over this menu */
-            if (cwd[0])
-                draw_browser();
-            else
-                draw_home();
-        }
+        if (cwd[0])                                     /* the tool starts on a clean screen, not over this menu */
+            draw_browser();
+        else
+            draw_home();
 
         switch (code[r]) {
-        case M_MORE:
-            g = G_MORE;
-            break;
-        case M_EXITS:
-            g = G_EXIT;
-            break;
         case M_FAV:
             if (favorites_menu()) return true;
             break;
