@@ -23,6 +23,14 @@ jobs:
         with:
           submodules: recursive
 
+      # 0.7.0 shipped saying 0.6.1, so the updater kept offering 0.7.0 again.
+      - name: Check the version numbers match the tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          grep -q "#define GMW_VERSION \"$v\"" source/app.h || { echo "GMW_VERSION in source/app.h is not $v"; exit 1; }
+          grep -q "<version>$v</version>" apps/GodModeU/meta.xml || { echo "<version> in apps/GodModeU/meta.xml is not $v"; exit 1; }
+
       # pkg.devkitpro.org sits behind Cloudflare and sometimes answers 403 to
       # CI runners, so retry it and fall back to building wut from source.
       - name: Install wut
