@@ -1228,7 +1228,7 @@ static void saver_draw_frame(void)
 {
     saver_frame++;
     ptr_hide();                                 /* its saved pixels are last frame's: put back mid-draw they flash old glyphs */
-    screen_clear(COLOR_BLACK);
+    screen_clear(wipe_color);                   /* the theme's background, out to the edges */
     memset(fcache, 0, sizeof(fcache));
     cur_bg = -1;
     printf("\x1b[0m\x1b[2J");
@@ -1253,7 +1253,7 @@ static void saver_draw_frame(void)
     for (int y = 0; y < BOX_H; y++) {
         u32 *row = (u32 *)(fb + (16 + y) * SCREEN_W * 2) + 8;   /* the console's corner: 16, 16 */
         memcpy(box_px[y], row, BOX_W * 2);
-        for (int x = 0; x < BOX_W / 2; x++) row[x] = 0x10801080;
+        for (int x = 0; x < BOX_W / 2; x++) row[x] = wipe_color;
     }
     char one[2] = { 0, 0 };
     for (int i = 0; i < SAVER_DROPS; i++) {
