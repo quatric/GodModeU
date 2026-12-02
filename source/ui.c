@@ -178,7 +178,10 @@ void ui_color(int fg, bool bold)
     cur_bold = bold;
     /* reset first: the console's "0" also puts the text colour back to white, so "30;0" drew black
      * as white (and every highlight's text in the plain text colour) */
-    if (!bold && colors_current() == 0) fg = C_WHITE;  /* Classic keeps how it always looked */
+    if (colors_current() == 0) {                       /* Classic keeps how it always looked, */
+        if (fg == C_BLACK) bold = false;                /* but black text on a bar is black, not gray */
+        else if (!bold) fg = C_WHITE;
+    }
     printf("\x1b[0;%s%dm", bold ? "1;" : "", 30 + fg);
     if (cur_bg >= 0)
         printf("\x1b[%dm", 40 + cur_bg);
@@ -439,7 +442,7 @@ static int draw_window(const char *title, int color, int content_rows, int w,
     if (left < 0) left = 0;
 
     win_blank(top, left, w, color);
-    ui_color(title_fg(color), true);
+    ui_color(title_fg(color), title_fg(color) != C_BLACK);   /* bright black is gray in every theme */
     ui_field(top, left + 2, w - 4, "%s", title ? title : "");
     for (int r = 1; r < h - 1; r++)
         win_blank(top + r, left, w, body());
@@ -1121,7 +1124,7 @@ bool ui_screenshot(char *out, size_t n)
  * After a few idle minutes (Settings), text rain with the name and the time bouncing over it. Drawn into the back
  * buffer at each input poll, so the screen underneath keeps running (music keeps playing); the first press only
  * wakes it, and the screen comes back exactly as it was (its pixels, the draw cache and the footer hints). */
-#define SAVER_SETTING GMW_DIR "/screensaver"
+#define SAVER_SETTING GMW_REAL "/screensaver"
 #define SAVER_NAME "GodModeU"
 #define SAVER_DROPS 40
 #define SAVER_BYTES (SCREEN_W * SCREEN_H * 2)
@@ -1165,9 +1168,9 @@ int ui_saver_minutes(void) { return saver_min; }
 void ui_saver_set_minutes(int m)
 {
     saver_min = m;
-    mkdir("sd:/wiiu", 0777);
-    mkdir("sd:/wiiu/apps", 0777);
-    mkdir(GMW_DIR, 0777);
+    gmw_mkdir(GMW_SD_REAL "/wiiu");
+    gmw_mkdir(GMW_SD_REAL "/wiiu/apps");
+    gmw_mkdir(GMW_REAL);
     FILE *f = fopen(SAVER_SETTING, "w");
     if (f) { fprintf(f, "%d\n", m); fclose(f); }
 }

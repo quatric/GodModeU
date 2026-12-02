@@ -194,8 +194,8 @@ and EPUB. On top of that, the Wii U formats:
 
 **HOME menu extras**
 
-The HOME menu, as GodModeWii's, has the FTP server, Wiiload and Remount drives up top, the rest under *More...* (titles
-and saves, console and Miis, tools, settings) and *Exit / power...*
+The HOME menu has the FTP server, Wiiload and Remount drives up top, then the groups: titles and saves, console and
+Miis, tools, settings, and exit and power.
 
 * Miis: the vWii's Mii Channel plaza and its Mii Parade (the Miis it has met), with name, creator, gender, birthday,
   favourite colour, height and weight; **-** shows a Mii as a QR code of its 74 bytes, or saves the QR code as a PNG

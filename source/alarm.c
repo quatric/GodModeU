@@ -14,7 +14,7 @@
 #include "wiilight.h"
 #include "vfs.h"
 
-#define SETTING GMW_DIR "/alarm"
+#define SETTING GMW_REAL "/alarm"
 #define RING_MAX_MS (5 * 60 * 1000)
 
 static struct { bool on; int h, m; } al = { false, 7, 0 };
@@ -32,9 +32,9 @@ static u64 now_ms(void) { return ticks_to_millisecs(gettime()); }
 
 static void save(void)
 {
-    mkdir("sd:/wiiu", 0777);
-    mkdir("sd:/wiiu/apps", 0777);
-    mkdir(GMW_DIR, 0777);
+    gmw_mkdir(GMW_SD_REAL "/wiiu");
+    gmw_mkdir(GMW_SD_REAL "/wiiu/apps");
+    gmw_mkdir(GMW_REAL);
     FILE *f = fopen(SETTING, "wb");
     if (!f) return;
     fprintf(f, "%d %d %d\n", al.on ? 1 : 0, al.h, al.m);
