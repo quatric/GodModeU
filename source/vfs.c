@@ -583,7 +583,7 @@ static void sd_count_begin(void)
     sd_count_join();
     sd_count_ok = false;
     if (!stack) stack = memalign(16, 0x4000);
-    if (stack && OSCreateThread(&sd_count_thread, sd_count_main, 0, NULL, stack + 0x4000, 0x4000, 20,
+    if (stack && OSCreateThread(&sd_count_thread, (OSThreadEntryPointFn)sd_count_main, 0, NULL, stack + 0x4000, 0x4000, 20,
                                 OS_THREAD_ATTRIB_AFFINITY_ANY)) {
         sd_count_started = true;
         OSResumeThread(&sd_count_thread);
