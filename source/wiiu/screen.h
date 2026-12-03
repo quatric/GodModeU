@@ -14,7 +14,7 @@
 /* where the 640 x 480 picture sits on the GamePad's 854 x 480 screen */
 #define SCREEN_DRC_X0 107
 
-/* OSScreen in MEM1 (taken back by the system while the app is in the background), the present
+/* GX2 scan and colour buffers (taken back by the system while the app is in the background), the present
  * thread. False if the screen memory could not be had. */
 bool screen_init(void);
 void screen_shutdown(void);
@@ -37,10 +37,9 @@ void screen_flush(void);
 /* Lets Aroma's plugin menu (L + Down + Minus) open over the app, then redraws. */
 void screen_plugin_menu(void);
 
-/* GX2 on both screens for the system keyboard, which can't draw through OSScreen: begin holds the picture
- * and sets GX2 up (false if it couldn't), each frame clears, calls draw_tv / draw_drc and shows them (a NULL
- * one shows the other screen's picture, scaled), and
- * end gives the screens back to the picture. Only from the thread that called screen_init(). */
+/* The system keyboard on both screens: begin holds the picture (false if the screens aren't there), each frame
+ * puts the picture back, calls draw_tv / draw_drc over it and shows them (a NULL one shows the other screen's
+ * picture, scaled), and end gives the screens back to the picture. Only from the thread that called screen_init(). */
 bool screen_gx2_begin(void);
 void screen_gx2_frame(void (*draw_tv)(void), void (*draw_drc)(void));
 void screen_gx2_end(void);
