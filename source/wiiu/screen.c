@@ -429,6 +429,7 @@ typedef struct {
 } gx2_target;
 
 static gx2_target tgt[2];
+static GX2Surface stage[2];                 /* the app's picture, linear, under the keyboard */
 static void *tv_scan, *drc_scan;
 static bool gx2_on;
 
@@ -491,6 +492,49 @@ static bool target_init(gx2_target *t, uint32_t w, uint32_t h, GX2SurfaceUse use
     return true;
 }
 
+static bool stage_init(GX2Surface *st, uint32_t w, uint32_t h)
+{
+    memset(st, 0, sizeof(*st));
+    st->use = GX2_SURFACE_USE_TEXTURE;
+    st->dim = GX2_SURFACE_DIM_TEXTURE_2D;
+    st->width = w;
+    st->height = h;
+    st->depth = 1;
+    st->mipLevels = 1;
+    st->format = GX2_SURFACE_FORMAT_UNORM_R8_G8_B8_A8;
+    st->aa = GX2_AA_MODE1X;
+    st->tileMode = GX2_TILE_MODE_LINEAR_ALIGNED;
+    GX2CalcSurfaceSizeAndAlignment(st);
+    st->image = memalign(st->alignment, st->imageSize);
+    return st->image != NULL;
+}
+
+static void stage_free(void)
+{
+    for (int i = 0; i < 2; i++) {
+        free(stage[i].image);
+        stage[i].image = NULL;
+    }
+}
+
+/* The picture as the app last drew it, the same way present() puts it on each screen. */
+static void stage_fill(void)
+{
+    memcpy(snap, src_buf ? src_buf : xfb, sizeof(snap));
+    for (int i = 0; i < 2; i++) {
+        scr_t s = { .pitch = (int)stage[i].pitch };
+        s.half[0] = stage[i].image;
+        if (i == 0) {
+            fill_border(&s, s.half[0], TV_W, TV_H, TV_X0, 960, 0, TV_H);
+            draw_tv(&s, 0, snap);
+        } else {
+            fill_border(&s, s.half[0], DRC_W, DRC_H, SCREEN_DRC_X0, SCREEN_W, 0, DRC_H);
+            draw_drc(&s, 0, snap);
+        }
+        GX2Invalidate(GX2_INVALIDATE_MODE_CPU_TEXTURE, stage[i].image, stage[i].imageSize);
+    }
+}
+
 void screen_gx2_end(void);
 
 bool screen_gx2_begin(void)
@@ -530,6 +574,11 @@ bool screen_gx2_begin(void)
         screen_gx2_end();
         return false;
     }
+    if (stage_init(&stage[0], TV_W, TV_H) && stage_init(&stage[1], DRC_W, DRC_H))
+        stage_fill();
+    else
+        stage_free();                       /* black under the keyboard, as before */
+    screen_gx2_frame(NULL, NULL);           /* the picture back on at once, before the keyboard's first frame */
     return true;
 }
 
@@ -540,18 +589,22 @@ void screen_gx2_frame(void (*draw_tv)(void), void (*draw_drc)(void))
     OSTime last_flip, last_vsync;
     GX2GetSwapStatus(&swaps, &flips, &last_flip, &last_vsync);
     if (swaps != flips) GX2WaitForFlip();
+    bool none = !draw_tv && !draw_drc;
     for (int i = 0; i < 2; i++) {
         void (*draw)(void) = i == 0 ? draw_tv : draw_drc;
-        if (!draw) continue;
+        if (!draw && !none) continue;
         gx2_target *t = &tgt[i];
-        GX2ClearColor(&t->color, 0.0f, 0.0f, 0.0f, 1.0f);
+        if (stage[i].image)
+            GX2CopySurface(&stage[i], 0, 0, &t->color.surface, 0, 0);
+        else
+            GX2ClearColor(&t->color, 0.0f, 0.0f, 0.0f, 1.0f);
         GX2ClearDepthStencilEx(&t->depth, 1.0f, 0, GX2_CLEAR_FLAGS_BOTH);
-        GX2SetContextState(t->ctx);         /* the clears change the state */
-        draw();
+        GX2SetContextState(t->ctx);         /* the copy and clears change the state */
+        if (draw) draw();
     }
     /* A screen with nothing to draw shows the other one, scaled by the copy. */
-    GX2CopyColorBufferToScanBuffer(&tgt[draw_tv ? 0 : 1].color, GX2_SCAN_TARGET_TV);
-    GX2CopyColorBufferToScanBuffer(&tgt[draw_drc ? 1 : 0].color, GX2_SCAN_TARGET_DRC);
+    GX2CopyColorBufferToScanBuffer(&tgt[draw_tv || none ? 0 : 1].color, GX2_SCAN_TARGET_TV);
+    GX2CopyColorBufferToScanBuffer(&tgt[draw_drc || none ? 1 : 0].color, GX2_SCAN_TARGET_DRC);
     GX2SwapScanBuffers();
     GX2Flush();
     GX2DrawDone();
@@ -567,6 +620,7 @@ void screen_gx2_end(void)
         free(tgt[i].ctx);
         tgt[i].ctx = NULL;
     }
+    stage_free();
     MEMFreeByStateToFrmHeap(MEMGetBaseHeapHandle(MEM_BASE_HEAP_MEM1), GX2_TAG);
     MEMFreeByStateToFrmHeap(MEMGetBaseHeapHandle(MEM_BASE_HEAP_FG), GX2_TAG);
     tv_scan = drc_scan = NULL;
