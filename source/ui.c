@@ -479,13 +479,13 @@ static int box_width(void)
     return w > BOX_W_MAX ? BOX_W_MAX : w;
 }
 
-static void saver_idle_restart(void);
+static void saver_wake(void);
 
 static void draw_text_box(const char *title, int color, const char *text,
                           const char *strip, int extra, int *content_row, int *left)
 {
-    /* a long job only checks its cancel button, so its whole run counted as idle and the saver hid its result */
-    saver_idle_restart();
+    /* a box must be seen: a long job's run counted as idle, and a box opened under the saver would be muted */
+    saver_wake();
     int w = box_width();
     char lines[16][BOX_W_MAX + 2];
     int n = wrap_lines(text, w - 4, lines, 16);
@@ -1171,8 +1171,6 @@ void ui_saver_load(void)
 
 int ui_saver_minutes(void) { return saver_min; }
 
-static void saver_idle_restart(void) { saver_idle_since = saver_now(); }
-
 void ui_saver_set_minutes(int m)
 {
     saver_min = m;
@@ -1229,6 +1227,12 @@ static void saver_stop(void)
 }
 
 bool ui_saver_active(void) { return saver_on; }
+
+static void saver_wake(void)
+{
+    saver_idle_since = saver_now();
+    if (saver_on) saver_stop();
+}
 
 /* Before each flip: the next frame. */
 static void saver_draw_frame(void);
