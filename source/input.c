@@ -40,7 +40,6 @@ void input_init(void)
 {
     /* the pointer, touch screen and mouse drive the viewers' cursor */
     INPUT_InitEx(0);
-    ptr_begin();
     /* a tap on the GamePad is A where the finger is: it picks a row, presses a button, draws */
     INPUT_SetTouchButton(WPAD_BUTTON_A);
 

@@ -42,13 +42,15 @@ int main(int argc, char **argv)
     /* HOME opens the app's own SYSTEM menu; this must come before ProcUI starts. */
     OSEnableHomeButtonMenu(FALSE);
     WHBProcInit();
+    /* Before the drawing setup: a Pro Controller that reconnects before it is allowed stays unsupported. */
+    input_init();
     /* Starting the sound system silences the loading music, which otherwise keeps looping. */
     AXInit();
     AXQuit();
     ui_init();
+    ptr_begin();
     ui_splash("Starting...");
 
-    input_init();
     ui_splash("Looking for drives...");
     uint64_t began = OSTicksToMilliseconds(OSGetSystemTime());
     vfs_init();
