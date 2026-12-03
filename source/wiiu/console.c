@@ -223,11 +223,15 @@ void con_write(const char *s, size_t len)
 
 /* ---------------------------------------------------------------- stdout */
 
+static bool muted;
+void con_mute(bool on) { muted = on; }
+
 static ssize_t con_write_r(struct _reent *r, void *fd, const char *ptr, size_t len)
 {
     (void)r;
     (void)fd;
-    con_write(ptr, len);
+    if (!muted)
+        con_write(ptr, len);
     return (ssize_t)len;
 }
 

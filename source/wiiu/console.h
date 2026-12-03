@@ -8,6 +8,8 @@
 /* libogc's text console, drawn into the screen framebuffer (console.c). stdout goes to it. */
 void con_init(void);
 void con_write(const char *s, size_t len);
+/* Drops what is printed to stdout: while the screensaver is up, a menu redrawing itself would land on top of it. */
+void con_mute(bool on);
 void con_clear(void);
 int  con_cols(void);
 int  con_rows(void);

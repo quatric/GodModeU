@@ -1202,6 +1202,7 @@ static void saver_begin(void)
     box_y = 16 + saver_rand() % (SCREEN_H - 32 - BOX_H);
     saver_frame = 0;
     saver_on = true;
+    con_mute(true);
     screen_hold(true);                          /* the app may still redraw its header before the first frame */
     saver_held = true;
 }
@@ -1209,6 +1210,7 @@ static void saver_begin(void)
 static void saver_stop(void)
 {
     saver_on = false;
+    con_mute(false);
     if (saver_held) {
         screen_hold(false);
         saver_held = false;
@@ -1235,7 +1237,9 @@ void ui_saver_draw(void)
 {
     if (!saver_on) return;
     screen_hold(true);                          /* the frame is cleared first: shown half drawn, it flashes */
+    con_mute(false);
     saver_draw_frame();
+    con_mute(true);
     screen_hold(false);
     if (saver_held) {
         screen_hold(false);
