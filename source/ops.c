@@ -49,11 +49,11 @@ static u64 now_ms(void) { return ticks_to_millisecs(gettime()); }
 static bool g_auto;
 static int g_auto_policy;
 #endif
-/* The SD card and FAT32 USB drives have FAT's 4 GiB file size limit; WFS and exFAT drives don't. */
+/* FAT32 drives have FAT's 4 GiB file size limit; WFS, exFAT and NTFS drives don't. */
 static bool fat_volume(const char *path)
 {
     int d = vfs_dev_of(path);
-    return d == DEV_SD || (d >= 0 && g_devs[d].fat);
+    return d >= 0 && g_devs[d].fat;
 }
 
 static void fail(const char *what, const char *path)
@@ -375,7 +375,7 @@ static bool copy_file(const char *src, const char *dst)
             if (disc_src && input_cancel_held())
                 X.cancelled = true;
             else
-                fail(io_error("Read error", X.file_done), src);
+                fail(g_write_err ? g_write_err : io_error("Read error", X.file_done), src);
             ok = false;
             break;
         }
@@ -788,7 +788,7 @@ bool ops_paste(char **srcs, int n, bool cut, const char *dst_dir)
     finish();
 
     for (int i = 0; i < DEV_COUNT; i++)
-        vfs_update_space(i);
+        vfs_refresh_space(i);
     return all_ok && !X.cancelled;
 }
 
@@ -812,7 +812,7 @@ bool ops_copy_each(char **srcs, char **dst_dirs, int n, const char *title)
     finish();
 
     for (int i = 0; i < DEV_COUNT; i++)
-        vfs_update_space(i);
+        vfs_refresh_space(i);
     return all_ok && !X.cancelled;
 }
 
@@ -842,7 +842,7 @@ bool ops_delete(char **srcs, int n)
     finish();
 
     for (int i = 0; i < DEV_COUNT; i++)
-        vfs_update_space(i);
+        vfs_refresh_space(i);
     return ok && !X.cancelled;
 }
 

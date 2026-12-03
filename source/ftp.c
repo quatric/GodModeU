@@ -410,7 +410,7 @@ static void transfer_end(sess_t *s, bool ok, const char *err)
     }
     if (stor)
         for (int i = 0; i < DEV_COUNT; i++)
-            vfs_update_space(i);
+            vfs_refresh_space(i);
     transfer_cleanup(s, !ok);
 }
 
@@ -580,7 +580,9 @@ static bool pump_transfer(sess_t *s)
         s32 n = recv(s->ds, s->buf, IO_CHUNK, 0);
         if (n > 0) {
             if (vfs_write(&s->f, s->buf, n) != n) {
-                transfer_end(s, false, "552 Write failed (disk full?)");
+                char why[96];
+                snprintf(why, sizeof(why), "552 %s", g_write_err ? g_write_err : "Write failed (disk full?)");
+                transfer_end(s, false, why);
                 return true;
             }
             s->t_bytes += n;
@@ -967,7 +969,7 @@ static void run_command(sess_t *s, char *line)
             if (is_dir) { reply(s, "550 That's a folder (use RMD)"); return; }
             if (!can_write(real, dev, &why)) { reply(s, "550 %s", why); return; }
             reply(s, vfs_remove(real, false) ? "250 Deleted" : "550 Can't delete");
-            for (int i = 0; i < DEV_COUNT; i++) vfs_update_space(i);
+            for (int i = 0; i < DEV_COUNT; i++) vfs_refresh_space(i);
             return;
         }
         /* RMD: empty folders only; never recursive over the network */
@@ -1160,7 +1162,7 @@ static void run_install(void)
         ftp_log("The archive was kept: %s", vfs_basename(path));
     }
     for (int i = 0; i < DEV_COUNT; i++)
-        vfs_update_space(i);
+        vfs_refresh_space(i);
     for (int i = 0; i < MAX_SESS; i++)
         if (S[i].used) S[i].last = now_ms();
     g_pend[0] = '\0';

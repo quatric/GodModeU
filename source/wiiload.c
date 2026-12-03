@@ -406,6 +406,7 @@ static bool handle(const char *path, const u8 *head, u32 headn, int dev, char *l
             wl_log("Install failed: %s", err);
             wl_log("Kept it as GodModeU/wiiload/%s", name);
         }
+        vfs_space_changed(dev);
         vfs_update_space(dev);
         return false;
     }
@@ -428,6 +429,7 @@ static bool handle(const char *path, const u8 *head, u32 headn, int dev, char *l
                 char shown[VFS_PATH_MAX];
                 vfs_shown_path(dest, shown, sizeof(shown));
                 wl_log("Installed %s", shown);
+                vfs_space_changed(dev);
                 vfs_update_space(dev);
                 return false;
             }
@@ -470,6 +472,7 @@ static bool handle(const char *path, const u8 *head, u32 headn, int dev, char *l
         wl_log("Put %s at the root of the %s", name, g_devs[dev].tag);
     else
         wl_log("Can't move it to the root: kept GodModeU/wiiload/%s", name);
+    vfs_space_changed(dev);
     vfs_update_space(dev);
     return false;
 }

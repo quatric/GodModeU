@@ -9,14 +9,17 @@
 #include <coreinit/memdefaultheap.h>
 #include <coreinit/mcp.h>
 #include <vpad/input.h>
+#include <padscore/kpad.h>
 #include <nn/swkbd.h>
 
 extern "C" {
 #include "screen.h"
+#include "../input.h"
 }
 #include "swkbd.h"
 
 static bool created, failed;
+static bool on_tv;                                  /* a Wii Remote opened it: drawn for the TV */
 static FSClient *fs;
 static void *work;
 
@@ -105,7 +108,7 @@ static void to_utf8(const char16_t *s, char *out, int max)
 static void draw_tv(void) { nn::swkbd::DrawTV(); }
 static void draw_drc(void) { nn::swkbd::DrawDRC(); }
 
-/* One frame of the keyboard: the GamePad's buttons and touch screen, then the picture. */
+/* One frame of the keyboard: the GamePad's buttons and touch screen and the Wii Remotes, then the picture. */
 static void frame(void)
 {
     VPADStatus vpad;
@@ -115,10 +118,18 @@ static void frame(void)
     VPADGetTPCalibratedPoint(VPAD_CHAN_0, &vpad.tpNormal, &vpad.tpNormal);
     nn::swkbd::ControllerInfo info;
     info.vpad = err == VPAD_READ_SUCCESS ? &vpad : nullptr;
+    static KPADStatus kpad[4];
+    for (int ch = 0; ch < 4; ch++) {
+        KPADError kerr = KPAD_ERROR_OK;
+        memset(&kpad[ch], 0, sizeof(kpad[ch]));
+        if (KPADReadEx((KPADChan)ch, &kpad[ch], 1, &kerr) > 0 && kerr == KPAD_ERROR_OK)
+            info.kpad[ch] = &kpad[ch];
+    }
     nn::swkbd::Calc(info);
     if (nn::swkbd::IsNeedCalcSubThreadFont()) nn::swkbd::CalcSubThreadFont();
     if (nn::swkbd::IsNeedCalcSubThreadPredict()) nn::swkbd::CalcSubThreadPredict();
-    screen_gx2_frame(draw_tv, draw_drc);
+    /* drawn once, for the screen its controller uses, and shown on both */
+    screen_gx2_frame(on_tv ? draw_tv : nullptr, on_tv ? nullptr : draw_drc);
 }
 
 extern "C" int swkbd_input(const char *hint, char *buf, int maxlen)
@@ -131,6 +142,12 @@ extern "C" int swkbd_input(const char *hint, char *buf, int maxlen)
     to_utf16(hint, hint16, sizeof(hint16) / sizeof(hint16[0]));
     nn::swkbd::AppearArg arg;
     arg.keyboardArg.configArg.languageType = nn::swkbd::LanguageType::English;
+    int remote = input_last_remote();               /* a Wii Remote's keyboard is on the TV, with its pointer */
+    on_tv = remote >= 0;
+    if (remote >= 0) {
+        arg.keyboardArg.configArg.controllerType = (nn::swkbd::ControllerType)remote;
+        arg.keyboardArg.configArg.drawSysWiiPointer = true;
+    }
     arg.inputFormArg.initialText = init;
     arg.inputFormArg.hintText = hint16;
     arg.inputFormArg.maxTextLength = maxlen;

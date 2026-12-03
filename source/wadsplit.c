@@ -188,6 +188,7 @@ int wad_split_paths(char **paths, int n)
             rl += snprintf(report + rl, sizeof(report) - rl, "%s %s\n", made > 0 ? "OK  " : "FAIL", line);
         if (rl >= sizeof(report)) rl = sizeof(report) - 1;
     }
+    vfs_space_changed(dev);
     vfs_update_space(dev);
     if (done == 1)
         ui_message(ok ? "DLC WAD SPLIT" : "SPLIT FAILED", ok ? C_GREEN : C_RED, line);

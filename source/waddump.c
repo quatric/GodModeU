@@ -838,6 +838,7 @@ int waddump_paths(char **paths, int n)
                            name[0] ? name : vfs_basename(paths[i]), rc ? err : note[0] ? note : "done");
         if (rl >= sizeof(report)) rl = sizeof(report) - 1;
     }
+    vfs_space_changed(dev);
     vfs_update_space(dev);
     if (done == 1) {
         ui_message(ok ? "WAD MADE" : "BACK UP AS WAD FAILED", ok ? C_GREEN : C_RED, last);

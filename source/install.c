@@ -643,6 +643,7 @@ static int install_any(const char *arc_path, int dev, bool apps_only, install_cb
         decide_layout(ents, n, stem, &L);
     }
 
+    vfs_space_changed(dev);
     vfs_update_space(dev);
     if (g_devs[dev].space_known && total + (1u << 20) > g_devs[dev].free) {
         set_err(err, errsz, "Not enough free space on the drive");

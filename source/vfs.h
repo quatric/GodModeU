@@ -107,8 +107,10 @@ extern const char *g_write_err; /* why the last write / close failed, if a backe
 
 void vfs_init(void);
 void vfs_shutdown(void);
-void vfs_remount(void);                 /* re-detect SD / USB / internal storage, refresh space */
-void vfs_update_space(int dev);
+void vfs_remount(void);                 /* re-detect SD / USB / internal storage */
+void vfs_update_space(int dev);         /* counts free space if unknown or changed since */
+void vfs_space_changed(int dev);        /* count it again next time */
+void vfs_refresh_space(int dev);        /* recount a drive already counted, if it changed */
 
 int  vfs_dev_of(const char *path);      /* -1 if unknown */
 bool vfs_is_protected(int dev);         /* MLC / NAND / SLC: changing anything asks for the Konami code */

@@ -38,7 +38,8 @@ void screen_flush(void);
 void screen_plugin_menu(void);
 
 /* The system keyboard on both screens: begin holds the picture (false if the screens aren't there), each frame
- * clears, calls draw_tv / draw_drc and shows them, and end gives the screens back to the picture. Only from the thread that called screen_init(). */
+ * puts the picture back, calls draw_tv / draw_drc over it and shows them (a NULL one shows the other screen's
+ * picture, scaled), and end gives the screens back to the picture. Only from the thread that called screen_init(). */
 bool screen_gx2_begin(void);
 void screen_gx2_frame(void (*draw_tv)(void), void (*draw_drc)(void));
 void screen_gx2_end(void);

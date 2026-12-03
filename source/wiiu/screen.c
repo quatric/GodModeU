@@ -524,15 +524,19 @@ void screen_gx2_frame(void (*draw_tv)(void), void (*draw_drc)(void))
     OSTime last_flip, last_vsync;
     GX2GetSwapStatus(&swaps, &flips, &last_flip, &last_vsync);
     if (swaps != flips) GX2WaitForFlip();
+    bool none = !draw_tv && !draw_drc;
     for (int i = 0; i < 2; i++) {
+        void (*draw)(void) = i == 0 ? draw_tv : draw_drc;
+        if (!draw && !none) continue;
         gx2_target *t = &tgt[i];
-        GX2ClearColor(&t->color, 0.0f, 0.0f, 0.0f, 1.0f);
+        GX2CopySurface(&scr[i].stage, 0, 0, &t->color.surface, 0, 0);    /* the app's picture under the keyboard */
         GX2ClearDepthStencilEx(&t->depth, 1.0f, 0, GX2_CLEAR_FLAGS_BOTH);
-        GX2SetContextState(t->ctx);         /* the clears change the state */
-        if (i == 0) { if (draw_tv) draw_tv(); }
-        else if (draw_drc) draw_drc();
-        GX2CopyColorBufferToScanBuffer(&t->color, i == 0 ? GX2_SCAN_TARGET_TV : GX2_SCAN_TARGET_DRC);
+        GX2SetContextState(t->ctx);         /* the copy and clear change the state */
+        if (draw) draw();
     }
+    /* A screen with nothing to draw shows the other one, scaled by the copy. */
+    GX2CopyColorBufferToScanBuffer(&tgt[draw_tv || none ? 0 : 1].color, GX2_SCAN_TARGET_TV);
+    GX2CopyColorBufferToScanBuffer(&tgt[draw_drc || none ? 1 : 0].color, GX2_SCAN_TARGET_DRC);
     GX2SwapScanBuffers();
     GX2Flush();
     GX2DrawDone();

@@ -29,5 +29,8 @@ void input_flush(void);
 
 /* Non-blocking check used by long operations to allow cancelling. */
 bool input_cancel_held(void);
+/* The Wii Remote channel (0-3, Pro Controllers too) that pressed a button last, or -1 when it was the GamePad or
+ * another controller. */
+int input_last_remote(void);
 
 #endif
