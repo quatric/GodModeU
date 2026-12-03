@@ -1178,6 +1178,7 @@ void ui_saver_set_minutes(int m)
 }
 
 static bool saver_pending;
+static bool saver_held;                         /* the picture is held from saver_begin to its first frame */
 void ui_saver_start(void) { saver_pending = true; }   /* at the next idle poll, once the screen has drawn itself */
 
 static void saver_begin(void)
@@ -1195,11 +1196,17 @@ static void saver_begin(void)
     box_y = 16 + saver_rand() % (SCREEN_H - 32 - BOX_H);
     saver_frame = 0;
     saver_on = true;
+    screen_hold(true);                          /* the app may still redraw its header before the first frame */
+    saver_held = true;
 }
 
 static void saver_stop(void)
 {
     saver_on = false;
+    if (saver_held) {
+        screen_hold(false);
+        saver_held = false;
+    }
     if (saver_fb) {
         memcpy(screen_xfb(), saver_fb, SAVER_BYTES);
         free(saver_fb);
@@ -1224,6 +1231,10 @@ void ui_saver_draw(void)
     screen_hold(true);                          /* the frame is cleared first: shown half drawn, it flashes */
     saver_draw_frame();
     screen_hold(false);
+    if (saver_held) {
+        screen_hold(false);
+        saver_held = false;
+    }
 }
 
 static void saver_draw_frame(void)
