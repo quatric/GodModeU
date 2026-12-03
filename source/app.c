@@ -1860,12 +1860,18 @@ static bool system_menu(void)
             reload_keep_safe();
             return false;
         case M_SAVER: {
-            static const int MIN[] = { 5, 10, 30, 0, 1, 2 };
+            static const int MIN[] = { 1, 2, 5, 10, 30, 0 };
+            const char *times[] = {
+                "After 1 minute", "After 2 minutes", "After 5 minutes", "After 10 minutes", "After 30 minutes", "Off",
+            };
             int k = 0;
             while (k < 6 && MIN[k] != ui_saver_minutes()) k++;
-            ui_saver_set_minutes(MIN[(k + 1) % 6]);
+            k = ui_menu("SCREENSAVER", times, NULL, 6, k < 6 ? k : 0);
+            if (k < 0)
+                break;
+            ui_saver_set_minutes(MIN[k]);
             status(C_GREEN, ui_saver_minutes() ? "Screensaver set (saved on the card)." : "Screensaver off (saved on the card).");
-            return false;
+            break;
         }
         case M_SAVER_NOW:
             ui_saver_start();
