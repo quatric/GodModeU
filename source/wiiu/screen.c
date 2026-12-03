@@ -545,6 +545,16 @@ bool screen_gx2_begin(void)
     gx2_on = true;
     MEMRecordStateForFrmHeap(MEMGetBaseHeapHandle(MEM_BASE_HEAP_MEM1), GX2_TAG);
     MEMRecordStateForFrmHeap(MEMGetBaseHeapHandle(MEM_BASE_HEAP_FG), GX2_TAG);
+    /* the slow part first, while OSScreen still shows the picture */
+    if (!target_init(&tgt[0], TV_W, TV_H, GX2_SURFACE_USE_TEXTURE_COLOR_BUFFER_TV) ||
+        !target_init(&tgt[1], DRC_W, DRC_H, GX2_SURFACE_USE_TEXTURE_COLOR_BUFFER_TV)) {
+        screen_gx2_end();
+        return false;
+    }
+    if (stage_init(&stage[0], TV_W, TV_H) && stage_init(&stage[1], DRC_W, DRC_H))
+        stage_fill();
+    else
+        stage_free();                       /* black under the keyboard, as before */
     /* off until GX2's first picture: switching the scan-out showed the old picture read the wrong way */
     GX2SetTVEnable(FALSE);
     GX2SetDRCEnable(FALSE);
@@ -569,15 +579,10 @@ bool screen_gx2_begin(void)
                         GX2_BUFFERING_MODE_DOUBLE);
         GX2SetDRCScale(DRC_W, DRC_H);
     }
-    if (!tv_scan || !drc_scan || !target_init(&tgt[0], TV_W, TV_H, GX2_SURFACE_USE_TEXTURE_COLOR_BUFFER_TV) ||
-        !target_init(&tgt[1], DRC_W, DRC_H, GX2_SURFACE_USE_TEXTURE_COLOR_BUFFER_TV)) {
+    if (!tv_scan || !drc_scan) {
         screen_gx2_end();
         return false;
     }
-    if (stage_init(&stage[0], TV_W, TV_H) && stage_init(&stage[1], DRC_W, DRC_H))
-        stage_fill();
-    else
-        stage_free();                       /* black under the keyboard, as before */
     screen_gx2_frame(NULL, NULL);           /* the picture back on at once, before the keyboard's first frame */
     return true;
 }
@@ -616,6 +621,13 @@ void screen_gx2_end(void)
 {
     if (!gx2_on) return;
     GX2DrawDone();
+    uint32_t swaps, flips;
+    OSTime last_flip, last_vsync;
+    GX2GetSwapStatus(&swaps, &flips, &last_flip, &last_vsync);
+    if (swaps != flips) GX2WaitForFlip();
+    /* off until OSScreen shows the picture again: the switch back scrambled the screen for a moment */
+    GX2SetTVEnable(FALSE);
+    GX2SetDRCEnable(FALSE);
     for (int i = 0; i < 2; i++) {
         free(tgt[i].ctx);
         tgt[i].ctx = NULL;
@@ -626,22 +638,19 @@ void screen_gx2_end(void)
     tv_scan = drc_scan = NULL;
     gx2_on = false;
     /* GX2 left the scan-out set for its own (tiled) buffers, which OSScreenSetBufferEx doesn't undo, so
-     * the picture came back garbled: wait for the last flip, then start OSScreen over (GX2 stays up). */
-    uint32_t swaps, flips;
-    OSTime last_flip, last_vsync;
-    GX2GetSwapStatus(&swaps, &flips, &last_flip, &last_vsync);
-    if (swaps != flips) GX2WaitForFlip();
+     * the picture came back garbled: start OSScreen over (GX2 stays up). */
     OSScreenShutdown();
     OSScreenInit();
     /* OSScreen's buffers again, all of them redrawn */
     OSScreenSetBufferEx(SCREEN_TV, mem);
     OSScreenSetBufferEx(SCREEN_DRC, (uint8_t *)mem + tv_size);
-    OSScreenEnableEx(SCREEN_TV, TRUE);
-    OSScreenEnableEx(SCREEN_DRC, TRUE);
     for (int i = 0; i < 2; i++) {
         scr[i].pitch = 0;
         scr[i].valid[0] = scr[i].valid[1] = false;
         border_dirty[i] = 3;
     }
+    present();                              /* the lock is ours already: OSMutex counts its owner's locks */
+    OSScreenEnableEx(SCREEN_TV, TRUE);
+    OSScreenEnableEx(SCREEN_DRC, TRUE);
     OSUnlockMutex(&lock);
 }
