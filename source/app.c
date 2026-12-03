@@ -1727,6 +1727,7 @@ static bool system_menu(void)
             ITEM("Console and Miis...", HOME_GROUP(G_CONSOLE));
             ITEM("Tools...", HOME_GROUP(G_TOOLS));
             ITEM("Settings...", HOME_GROUP(G_SETTINGS));
+            ITEM("Launch...", M_LAUNCH);
             ITEM("Exit / power...", HOME_GROUP(G_EXIT));
             break;
         case G_TITLES:
@@ -1761,7 +1762,6 @@ static bool system_menu(void)
             ITEM("About / credits", M_ABOUT);
             break;
         default:
-            ITEM("Launch (Homebrew Launcher, vWii, Aroma menu...)", M_LAUNCH);
             if (launched_from_hbl()) ITEM("Exit to Homebrew Launcher", M_LOADER);
             ITEM("Exit to Wii U Menu", M_WIIMENU);
             ITEM("Restart console", M_RESTART);
@@ -1908,10 +1908,13 @@ static bool system_menu(void)
             }
             break;
         }
-        case M_LAUNCH:
-            if (!launch_menu()) return false;
+        case M_LAUNCH: {
+            int l = launch_menu();
+            if (l == LAUNCH_BACK) continue;
+            if (l == LAUNCH_CLOSE) return false;
             exit_req = EXIT_LAUNCH;
             return true;
+        }
         case M_LOADER: exit_req = EXIT_LOADER; return true;
         case M_WIIMENU: exit_req = EXIT_MENU; return true;
         case M_RESTART: sfx_play(SFX_POWEROFF); sfx_wait(); exit_req = EXIT_RESTART; return true;

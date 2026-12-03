@@ -238,7 +238,7 @@ The details of each are below, and in [docs/FORMATS.md](docs/FORMATS.md).
 * **Typing names** uses the Wii U's own on-screen keyboard on the GamePad. If it can't start, GodModeWii's character roller is
   used.
 * **Aroma's plugin menu** opens over the app with its usual combo (L + Down + Minus).
-* **Launch** (HOME > Exit / power...): the Wii U Homebrew Launcher (when it is on the SD card), the Wii U Menu, and on the
+* **Launch** (HOME > Launch...): the Wii U Homebrew Launcher (when it is on the SD card), and on the
   vWii the Wii Menu (Priiloader runs first when it is installed), the Homebrew Channel and a GodModeWii channel (one whose
   banner is named GodModeWii), each straight through CMPT or, for the channels, through
   [hbl2hbc](https://github.com/FIX94/hbl2hbc) (FIX94) when a `.wuhb` / `.rpx` build of it is in `wiiu/apps/`, which skips

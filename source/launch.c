@@ -1,6 +1,5 @@
 /*
- * HOME > Launch: the Wii U Homebrew Launcher and other Wii U homebrew (through Aroma's RPXLoader), the Wii U Menu,
- * and on the vWii side the Wii Menu (Priiloader runs first when it is installed), the Homebrew Channel and a
+ * HOME > Launch: the Wii U Homebrew Launcher and other Wii U homebrew (through Aroma's RPXLoader), and on the vWii side the Wii Menu (Priiloader runs first when it is installed), the Homebrew Channel and a
  * GodModeWii channel, each straight through CMPT or, for channels, through hbl2hbc (FIX94), which skips the
  * screen and controller prompts. Aroma's plugin menu opens from here too.
  *
@@ -13,8 +12,8 @@
 #include <strings.h>
 #include <coreinit/dynload.h>
 #include <nn/cmpt/cmpt.h>
-#include <sysapp/launch.h>
 
+#include "app.h"
 #include "launch.h"
 #include "ui.h"
 #include "vfs.h"
@@ -22,7 +21,7 @@
 #define HBL2HBC_TXT   "sd:/hbl2hbc.txt"
 #define HBL2HBC_SAVED GMW_DIR "/hbl2hbc.txt.saved"   /* the user's own, put back at the next start */
 
-enum { L_NONE, L_RPX, L_WIIU_MENU, L_VWII_MENU, L_VWII_TITLE };
+enum { L_NONE, L_RPX, L_VWII_MENU, L_VWII_TITLE };
 static int kind = L_NONE;
 static char rpx[VFS_PATH_MAX];          /* relative to the SD card's top, as RPXLoader takes it */
 static uint32_t vwii_low;               /* 00010001-xxxxxxxx */
@@ -140,20 +139,20 @@ bool launch_program(const char *sd_path)
     return true;
 }
 
-bool launch_menu(void)
+int launch_menu(void)
 {
     char hbl[VFS_PATH_MAX], h2h[VFS_PATH_MAX];
-    bool have_hbl = find_hbl(hbl, sizeof(hbl)), have_h2h = find_hbl2hbc(h2h, sizeof(h2h));
+    /* started from HBL, Exit / power has "Exit to Homebrew Launcher" instead */
+    bool have_hbl = !launched_from_hbl() && find_hbl(hbl, sizeof(hbl)), have_h2h = find_hbl2hbc(h2h, sizeof(h2h));
     uint32_t hbc = vwii_title(0x4C554C5A) ? 0x4C554C5A : vwii_title(0x4F484243) ? 0x4F484243 : 0;
     uint32_t gmw = vwii_channel_named("GodModeWii");
     bool prii = priiloader_there();
 
-    enum { I_HBL, I_WIIU, I_WIIMENU, I_HBC, I_HBC_H, I_GMW, I_GMW_H, I_AROMA };
+    enum { I_HBL, I_WIIMENU, I_HBC, I_HBC_H, I_GMW, I_GMW_H, I_AROMA };
     const char *items[8];
     int code[8], n = 0;
 #define ITEM(t, c) do { items[n] = (t); code[n++] = (c); } while (0)
     if (have_hbl) ITEM("Wii U Homebrew Launcher", I_HBL);
-    ITEM("Wii U Menu", I_WIIU);
     ITEM(prii ? "vWii: Priiloader, then the Wii Menu" : "vWii: Wii Menu", I_WIIMENU);
     if (hbc) ITEM("vWii: Homebrew Channel", I_HBC);
     if (hbc && have_h2h) ITEM("vWii: Homebrew Channel (through hbl2hbc)", I_HBC_H);
@@ -161,35 +160,32 @@ bool launch_menu(void)
     if (gmw && have_h2h) ITEM("vWii: GodModeWii (through hbl2hbc)", I_GMW_H);
     ITEM("Aroma plugin menu", I_AROMA);
 #undef ITEM
-    int r = ui_menu_ex("LAUNCH", items, NULL, n, 0, "A Start   B Back");
-    if (r < 0) return false;
+    int r = ui_menu_ex("LAUNCH", items, NULL, n, 0, "A Start   B Back   HOME Close");
+    if (r < 0) return r == UI_MENU_HOME ? LAUNCH_CLOSE : LAUNCH_BACK;
     switch (code[r]) {
     case I_AROMA:
         ui_plugin_menu();
-        return false;
+        return LAUNCH_CLOSE;
     case I_HBL:
         kind = L_RPX;
         snprintf(rpx, sizeof(rpx), "%s", hbl);
-        return true;
-    case I_WIIU:
-        kind = L_WIIU_MENU;
-        return true;
+        return LAUNCH_PICKED;
     case I_WIIMENU:
         kind = L_VWII_MENU;
-        return true;
+        return LAUNCH_PICKED;
     case I_HBC:
     case I_GMW:
         kind = L_VWII_TITLE;
         vwii_low = code[r] == I_HBC ? hbc : gmw;
-        return true;
+        return LAUNCH_PICKED;
     default:
         if (!hbl2hbc_target(code[r] == I_HBC_H ? hbc : gmw, code[r] == I_HBC_H ? "Homebrew Channel" : "GodModeWii")) {
             ui_message("LAUNCH", C_RED, "Couldn't write sd:/hbl2hbc.txt for hbl2hbc.");
-            return false;
+            return LAUNCH_CLOSE;
         }
         kind = L_RPX;
         snprintf(rpx, sizeof(rpx), "%s", h2h);
-        return true;
+        return LAUNCH_PICKED;
     }
 }
 
@@ -220,7 +216,6 @@ bool launch_now(void)
 {
     switch (kind) {
     case L_RPX:       return rpx_launch(rpx);
-    case L_WIIU_MENU: SYSLaunchMenu(); return true;
     case L_VWII_MENU: return cmpt_launch(true, 0);
     case L_VWII_TITLE: return cmpt_launch(false, 0x0001000100000000ULL | vwii_low);
     default:          return false;
