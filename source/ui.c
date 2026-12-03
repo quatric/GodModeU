@@ -852,8 +852,10 @@ void ui_splash(const char *status)
     };
     for (int i = 0; i < 5; i++) {
         ui_goto(r + i, (g_cols - 50) / 2);
-        ui_color(C_CYAN, true);          /* one solid color for the whole logo */
-        fputs(art[i], stdout);
+        ui_color(C_WHITE, false);
+        printf("%.43s", art[i]);         /* "GodMode", then the U in blue; the boot splash images match this */
+        ui_color(C_CYAN, true);
+        fputs(art[i] + 43, stdout);
     }
     ui_reset();
     ui_field(r + 7, 0, g_cols - 1, "%*s%s", (g_cols - (int)strlen(status)) / 2, "", status);
