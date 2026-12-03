@@ -302,7 +302,7 @@ static bool brres_name(const uint8_t *b, uint32_t len, uint32_t off, char *out, 
 static bool brres_group(archive_t *a, const uint8_t *b, uint32_t len, uint32_t grp, int parent,
                         int depth)
 {
-    if (depth > 2 || grp + 8 > len) return false;
+    if (depth > 2 || (uint64_t)grp + 8 > len) return false;
     uint32_t count = be32(b + grp + 4);
     if (count > 20000 || grp + 8 + (count + 1) * 16ull > len) return false;
     for (uint32_t i = 1; i <= count; i++) {
