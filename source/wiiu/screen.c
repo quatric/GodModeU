@@ -53,7 +53,7 @@ typedef struct {
     GX2Surface stage;                       /* linear, in MEM2: kept while the app is in the background */
     uint32_t hash[SCREEN_H];                /* what the staging surface holds, per framebuffer row */
     bool valid;
-    bool copy;                              /* the staging surface changed since it was copied to tgt */
+    bool copy;                              /* the CPU changed the staging surface since the GPU last read it */
 } scr_t;
 static scr_t scr[2];
 static bool scan_on;                        /* the TV and GamePad were switched to the scan buffers */
@@ -287,17 +287,14 @@ static void present(void)
         GX2SetContextState(tgt[i].ctx);
         if (scr[i].copy) {
             GX2Invalidate(GX2_INVALIDATE_MODE_CPU_TEXTURE, scr[i].stage.image, scr[i].stage.imageSize);
-            GX2CopySurface(&scr[i].stage, 0, 0, &tgt[i].color.surface, 0, 0);
             scr[i].copy = false;
         }
+        /* every frame: Aroma's notifications and the plugin menu draw over the colour buffer, as in a game */
+        GX2CopySurface(&scr[i].stage, 0, 0, &tgt[i].color.surface, 0, 0);
         GX2CopyColorBufferToScanBuffer(&tgt[i].color, i == 0 ? GX2_SCAN_TARGET_TV : GX2_SCAN_TARGET_DRC);
     }
-    OSTime before = OSGetSystemTime();
     GX2SwapScanBuffers();
     GX2Flush();
-    /* A long swap is the plugin menu having been up: it may have drawn over the colour buffers. */
-    if (OSTicksToMilliseconds(OSGetSystemTime() - before) > 100)
-        scr[0].copy = scr[1].copy = true;
     if (!scan_on) {
         GX2DrawDone();
         GX2SetTVEnable(TRUE);
@@ -549,6 +546,5 @@ void screen_gx2_end(void)
     if (!gx2_on) return;
     GX2DrawDone();
     gx2_on = false;
-    scr[0].copy = scr[1].copy = true;       /* the keyboard drew over the colour buffers */
     OSUnlockMutex(&lock);
 }
