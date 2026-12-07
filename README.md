@@ -2,22 +2,22 @@
 
 A text-mode file manager for the **Wii U**, in the style of [GodMode9](https://github.com/d0k3/GodMode9). It is a native
 Cafe OS homebrew app and a port of [GodModeWii](https://github.com/quatric/GodModeWii). You get a text grid on the TV, a
-cursor and a lot of power: copy, cut, paste and delete files between every drive the Wii U can mount, see how full each one
-is, and (only if you really mean it) change the protected storage.
+cursor and a lot of power: copy, cut, paste and delete files between every drive the Wii U can mount, see how full each
+one is, and (only if you really mean it) change the protected storage.
 
 By quatric & cmyksoda.
 
-> ## ⚠️ Brick risk
->
-> GodModeU can permanently brick your console. Writing, deleting or renaming files on the internal storage (MLC), the
-> Wii U NAND (SLC) or the vWii NAND can leave it unbootable.
+> [!CAUTION]
+> **GodModeU can permanently brick your console.** Writing, deleting or renaming files on the internal storage (MLC),
+> the Wii U NAND (SLC) or the vWii NAND can leave it unbootable.
 >
 > * Protected drives are **locked by default**. Copying *from* them is always safe.
 > * The first time you try to change one (delete, paste, cut, rename, new folder...) you get a warning and have to enter
->   the **Konami code**. Each protected drive asks for its own code and stays unlocked until you exit or lock it again from
->   the HOME menu.
+>   the **Konami code** (Up, Up, Down, Down, Left, Right, Left, Right, B, A). Each protected drive asks for its own code
+>   and stays unlocked until you exit or lock it again from the HOME menu.
 > * **Make a full NAND / MLC backup first** and keep a copy off the console. See [NAND backup](#nand-backup).
-> * There is no warranty. What you do with it is your responsibility. If you don't know what a file does, leave it alone.
+> * There is no warranty. What you do with it is your responsibility. If you don't know what a file does, leave it
+>   alone.
 
 ## Install
 
@@ -25,17 +25,16 @@ By quatric & cmyksoda.
 * **Homebrew Launcher:** copy the `GodModeU` folder from the release zip (`GodModeU.rpx`, `meta.xml`, `icon.png`) to
   `sd:/wiiu/apps/GodModeU/`.
 
-You need Aroma for USB drives the Wii U didn't format and for both NANDs, because they are reached through Aroma's Mocha.
+You need Aroma for USB drives the Wii U didn't format and for both NANDs, because they are reached through Aroma's
+Mocha.
 
 Settings, themes, drawings and memos are kept in `sd:/wiiu/apps/GodModeU/`.
 
 ## Status
 
-Version 0.4.0 was tested on a real Wii U with Aroma: SD, WFS, FAT32, NTFS and ext4 USB drives, MLC and both NANDs, copying,
-the GamePad, a Wii Remote, the FTP server, Export Miis and Save Wii U keys.
-
-Newer than that and not yet tried on a console: see [Not yet tested](#not-yet-tested). Reports from real hardware are very
-welcome.
+It has been tested on a real Wii U with Aroma: SD, WFS, FAT32, NTFS and ext4 USB drives, MLC and both NANDs, copying,
+the GamePad, a Wii Remote, the FTP server, Export Miis and Save Wii U keys. What hasn't been tried on a console yet is
+listed in [Not yet tested](#not-yet-tested). Reports from real hardware are very welcome.
 
 ## Drives
 
@@ -74,8 +73,8 @@ controllers, keyboards and mice. They can be plugged in at any time.
 
 ### Write permission levels
 
-Like GodMode9, the tag at the right of the top bar says what GodModeU is allowed to change. Only the tag takes the colour;
-the bar keeps your theme's.
+Like GodMode9, the tag at the right of the top bar says what GodModeU is allowed to change. Only the tag takes the
+colour; the bar keeps your theme's.
 
 | Tag | Colour | Means |
 | --- | --- | --- |
@@ -86,33 +85,35 @@ the bar keeps your theme's.
 
 ## Features
 
-**Files and drives**
+### Files and drives
 
-* SD card, USB drives, the Wii U storage (MLC), the vWii NAND and the Wii U NAND in one text interface
-* Free space and a usage bar for each drive
-* WFS (Wii U), FAT32, exFAT and NTFS USB drives read / write
-* ext2, ext3 and ext4 USB drives read-only
-* Copy, cut, paste and delete with progress, with **hold B to cancel**
+* SD card, USB drives, the Wii U storage (MLC), the vWii NAND and the Wii U NAND in one text interface, with free space
+  and a usage bar for each drive
+* WFS (Wii U), FAT32, exFAT and NTFS USB drives read / write; ext2, ext3 and ext4 read-only
+* Copy, cut, paste and delete with progress (**hold B to cancel**)
 * Multi-select, select all, deselect all and invert selection
-* Rename, new folder and new file
-* Info and folder size
-* Disk usage
-* Text viewer and hex viewer
-* In-place text and hex editors
+* Rename, new folder, new file, info, folder size and disk usage
+* Text and hex viewers, and in-place text and hex editors
+* **Find files** (Actions): every name under the folder that has the text in it, any case, with `*` and `?` as wildcards
 * Zip files and folders from the Actions menu (onto the SD card or USB drive they're on, else the SD card)
-* Hex compare against the copied file (the differing bytes in red), replace a file with the copied one, or inject it at an offset
-* Title info for Wii U and Wii TMDs and tickets, WADs and NAND titles: title ID, version, region, contents and signatures
+* Hex compare against the copied file (the differing bytes in red), replace a file with the copied one, or inject it at
+  an offset
+* Title info for Wii U and Wii TMDs and tickets, WADs and NAND titles: title ID, version, region, contents and
+  signatures
 * Development console (RVT) WADs and discs open with the dev common key
-* WBFS drives and images open as folders of games, and a USB drive that isn't FAT can be formatted as FAT32 from the HOME menu
+* WBFS drives and images open as folders of games, and a USB drive that isn't FAT can be formatted as FAT32 from the
+  HOME menu
 * Protected drives locked behind a Konami code, each with its own code
-* A brick guard: what would stop the Wii U or vWii from starting (IOSU, system.xml, the Wii U Menu and the other
-  system titles, the title the Wii U boots, the Wii Menu and its IOS) is refused even with the code or in Risky Mode
-* Forced risky mode, switched on or off with the Konami code on the logo screen
+* A brick guard: what would stop the Wii U or vWii from starting (IOSU, system.xml, the Wii U Menu and the other system
+  titles, the title the Wii U boots, the Wii Menu and its IOS) is refused even with the code or in Risky Mode
+* **Forced risky mode:** enter the Konami code on the logo screen at start-up to switch "dangerous permissions always
+  on" on or off. It is saved as `sd:/wiiu/apps/GodModeU/force.cfg`.
 
-**Viewing and playing**
+### Viewing and playing
 
-Everything GodModeWii opens opens here too: archives, disc images and disk partitions, WADs, images, audio, MIDI, video, text, PDF
-and EPUB. On top of that, the Wii U formats:
+The viewer is chosen from what is inside the file, not its name. Everything GodModeWii opens opens here too: archives,
+disc images and disk partitions, WADs, images, audio, MIDI, video, text, PDF, EPUB and Miis. On top of that, the Wii U
+formats (more in [docs/FORMATS.md](docs/FORMATS.md)):
 
 *Archives* (open like folders)
 
@@ -166,35 +167,78 @@ and EPUB. On top of that, the Wii U formats:
 | BYAML / BYML | A YAML-style tree |
 | XMB | Elements and attributes |
 
-* Miis
+* **Mail:** a MIME message (Wii Message Board mail, an `.eml` / `.msg`, or any file that starts with mail headers) opens
+  in the text viewer as its From / To / Date / Subject and its decoded text (base64 or quoted-printable; UTF-8, UTF-16
+  or Latin-1; HTML without its tags), with its attachments listed.
+* **Visualizers:** Up / Down in the audio player switches between a spectrum, an oscilloscope, a scrolling spectrogram
+  and a stereo goniometer with level meters, drawn from whatever is playing.
 
-**Installing and backing up**
+### Audio CDs
 
-* Install Wii U titles from WUP folders
-* Install Wii U titles from WUD / WUX disc images
+Cafe OS doesn't handle USB CD / DVD drives, so GodModeU drives one itself, over the USB host, the same way the CD player
+in [vibribbon-wii](https://github.com/quatric/vibribbon-wii) does on a Wii. An audio CD shows up as the *USB CD Drive*,
+with its tracks as `.wav` files named after the songs, such as `03 Nicotine.wav`. The names come from MusicBrainz,
+looked up the first time you open the disc, and are kept in `sd:/wiiu/apps/GodModeU/cdnames/` so each disc is looked up
+only once. The disc's CD-TEXT fills in anything MusicBrainz doesn't have.
+
+Playing a track plays the disc from there:
+
+* **-** / **+**: previous / next track. **-** in a track's first 3 seconds goes to the track before it; after that it
+  restarts the track.
+* Left / Right: rewind / fast-forward.
+* **1** (**Y**): repeat off / all / one.
+* **2** (**X**): shuffle.
+* Up / Down: the visualizer, in place of the track list.
+
+Copying a track to the SD card rips it, with its tags. A frame the drive can't read plays as silence. Tools has *Look up
+an audio CD's names on MusicBrainz again* (if no drive is found, it says why) and *Eject the disc in a USB CD / DVD
+drive*. Plug the drive in, then *Remount drives*. A bus-powered drive may need a Y cable into two ports.
+
+### Installing and backing up
+
+* Install Wii U titles from WUP folders and WUD / WUX disc images. See [Installing Wii U
+  titles](#installing-wii-u-titles).
 * Back up installed titles as WADs, the way YABDM does
-* Split DLC WADs into small WADs
+* **Split a DLC WAD** into small WADs the way [dlc-wad-splitter](https://github.com/DarkMatterCore/dlc-wad-splitter)
+  does (Actions on a DLC `.wad`, or mark several). Each one holds the TMD as it is (still signed), content 0 and the
+  next 1, 5, 10, 20 or 50 contents, named `<title id>_split_<n>.wad`, in `GodModeU/wad-split/` on the SD card or a USB
+  drive. They install on the vWii with GodModeWii or any WAD manager.
 * Export all vWii saves
-* Export Wii U Miis as `.ffsd`
-* Save this console's WFS keys for GodModeWii
-* NAND / MLC backup instructions in the HOME menu
+* **Export Wii U Miis** (HOME menu): pick Miis by name and save them as `<Name>.ffsd` in `/savemiis/` on the SD card or
+  a USB drive. The Mii database is only read.
+* **Save Wii U keys for GodModeWii** (HOME menu): writes this console's two WFS keys to `sd:/wfs/` so GodModeWii can
+  read the Wii U drive from vWii. They are unique to your console, so keep them private.
+* NAND / MLC backup instructions in the HOME menu. See [NAND backup](#nand-backup).
 
-**Network**
+### Network
 
-* FTP server, read-only or read / write, with a random password
-* FTP install server that unpacks `.zip`, `.7z` and `.rar` uploads
-* Wiiload: send `.rpx` / `.wuhb` homebrew and have it installed to the SD card or a USB drive
+* **FTP server**, read-only or read / write, with a random password, and an FTP install server that unpacks `.zip`,
+  `.7z` and `.rar` uploads. See [FTP server](#ftp-server).
+* **Wiiload:** `.rpx` / `.wuhb` homebrew sent over the network is installed to `wiiu/apps/` on the SD card or a USB
+  drive. See [Installing with Wiiload](#installing-with-wiiload).
 
-**Input**
+### Input
 
 * GamePad buttons and touch screen
 * Wii Remotes with a Nunchuk or Classic Controller
 * Wii U Pro Controllers and the GameCube adapter
 * USB game controllers, keyboards, mice and pen tablets
-* The Wii U's own on-screen keyboard for typing names
-* Aroma's plugin menu over the app (L + Down + Minus)
+* **Typing names** uses the Wii U's own on-screen keyboard on the GamePad. If it can't start, GodModeWii's character
+  roller is used.
+* **Aroma's plugin menu** opens over the app with its usual combo (L + Down + Minus).
 
-**HOME menu extras**
+### Launching
+
+* **Launch** (HOME > *Launch...*): the Wii U Homebrew Launcher (when it is on the SD card), and on the vWii the Wii Menu
+  (Priiloader runs first when it is installed), the Homebrew Channel and a GodModeWii channel (one whose banner is named
+  GodModeWii). Each starts straight through CMPT or, for the channels, through
+  [hbl2hbc](https://github.com/FIX94/hbl2hbc) (FIX94) when a `.wuhb` / `.rpx` build of it is in `wiiu/apps/`, which
+  skips Nintendo's screen and controller prompts. GodModeU writes `sd:/hbl2hbc.txt` for that launch and puts your own
+  back the next time it starts. Aroma's plugin menu is there too. Wii U programs start through Aroma's RPXLoader.
+* **Favorite apps:** Actions on a `.wuhb` / `.rpx` (or its folder) on the SD card adds it to HOME > *Favorite apps*, to
+  start from anywhere (by its `meta.xml` name), through RPXLoader.
+
+### HOME menu extras
 
 The HOME menu has the FTP server, Wiiload and Remount drives up top, then the groups: titles and saves, console and
 Miis, tools, settings, and exit and power.
@@ -203,113 +247,53 @@ Miis, tools, settings, and exit and power.
   favourite colour, height and weight; **-** shows a Mii as a QR code of its 74 bytes, or saves the QR code as a PNG
 * Sketchpad
 * Voice memos
-* IR remote: TV, receiver and set-top box codes from the GamePad's IR window, on any controller's buttons, in named presets
+* IR remote: TV, receiver and set-top box codes from the GamePad's IR window, on any controller's buttons, in named
+  presets. See [IR remote](#ir-remote).
 * Alarm clock
 * Calculator
 * Clock and calendar
 * Colour themes
 * Sound effects (off until you turn them on in Settings)
+* Screensaver: after a few idle minutes (Settings), or now from Settings; the screen comes back as it was
 * Lock the protected drives again, remount, restart, power off, exit to the Homebrew Launcher or Wii U Menu
 * A TiVo sound mode, as an easter egg
-
-The details of each are below, and in [docs/FORMATS.md](docs/FORMATS.md).
-
-## More about the features
-
-* **Visualizers.** Up / Down in the audio player switches between a spectrum, an oscilloscope, a scrolling spectrogram
-  and a stereo goniometer with level meters, drawn from whatever is playing.
-* **Audio CDs.** Cafe OS doesn't handle USB CD / DVD drives, so GodModeU drives one itself, over the USB host, the same way
-  the CD player in [vibribbon-wii](https://github.com/quatric/vibribbon-wii) does on a Wii. An audio CD shows up as the
-  *USB CD Drive*, with its tracks as `.wav` files named after the songs, such as `03 Nicotine.wav`. The names come from
-  MusicBrainz, looked up the first time you open the disc, and are kept in `sd:/wiiu/apps/GodModeU/cdnames/` so each disc is
-  looked up only once. The disc's CD-TEXT fills in anything MusicBrainz doesn't have. Playing a track plays the disc from
-  there:
-  * - / +: previous / next track. - in a track's first 3 seconds goes to the track before it; after that it restarts the
-    track.
-  * Left / Right: rewind / fast-forward.
-  * 1 (Y): repeat off / all / one.
-  * 2 (X): shuffle.
-  * Up / Down: the visualizer, in place of the track list.
-
-  Copying a track to the SD card rips it, with its tags. A frame the drive can't read plays as silence. In Tools:
-  * **Look up an audio CD's names on MusicBrainz again.** If no drive is found, it says why.
-  * **Eject the disc in a USB CD / DVD drive.**
-
-  Plug the drive in, then *Remount drives*. A bus-powered drive may need a Y cable into two ports.
-
-* **Browse and manage files:** copy, cut, paste and delete with progress (**hold B to cancel**), multi-select, rename, new
-  folder, new file, info, disk usage, and text / hex viewers and editors.
-* **Open lots of file types.** The viewer is chosen from what is inside the file. Everything GodModeWii opens opens here
-  (archives, disc images, disk partitions, WADs, images, audio, MIDI, video, text, PDF and EPUB), plus the Wii U formats:
-  SARC, BFSAR, BFWAR, BARS, NUS3AUDIO, GTX, BFLIM, BFFNT, BFRES (with a 3D viewer and animations), BFLYT / BFLAN layouts, NUT,
-  TXTR, BYAML, XMB, AAMP and more. Details are in [docs/FORMATS.md](docs/FORMATS.md).
-* **Install Wii U titles** from WUP folders and WUD / WUX disc images. See [below](#installing-wii-u-titles).
-* **Split a DLC WAD** into small WADs the way [dlc-wad-splitter](https://github.com/DarkMatterCore/dlc-wad-splitter) does
-  (actions menu on a DLC `.wad`, or mark several). Each one holds the TMD as it is (still signed), content 0 and the next
-  1, 5, 10, 20 or 50 contents, named `<title id>_split_<n>.wad`, in `GodModeU/wad-split/` on the SD card or a USB drive. They
-  install on the vWii with GodModeWii or any WAD manager.
-* **FTP server** and FTP install server. See [FTP server](#ftp-server).
-* **Export Wii U Miis** (HOME menu): pick Miis by name and save them as `<Name>.ffsd` in `/savemiis/` on the SD card or a
-  USB drive. The Mii database is only read.
-* **Save Wii U keys for GodModeWii** (HOME menu): writes this console's two WFS keys to `sd:/wfs/` so GodModeWii can read
-  the Wii U drive from vWii. They are unique to your console, so keep them private.
-* **Wiiload:** homebrew (`.rpx` / `.wuhb`) sent over the network is installed to `wiiu/apps/` on the SD card or a USB drive. See [below](#installing-with-wiiload).
-* **Extras in the HOME menu:** alarm clock, calculator, clock and calendar, sketchpad, voice memos, sound effects, themes.
-* **Forced risky mode:** enter the Konami code on the logo screen at startup to switch "dangerous permissions always on"
-  on or off. It is saved as `sd:/wiiu/apps/GodModeU/force.cfg`.
-* **Typing names** uses the Wii U's own on-screen keyboard on the GamePad. If it can't start, GodModeWii's character roller is
-  used.
-* **Aroma's plugin menu** opens over the app with its usual combo (L + Down + Minus).
-* **Launch** (HOME > Launch...): the Wii U Homebrew Launcher (when it is on the SD card), and on the
-  vWii the Wii Menu (Priiloader runs first when it is installed), the Homebrew Channel and a GodModeWii channel (one whose
-  banner is named GodModeWii), each straight through CMPT or, for the channels, through
-  [hbl2hbc](https://github.com/FIX94/hbl2hbc) (FIX94) when a `.wuhb` / `.rpx` build of it is in `wiiu/apps/`, which skips
-  Nintendo's screen and controller prompts. GodModeU writes `sd:/hbl2hbc.txt` for that launch and puts your own back the next
-  time it starts. Aroma's plugin menu is there too. Wii U programs start through Aroma's RPXLoader.
-* **Favorite apps:** Actions on a `.wuhb` / `.rpx` (or its folder) on the SD card adds it to HOME > Favorite apps, to start
-  from anywhere (by its `meta.xml` name), through RPXLoader.
-* **WUD / WUX install:** with no `game.key` or `<image name>.key` beside the image, GodModeU asks for the disc key (32 hex
-  digits) and saves it next to the image.
-* **Find files** (Actions): every name under the folder that has the text in it, any case, `*` and `?` as wildcards.
-* **Mail:** a MIME message (Wii Message Board mail, an `.eml` / `.msg`, or any file that starts with mail headers) opens in
-  the text viewer as its From / To / Date / Subject and its decoded text (base64 or quoted-printable; UTF-8, UTF-16 or
-  Latin-1; HTML without its tags), with its attachments listed.
-* **Screensaver:** after a few idle minutes (Settings), or now from Settings; the screen comes back as it was.
 
 ## Installing Wii U titles
 
 ### WUP folders
 
-A WUP folder holds `title.tmd`, `title.tik`, `title.cert`, the `.app` contents and their `.h3` hashes. GodModeU installs it
-with the system's own installer (MCP), the way [WUP Installer GX2](https://github.com/Fangal-Airbag/wup-installer-gx2) does.
+A WUP folder holds `title.tmd`, `title.tik`, `title.cert`, the `.app` contents and their `.h3` hashes. GodModeU installs
+it with the system's own installer (MCP), the way [WUP Installer
+GX2](https://github.com/Fangal-Airbag/wup-installer-gx2) does.
 
 1. Copy the folder to the SD card, for example `sd:/install/<name>/`.
-2. Press **A** on its `title.tmd`, or put the cursor on the folder (or mark several) and pick *Install Wii U title (WUP)*.
+2. Press **A** on its `title.tmd`, or put the cursor on the folder (or mark several) and pick *Install Wii U title
+   (WUP)*.
 3. Choose internal storage or a USB drive. A progress bar shows the bytes written.
 
-Games, updates, DLC and demos can be installed. System titles are refused. Titles that aren't signed by Nintendo for your
-console (eShop dumps, DLC, homebrew) need **signature patches** (Aroma's sigpatches module). Common errors are explained when
-they happen: no USB drive, not enough space, a bad or foreign ticket, an SD card problem (format it FAT32 with 32 KB
-clusters).
+Games, updates, DLC and demos can be installed. System titles are refused. Titles that aren't signed by Nintendo for
+your console (eShop dumps, DLC, homebrew) need **signature patches** (Aroma's sigpatches module). Common errors are
+explained when they happen: no USB drive, not enough space, a bad or foreign ticket, an SD card problem (format it FAT32
+with 32 KB clusters).
 
 ### WUD / WUX disc images
 
-Press **A** on a `.wud`, a `.wux` or wudump's `game_part1.wud`. GodModeU reads the disc, writes it out as a WUP folder in
-`sd:/install/<disc name>/` the way FIX94's [wud2app](https://github.com/FIX94/wud2app) does, then installs that folder and
-offers to delete it. *Show the partitions* lists what is on the disc. You need:
+Press **A** on a `.wud`, a `.wux` or wudump's `game_part1.wud`. GodModeU reads the disc, writes it out as a WUP folder
+in `sd:/install/<disc name>/` the way FIX94's [wud2app](https://github.com/FIX94/wud2app) does, then installs that
+folder and offers to delete it. *Show the partitions* lists what is on the disc. You need:
 
 * the **disc key**: wudump's `game.key` next to the image, or `<image name>.key`
 * the **Wii U common key**: `common.key` (16 bytes, or 32 hex digits) or the `otp.bin` from a NAND backup. Put it in
-  `sd:/wiiu/apps/GodModeU/`, at the root of the SD card, or next to the image. Every key found is tried until the game's file
-  table decrypts, so a wrong key is reported, never used.
+  `sd:/wiiu/apps/GodModeU/`, at the root of the SD card, or next to the image. Every key found is tried until the game's
+  file table decrypts, so a wrong key is reported, never used.
 * room on the SD card for the whole game (no file in a game is over 4 GB, so FAT32 is fine)
 
 Hold **B** to cancel. The HOME menu's *Install Wii U titles (WUP / WUD help)* shows these steps on the console.
 
 ## Installing with Wiiload
 
-Wiiload sends homebrew to the Wii U over the network and puts it on the **SD card or a USB drive** (press **1** on the Wii U to
-switch). On the Wii U, open HOME → *Wiiload*, then from your computer:
+Wiiload sends homebrew to the Wii U over the network and puts it on the **SD card or a USB drive** (press **1** on the
+Wii U to switch). On the Wii U, open HOME → *Wiiload*, then from your computer:
 
 ```sh
 WIILOAD=tcp:192.168.1.23 wiiload MyApp.wuhb
@@ -322,7 +306,8 @@ WIILOAD=tcp:192.168.1.23 wiiload MyApp.wuhb
 ## NAND backup
 
 Cafe OS doesn't let an app read the NAND chips raw, so GodModeU only copies files. To make a full backup, use
-[nanddumper](https://github.com/GaryOderNichts/nanddumper) under Aroma (see [wiiu.hacks.guide](https://wiiu.hacks.guide/)):
+[nanddumper](https://github.com/GaryOderNichts/nanddumper) under Aroma (see
+[wiiu.hacks.guide](https://wiiu.hacks.guide/)):
 
 1. Put nanddumper in `sd:/wiiu/apps/` and start it.
 2. Set SLC, SLCCMPT, OTP and SEEPROM to *Yes*. Add MLC too if the card has room (8 GB or 32 GB more).
@@ -334,15 +319,17 @@ images.
 
 ## IR remote
 
-HOME menu → *IR remote* sends TV, receiver, set-top box (and fan, AC, projector...) codes from the GamePad's IR window, the one
-its TV remote uses.
+HOME menu → *IR remote* sends TV, receiver, set-top box (and fan, AC, projector...) codes from the GamePad's IR window,
+the one its TV remote uses.
 
-* **New preset** picks a device from `irdb.dat` (the [Logitech Harmony IR archive](https://github.com/pickysysadmin/logitech-harmony-ir-archive)'s 259,000 remotes,
-  by category and manufacturer, or found by maker and model), then each of its buttons gets a button on
-  any controller: the GamePad, a Wii Remote, Nunchuk, Classic, Pro Controller, GameCube adapter port or USB pad, each by its
-  own buttons. **Send it now** tries a code.
-* In the remote, a mapped button sends its code and repeats it while held. **HOME + Left / Right** switches preset, and the
-  controller buzzes once per preset number, so you can change it with the TV on another input. **HOME** on its own leaves.
+* **New preset** picks a device from `irdb.dat` (the [Logitech Harmony IR
+  archive](https://github.com/pickysysadmin/logitech-harmony-ir-archive)'s 259,000 remotes, by category and
+  manufacturer, or found by maker and model), then each of its buttons gets a button on any controller: the GamePad, a
+  Wii Remote, Nunchuk, Classic, Pro Controller, GameCube adapter port or USB pad, each by its own buttons. **Send it
+  now** tries a code.
+* In the remote, a mapped button sends its code and repeats it while held. **HOME + Left / Right** switches preset, and
+  the controller buzzes once per preset number, so you can change it with the TV on another input. **HOME** on its own
+  leaves.
 * Presets can be renamed, moved and deleted, and are saved in `wiiu/apps/GodModeU/ir_presets.txt`.
 * Hold **Y** on the GamePad (1 on a Wii Remote) while GodModeU starts to go straight to the remote.
 * Your own devices and buttons go in `wiiu/apps/GodModeU/irdb_custom.xml`, made on first use with commented examples
@@ -350,8 +337,8 @@ its TV remote uses.
 
 ## FTP server
 
-HOME menu → *FTP server* → *Read-only* or *Read/write* shows the address, the user name (`godmode`) and a random password.
-Connect with any FTP client. Every drive appears as a folder (`/sd`, `/usb1`, `/mlc`, `/nand`, `/slc`...).
+HOME menu → *FTP server* → *Read-only* or *Read/write* shows the address, the user name (`godmode`) and a random
+password. Connect with any FTP client. Every drive appears as a folder (`/sd`, `/usb1`, `/mlc`, `/nand`, `/slc`...).
 
 * It listens on port 21, or **2121** if Aroma's ftpiiu already uses 21.
 * Login is required by default, with a new random password each run. The status screen can switch to open login for a
@@ -360,31 +347,34 @@ Connect with any FTP client. Every drive appears as a folder (`/sd`, `/usb1`, `/
 * Read-only by default. Changing MLC or the NANDs still needs the Konami code on the console.
 * Uploads go to a temporary name and only replace the target when complete.
 * `RMD` only removes empty folders, so nothing is deleted recursively over the network.
-* FTP bounce is blocked: `PORT` must point back at the client, and passive connections must come from the client's address.
+* FTP bounce is blocked: `PORT` must point back at the client, and passive connections must come from the client's
+  address.
 
-The **FTP install server** (HOME menu → *FTP server* → *Install server*) unpacks uploaded `.zip`, `.7z` and `.rar` files onto the SD card or the first USB drive.
+The **FTP install server** (HOME menu → *FTP server* → *Install server*) unpacks uploaded `.zip`, `.7z` and `.rar` files
+onto the SD card or the first USB drive.
 
 ## Not yet tested
 
 These couldn't be checked without a console:
 
-* exFAT USB drives, exFAT / NTFS / ext SD cards, more than one non-WFS USB drive at once, and the WFS reader on a dump of a real Wii U drive
+* exFAT USB drives, exFAT / NTFS / ext SD cards, more than one non-WFS USB drive at once, and the WFS reader on a dump
+  of a real Wii U drive
 * the screen: a 640x480 picture drawn 1.5x on the TV and 1:1 on the GamePad (`source/wiiu/screen.c`)
 * sound: GodModeWii's sound voices mixed onto two AX voices (`source/wiiu/asnd.c`)
 * installing to the SD card through MCP's `/vol/app_sd/...` path (`source/wiiu_install.c`)
 * the IR remote: the GamePad's IR port is driven as IrDA at the code's carrier rate (see
   [libwiiuir](https://github.com/quatric/libwiiuir)), which still has to be tried on a GamePad
-* USB CD / DVD drives (`source/usbcd.c`): talking to the drive through nsysuhs, and whether Cafe OS lets an app take one at
-  all. If it doesn't, *Look up an audio CD's names on MusicBrainz again* says what failed.
-* Wii U texture tiling: checked against sample files on a PC, but BFFNT sheets after the first use a guessed swizzle, and NUT
-  files from the Wii U use tile mode 4
+* USB CD / DVD drives (`source/usbcd.c`): talking to the drive through nsysuhs, and whether Cafe OS lets an app take one
+  at all. If it doesn't, *Look up an audio CD's names on MusicBrainz again* says what failed.
+* Wii U texture tiling: checked against sample files on a PC, but BFFNT sheets after the first use a guessed swizzle,
+  and NUT files from the Wii U use tile mode 4
 
 ## What GodModeWii has that this doesn't
 
 These need the Wii's IOS or hardware, or GX, and have no equivalent in a native Cafe OS app:
 
-* the GX 3D viewer for Wii formats (BRRES, BMD...), the drawn BRLYT viewer and Mii faces. Wii U BFRES models and BFLYT layouts
-  have their own software viewers. Wii BRLYT layouts fall back to text.
+* the GX 3D viewer for Wii formats (BRRES, BMD...), the drawn BRLYT viewer and Mii faces. Wii U BFRES models and BFLYT
+  layouts have their own software viewers. Wii BRLYT layouts fall back to text.
 * installing WADs to the NAND, wad2bin, WAD backups and Wii Menu themes
 * the Wii NAND through IOS, raw NAND dumping, the SEEPROM / OTP readers and the `keys:/` drive
 * the Wii disc drive, TinyLoad, SD Gecko, GameCube memory cards and the disc slot light
@@ -404,8 +394,9 @@ export DEVKITPRO=/opt/devkitpro DEVKITPPC=/opt/devkitpro/devkitPPC
 make
 ```
 
-`make` builds the `libwiiuinput` and `libwiiuupdate` submodules first (and compiles `libwiiuir`'s sources in), then `GodModeU.rpx` and `GodModeU.wuhb`. CI builds every push (download the
-`GodModeU` artifact), and pushing a tag like `v0.5.0` publishes a GitHub Release with the zip.
+`make` builds the `libwiiuinput` and `libwiiuupdate` submodules first (and compiles `libwiiuir`'s sources in), then
+`GodModeU.rpx` and `GodModeU.wuhb`. CI builds every push (download the `GodModeU` artifact), and pushing a tag like
+`v0.5.0` publishes a GitHub Release with the zip.
 
 ## License
 
@@ -414,32 +405,41 @@ LGPL-3.0 / GPL-3.0 / Apache-2.0 code it is built with (libmocha, unarr, libwiiui
 
 ## Credits
 
-GodModeU is by quatric & cmyksoda, with ideas and testing from 1nicboy and Sowden, and it stands on a lot of other people's work. Thank you!
+GodModeU is by quatric & cmyksoda, with ideas and testing from 1nicboy and Sowden, and it stands on a lot of other
+people's work. Thank you!
 
 **Code included**
 
 * [dr_libs](https://github.com/mackron/dr_libs) (David Reid): WAV, MP3 and FLAC decoding
   * [minimp3](https://github.com/lieff/minimp3) (lieff)
-* [GodModeWii](https://github.com/quatric/GodModeWii) (quatric & cmyksoda): the code this port is made of, and all its credits
-* [libdvm](https://github.com/devkitPro/libdvm) (fincs / devkitPro) with [FatFs](https://github.com/devkitPro/fatfs-mod) (ChaN): FAT32 and exFAT drives
-* [libmocha](https://github.com/wiiu-env/libmocha) (Maschell, LGPL-3.0): reaches USB drives, internal storage and both NANDs through Aroma's Mocha
+* [GodModeWii](https://github.com/quatric/GodModeWii) (quatric & cmyksoda): the code this port is made of, and all its
+  credits
+* [libdvm](https://github.com/devkitPro/libdvm) (fincs / devkitPro) with [FatFs](https://github.com/devkitPro/fatfs-mod)
+  (ChaN): FAT32 and exFAT drives
+* [libmocha](https://github.com/wiiu-env/libmocha) (Maschell, LGPL-3.0): reaches USB drives, internal storage and both
+  NANDs through Aroma's Mocha
 * [libntfs](https://github.com/extremscorner/libntfs) (Extrems) on NTFS-3G (Tuxera and the NTFS-3G authors): NTFS drives
 * libpng, libjpeg-turbo, libwebp, zlib, bzip2 and libogg (devkitPro portlibs); zlib's deflate also makes the zips
 * [libwiiuinput](https://github.com/quatric/libwiiuinput) (quatric): every controller
   * after snes9xgx's Wii U driver (Daryl Borth) and RiftWii's GameCube adapter code
 * [libwiiuir](https://github.com/quatric/libwiiuir) (quatric, Apache-2.0): the IR remote, based on
-  [WiiIR](https://github.com/dakotath/WiiIR), SingIR and OptimizeIR by Dakota Thorpe (used with permission): its `irdb.xml`
-  schema, and OptimizeIR's whole-cycle marks on an absolute timeline for the GamePad's IR LED
-* [libwiiuupdate](https://github.com/quatric/libwiiuupdate) (quatric): checks GitHub for a newer release at start and installs it in place
-* [Logitech Harmony IR archive](https://github.com/pickysysadmin/logitech-harmony-ir-archive) (CC0): the IR remote's devices, packed as `irdb.dat` when a release is built
-* [lwext4](https://github.com/gkostka/lwext4) (Grzegorz Kostka; Extrems' big-endian fork) and Extrems' libdvm ext4 driver: ext2/3/4 drives
+  [WiiIR](https://github.com/dakotath/WiiIR), SingIR and OptimizeIR by Dakota Thorpe (used with permission): its
+  `irdb.xml` schema, and OptimizeIR's whole-cycle marks on an absolute timeline for the GamePad's IR LED
+* [libwiiuupdate](https://github.com/quatric/libwiiuupdate) (quatric): checks GitHub for a newer release at start and
+  installs it in place
+* [Logitech Harmony IR archive](https://github.com/pickysysadmin/logitech-harmony-ir-archive) (CC0): the IR remote's
+  devices, packed as `irdb.dat` when a release is built
+* [lwext4](https://github.com/gkostka/lwext4) (Grzegorz Kostka; Extrems' big-endian fork) and Extrems' libdvm ext4
+  driver: ext2/3/4 drives
 * [MoonShell](https://www.gamebrew.org/wiki/Moonshell) (Moonlight): the interface sound effects
 * [TinySoundFont](https://github.com/schellingb/TinySoundFont) (Bernhard Schelling): MIDI playback
   * [SFZero](https://github.com/stevefolta/SFZero) (Steve Folta)
-* TiVo: the easter-egg interface sounds (`res/tivo.bin`). The last credits page has a hint, and the code also works on the drive list.
+* TiVo: the easter-egg interface sounds (`res/tivo.bin`). The last credits page has a hint, and the code also works on
+  the drive list.
 * [unarr](https://github.com/selmf/unarr) (selmf and contributors, LGPL-3.0): zip, 7z and RAR readers
   * LZMA SDK (Igor Pavlov) and The Unarchiver's XADMaster code
-* [wii-mobiclip-player](https://github.com/quatric/wii-mobiclip-player) (quatric, MIT): the Mobiclip, THP and Flipnote players
+* [wii-mobiclip-player](https://github.com/quatric/wii-mobiclip-player) (quatric, MIT): the Mobiclip, THP and Flipnote
+  players
   * FFmpeg's Mobiclip decoder (Florian Nouwt, Adib Surani, Paul B Mahol; LGPL 2.1+)
   * NanoJPEG (Martin J. Fiedler) and Tremor
 * [wut](https://github.com/devkitPro/wut) and devkitPPC (devkitPro): the toolchain and the Cafe OS libraries
@@ -447,42 +447,50 @@ GodModeU is by quatric & cmyksoda, with ideas and testing from 1nicboy and Sowde
 
 **Formats and references**
 
-* [dlc-wad-splitter](https://github.com/DarkMatterCore/dlc-wad-splitter) and [wad2bin](https://github.com/DarkMatterCore/wad2bin) (DarkMatterCore): the split DLC WAD layout, and finding the contents of a partial DLC WAD
+* [dlc-wad-splitter](https://github.com/DarkMatterCore/dlc-wad-splitter) and
+  [wad2bin](https://github.com/DarkMatterCore/wad2bin) (DarkMatterCore): the split DLC WAD layout, and finding the
+  contents of a partial DLC WAD
 * [hbl2hbc](https://github.com/FIX94/hbl2hbc) (FIX94): vWii channels started without Nintendo's prompts
-* [jaames' mii-qr.py](https://gist.github.com/jaames/96ce8daa11b61b758b6b0227b55f9f78): how the 3DS / Wii U Mii QR code is
-  encrypted; [3dbrew](https://www.3dbrew.org/wiki/Mii): their Mii format; [MiiJS](https://www.npmjs.com/package/miijs)
-  (Stewared, ISC): the Wii to 3DS face features
+* [jaames' mii-qr.py](https://gist.github.com/jaames/96ce8daa11b61b758b6b0227b55f9f78): how the 3DS / Wii U Mii QR code
+  is encrypted; [3dbrew](https://www.3dbrew.org/wiki/Mii): their Mii format;
+  [MiiJS](https://www.npmjs.com/package/miijs) (Stewared, ISC): the Wii to 3DS face features
 * [libwbfs](https://github.com/kwiirk/wbfs) (Kwiirk, Waninkoko and others): the WBFS layout, read by GodModeU's own code
 * [lzo](https://www.oberhumer.com/opensource/lzo/) / lzop (Markus Oberhumer): LZO1X
-* [MII-FLOOD-2](https://github.com/fartbumpoopturd-bit/MII-FLOOD-2): the Mii Parade's layout in `RFL_DB.dat`; mii-qr: the idea of carrying a Mii as a QR code
-* [MiiKit](https://github.com/cmyksoda/MiiKit) (cmyksoda; public domain, CC0): the Mii database and Mii Parade reader (`source/rfl/rflkit.c`)
+* [MII-FLOOD-2](https://github.com/fartbumpoopturd-bit/MII-FLOOD-2): the Mii Parade's layout in `RFL_DB.dat`; mii-qr:
+  the idea of carrying a Mii as a QR code
+* [MiiKit](https://github.com/cmyksoda/MiiKit) (cmyksoda; public domain, CC0): the Mii database and Mii Parade reader
+  (`source/rfl/rflkit.c`)
 * [mobipeg](https://github.com/quatric/mobipeg) (quatric): the audio and texture formats, and the AJPG / ODH codec
-* [nanddumper](https://github.com/GaryOderNichts/nanddumper) (GaryOderNichts) and [wiiu.hacks.guide](https://wiiu.hacks.guide/): the NAND backup steps
+* [nanddumper](https://github.com/GaryOderNichts/nanddumper) (GaryOderNichts) and
+  [wiiu.hacks.guide](https://wiiu.hacks.guide/): the NAND backup steps
 * [nintoolbox](https://github.com/quatric/nintoolbox) (quatric): file type detection and the Wii U format readers
   * GX2 tiling after aboood40091's addrlib.py, and decaf-emu's AddrLib
   * BFRES, GTX, BFLIM, BFFNT, SARC, BFSAR, BARS, NUS3AUDIO, BYML, XMB, AAMP, BFLYT
-* [QR Code generator library](https://www.nayuki.io/page/qr-code-generator-library) (Project Nayuki, MIT): the Mii QR codes
-* [RiftWii](https://github.com/KakarottoCake/RiftWii) (KakarottoCake) and Dolphin's format description: the RVZ / WIA reader
-* [RPXLoader](https://github.com/wiiu-env/RPXLoader) (Maschell): Wii U homebrew started from the app, through its module's
-  own `RL_LaunchHomebrew` export
+* [QR Code generator library](https://www.nayuki.io/page/qr-code-generator-library) (Project Nayuki, MIT): the Mii QR
+  codes
+* [RiftWii](https://github.com/KakarottoCake/RiftWii) (KakarottoCake) and Dolphin's format description: the RVZ / WIA
+  reader
+* [RPXLoader](https://github.com/wiiu-env/RPXLoader) (Maschell): Wii U homebrew started from the app, through its
+  module's own `RL_LaunchHomebrew` export
 * RVT2RVL and WiiBrew's key list: the development console common key for RVT WADs and discs
 * ShowMiiWads (Leathl) and NUSD: what the title info screen lists for TMDs and tickets
 * [VGMTrans](https://github.com/vgmtrans/vgmtrans): the RSEQ sequence layouts
 * [wfslib / wfs-tools](https://github.com/koolkdev/wfs-tools) (koolkdev): the WFS layout
-* [wud2app](https://github.com/FIX94/wud2app) (FIX94, MIT) and JWUDTool (Maschell): the WUD layout and how it becomes a WUP folder
-* [WUP Installer GX2](https://github.com/xhp-creations/WUP-Installer-GX2) (Dimok, Crediar, FIX94, xhp-creations; the [WUHB fork](https://github.com/Fangal-Airbag/wup-installer-gx2) by Fangal-Airbag) and [WUP Installer Y Mod](https://github.com/Yardape8000/wupinstaller) (Yardape8000): the MCP install sequence and its error messages
+* [wud2app](https://github.com/FIX94/wud2app) (FIX94, MIT) and JWUDTool (Maschell): the WUD layout and how it becomes a
+  WUP folder
+* [WUP Installer GX2](https://github.com/xhp-creations/WUP-Installer-GX2) (Dimok, Crediar, FIX94, xhp-creations; the
+  [WUHB fork](https://github.com/Fangal-Airbag/wup-installer-gx2) by Fangal-Airbag) and [WUP Installer Y
+  Mod](https://github.com/Yardape8000/wupinstaller) (Yardape8000): the MCP install sequence and its error messages
 
 **Inspiration**
 
 * [ftpii](https://code.google.com/p/ftpii/source/list) (Joseph Jordan and contributors): the FTP idea
-* [GodMode9](https://github.com/d0k3/GodMode9) (d0k3) and [GodMode9i](https://github.com/DS-Homebrew/GodMode9i) (DS-Homebrew): the look, feel and workflow, and the write permission colours
+* [GodMode9](https://github.com/d0k3/GodMode9) (d0k3) and [GodMode9i](https://github.com/DS-Homebrew/GodMode9i)
+  (DS-Homebrew): the look, feel and workflow, and the write permission colours
 * MoonCalc and Morning Timer (for MoonShell): the calculator and the alarm
 * [WiiXplorer](https://github.com/niuus/wiixplorer) (Dimok, niuus and contributors): the file manager reference
 
-
----
-
 ## Contact
 
-- Email: quatricsoftware@gmail.com
-- Discord: https://discord.gg/GDsUqK498S
+* Email: [quatricsoftware@gmail.com](mailto:quatricsoftware@gmail.com)
+* Discord: [discord.gg/GDsUqK498S](https://discord.gg/GDsUqK498S)
