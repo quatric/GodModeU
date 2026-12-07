@@ -216,17 +216,20 @@ The details of each are below, and in [docs/FORMATS.md](docs/FORMATS.md).
 
 ## More about the features
 
+* **Visualizers.** Up / Down in the audio player switches between a spectrum, an oscilloscope, a scrolling spectrogram
+  and a stereo goniometer with level meters, drawn from whatever is playing.
 * **Audio CDs.** Cafe OS doesn't handle USB CD / DVD drives, so GodModeU drives one itself, over the USB host, the same way
   the CD player in [vibribbon-wii](https://github.com/quatric/vibribbon-wii) does on a Wii. An audio CD shows up as the
   *USB CD Drive*, with its tracks as `.wav` files named after the songs, such as `03 Nicotine.wav`. The names come from
   MusicBrainz, looked up the first time you open the disc, and are kept in `sd:/wiiu/apps/GodModeU/cdnames/` so each disc is
   looked up only once. The disc's CD-TEXT fills in anything MusicBrainz doesn't have. Playing a track plays the disc from
   there:
-  * Up / Down or - / +: previous / next track. Up in a track's first 3 seconds goes to the track before it; after that it
-    restarts the track.
+  * - / +: previous / next track. - in a track's first 3 seconds goes to the track before it; after that it restarts the
+    track.
   * Left / Right: rewind / fast-forward.
   * 1 (Y): repeat off / all / one.
   * 2 (X): shuffle.
+  * Up / Down: the visualizer, in place of the track list.
 
   Copying a track to the SD card rips it, with its tags. A frame the drive can't read plays as silence. In Tools:
   * **Look up an audio CD's names on MusicBrainz again.** If no drive is found, it says why.
