@@ -43,6 +43,7 @@ welcome.
 | --- | --- | --- |
 | SD card | `sd:/` | FAT32 read / write, through the system. exFAT / NTFS (read / write) and ext2 / ext3 / ext4 (read-only) cards are mounted by GodModeU itself; Aroma only starts from a FAT32 card, so swap the card while GodModeU runs and pick *Remount*. |
 | USB drives | `usb1:/` to `usb8:/` | Wii U (WFS) drives, FAT32 / exFAT / NTFS (read / write) and ext2 / ext3 / ext4 (read-only). More partitions take the next free `usbN:`. |
+| USB CD Drive | the first free `usbN:/` | An audio CD in a USB CD / DVD drive, its tracks as `.wav` files named after the songs. Read-only. |
 | vWii NAND | `nand:/` | Wii Menu, IOS, Wii channels and saves. Protected. Needs Aroma. |
 | Wii U NAND (SLC) | `slc:/` | The Wii U's own system NAND. Protected, with an extra red warning, because a mistake can stop the console booting at all. Needs Aroma. |
 | Wii U storage (MLC) | `mlc:/` | The internal storage. Protected. |
@@ -215,6 +216,24 @@ The details of each are below, and in [docs/FORMATS.md](docs/FORMATS.md).
 
 ## More about the features
 
+* **Audio CDs.** Cafe OS doesn't handle USB CD / DVD drives, so GodModeU drives one itself, over the USB host, the same way
+  the CD player in [vibribbon-wii](https://github.com/quatric/vibribbon-wii) does on a Wii. An audio CD shows up as the
+  *USB CD Drive*, with its tracks as `.wav` files named after the songs, such as `03 Nicotine.wav`. The names come from
+  MusicBrainz, looked up the first time you open the disc, and are kept in `sd:/wiiu/apps/GodModeU/cdnames/` so each disc is
+  looked up only once. The disc's CD-TEXT fills in anything MusicBrainz doesn't have. Playing a track plays the disc from
+  there:
+  * Up / Down or - / +: previous / next track. Up in a track's first 3 seconds goes to the track before it; after that it
+    restarts the track.
+  * Left / Right: rewind / fast-forward.
+  * 1 (Y): repeat off / all / one.
+  * 2 (X): shuffle.
+
+  Copying a track to the SD card rips it, with its tags. A frame the drive can't read plays as silence. In Tools:
+  * **Look up an audio CD's names on MusicBrainz again.** If no drive is found, it says why.
+  * **Eject the disc in a USB CD / DVD drive.**
+
+  Plug the drive in, then *Remount drives*. A bus-powered drive may need a Y cable into two ports.
+
 * **Browse and manage files:** copy, cut, paste and delete with progress (**hold B to cancel**), multi-select, rename, new
   folder, new file, info, disk usage, and text / hex viewers and editors.
 * **Open lots of file types.** The viewer is chosen from what is inside the file. Everything GodModeWii opens opens here
@@ -352,6 +371,8 @@ These couldn't be checked without a console:
 * installing to the SD card through MCP's `/vol/app_sd/...` path (`source/wiiu_install.c`)
 * the IR remote: the GamePad's IR port is driven as IrDA at the code's carrier rate (see
   [libwiiuir](https://github.com/quatric/libwiiuir)), which still has to be tried on a GamePad
+* USB CD / DVD drives (`source/usbcd.c`): talking to the drive through nsysuhs, and whether Cafe OS lets an app take one at
+  all. If it doesn't, *Look up an audio CD's names on MusicBrainz again* says what failed.
 * Wii U texture tiling: checked against sample files on a PC, but BFFNT sheets after the first use a guessed swizzle, and NUT
   files from the Wii U use tile mode 4
 

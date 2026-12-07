@@ -18,6 +18,7 @@ static int quit_check(void)
 void update_start(void)
 {
     WIIUUPDATE_SetQuitCheck(quit_check);
+    WIIUUPDATE_SetUserAgent("GodModeU/" GMW_VERSION " ( https://github.com/quatric/GodModeU )");   /* MusicBrainz asks for it */
     WIIUUPDATE_Start("quatric", "GodModeU", GMW_VERSION);
 }
 

@@ -39,6 +39,7 @@
 #include "mii.h"
 #include "arcfs.h"
 #include "archive.h"
+#include "usbcd.h"
 #include "saves.h"
 #include "media.h"
 #include "ftype.h"
@@ -1666,6 +1667,8 @@ static bool system_menu(void)
     enum {
         M_LOCK,
         M_REMOUNT,
+        M_CDNAMES,
+        M_CDEJECT,
         M_FORMAT,
         M_FTP,
         M_WIILOAD,
@@ -1748,6 +1751,8 @@ static bool system_menu(void)
             ITEM("Calculator", M_CALC);
             ITEM("Clock and calendar", M_CLOCK);
             ITEM("Format a USB drive as FAT32", M_FORMAT);
+            ITEM("Look up an audio CD's names on MusicBrainz again", M_CDNAMES);
+            ITEM("Eject the disc in a USB CD / DVD drive", M_CDEJECT);
             break;
         case G_SETTINGS:
             snprintf(theme_item, sizeof(theme_item), "Theme: %s", colors_name(colors_current()));
@@ -1807,6 +1812,37 @@ static bool system_menu(void)
         case M_FORMAT:
             format_menu();
             return false;
+        case M_CDNAMES:
+        case M_CDEJECT: {
+            bool eject = code[r] == M_CDEJECT;
+            if (!eject) cdda_force_lookup(true);    /* the CD's archive is opened afresh and asks MusicBrainz */
+            else if (usbcd_present()) usbcd_eject();
+            ui_splash("Looking for drives...");
+            vfs_remount();
+            input_flush();
+            clip_clear();
+            free_dir();
+            cwd[0] = '\0';
+            int found = 0;
+            for (int d = DEV_USB0; d < DEV_USB0 + USB_SLOTS && !eject; d++) {
+                archive_t *a = arcfs_pin_archive(d);
+                const char *label;
+                if (a && cdda_disc(a, NULL, &label)) {
+                    found++;
+                    status(label[0] ? C_GREEN : C_YELLOW, "%s", label[0] ? label : "No names for this disc.");
+                }
+            }
+            cdda_force_lookup(false);               /* opening the disc above used it; no disc: drop it */
+            if (eject)
+                status(C_GREEN, "%s", usbcd_present() ? "Ejected." : "No USB CD / DVD drive.");
+            else if (!found) {
+                char msg[200];
+                snprintf(msg, sizeof(msg), "%s", usbcd_present() ? "The USB CD / DVD drive has no audio CD in it."
+                                                                 : usbcd_why());
+                ui_message("AUDIO CD", C_RED, msg);
+            }
+            return false;
+        }
         case M_REMOUNT:
             ui_splash("Looking for drives...");
             vfs_remount();

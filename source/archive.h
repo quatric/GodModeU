@@ -223,6 +223,11 @@ bool arc_epub_probe(const src_t *file, const char *name);      /* EPUB: chapter 
 archive_t *arc_epub_open(const src_t *file, const char *name);
 bool arc_nand_probe(const src_t *file, const char *name);      /* BootMii nand.bin */
 archive_t *arc_nand_open(const src_t *file, const char *name);
+archive_t *arc_cdda_open_slot(int slot);                       /* the audio CD in the USB CD drive (usbcd.c) */
+struct cdm_names;
+/* The audio CD archive's tracks (a count, 0 if `a` isn't one), its names and "Artist - Album". Names it first. */
+int  cdda_disc(archive_t *a, const struct cdm_names **names, const char **label);
+void cdda_force_lookup(bool on);                             /* the next disc opened asks MusicBrainz again */
 void archive_set_nand_key_provider(archive_key_fn fn);        /* the console's own NAND key, when running on it */
 
 /* keys shared by wad / content.bin / data.bin */

@@ -564,6 +564,23 @@ bool arcfs_mount_wfs(int dev, int usb_slot)
     return true;
 }
 
+/* Shows an archive as a USB drive slot (the audio CD in a USB CD drive). The pin owns it from now on. */
+bool arcfs_pin(int dev, archive_t *a)
+{
+    if (dev < DEV_USB0 || dev >= DEV_USB0 + USB_SLOTS || pins[dev - DEV_USB0].a || !a)
+        return false;
+    entry *e = &pins[dev - DEV_USB0];
+    snprintf(e->key, sizeof(e->key), "%s", g_devs[dev].prefix);
+    e->a = a;
+    e->refs = 0;
+    return true;
+}
+
+archive_t *arcfs_pin_archive(int dev)
+{
+    return arcfs_dev_pinned(dev) ? pins[dev - DEV_USB0].a : NULL;
+}
+
 const char *arcfs_pin_kind(int dev)
 {
     return arcfs_dev_pinned(dev) ? pins[dev - DEV_USB0].a->kind : "";

@@ -18,6 +18,8 @@
 #include "risk.h"
 #include "usbfat.h"
 #include "usbntfs.h"
+#include "usbcd.h"
+#include "archive.h"
 #include <sys/statvfs.h>
 
 vfs_dev g_devs[DEV_COUNT] = {
@@ -368,6 +370,7 @@ static void detach_all(void)
 {
     sd_count_join();
     arcfs_unpin_all();
+    usbcd_close();
     raw_close_all();
     for (int i = 0; i < DEV_COUNT; i++) {
         if (mocha_name[i][0])
@@ -440,6 +443,29 @@ static void mount_usb(void)
             const char *k = arcfs_pin_kind(DEV_USB0 + i);
             snprintf(d->note, sizeof(d->note), !strcmp(k, "WBFS") ? "old WBFS format  read-only" : "%.20s  read-only", k);
         }
+    }
+}
+
+/* A USB CD / DVD drive (Cafe OS doesn't mount those) with an audio CD in it: its tracks in the first free USB slot. */
+static void mount_cd(void)
+{
+    if (!usbcd_find()) return;
+    int dev = -1;
+    for (int i = 0; i < USB_SLOTS && dev < 0; i++) {
+        vfs_dev *d = &g_devs[DEV_USB0 + i];
+        if (!d->mounted && !d->note[0] && !d->always_show && !usbfat_on[i] && !usbntfs_on[i]) dev = DEV_USB0 + i;
+    }
+    if (dev < 0) return;
+    vfs_dev *d = &g_devs[dev];
+    snprintf(usb_dev_name[dev - DEV_USB0], sizeof(usb_dev_name[0]), "USB CD Drive");
+    archive_t *a = arc_cdda_open_slot(0);
+    if (a && arcfs_pin(dev, a)) {
+        d->mounted = d->readonly = true;
+        snprintf(d->note, sizeof(d->note), "Audio CD  read-only");
+    } else {
+        if (a) archive_close(a);
+        d->always_show = true;                      /* the drive is there: say why it shows nothing */
+        snprintf(d->note, sizeof(d->note), "%.30s: no audio CD", usbcd_name());
     }
 }
 
@@ -667,6 +693,7 @@ static void mount_all(void)
     mount_sd();
     mount_usb();
     mount_usb_extras();
+    mount_cd();
     mount_internal();
     /* Counted when a drive is opened, not for every drive at startup. */
     for (int i = 0; i < DEV_COUNT; i++)

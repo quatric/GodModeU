@@ -30,6 +30,9 @@ bool arcfs_dev_pinned(int dev);
 bool arcfs_mount_wfs(int dev, int usb_slot);
 /* "WFS", "GPT", "ext4", ... of a pinned drive */
 const char *arcfs_pin_kind(int dev);
+struct archive;
+bool arcfs_pin(int dev, struct archive *a);            /* an archive shown as that USB slot */
+struct archive *arcfs_pin_archive(int dev);           /* the pinned drive's archive, or NULL */
 void arcfs_unpin_all(void);                           /* before the USB handles are closed */
 
 /* drop cached archives nobody is reading (after any change) */
