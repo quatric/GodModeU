@@ -53,7 +53,10 @@
 #define MAX_SESS        4
 #define CMD_MAX         512
 #define OUT_MAX         4096
-#define IO_CHUNK        (32 * 1024)
+#define IO_CHUNK        (128 * 1024)  /* file I/O batch: fewer, bigger storage reads/writes */
+#define LIST_CHUNK      (32 * 1024)
+#define SEND_BURST      4             /* sends per pump while the socket stays writable */
+#define RECV_FLUSH_MIN  (32 * 1024)   /* write to storage once this much has arrived */
 #define CTL_IDLE_MS     (5 * 60 * 1000)
 #define DATA_IDLE_MS    (30 * 1000)
 #define DATA_WAIT_MS    (20 * 1000)
@@ -457,7 +460,7 @@ static void start_stream(sess_t *s)
 static int fill_list(sess_t *s)
 {
     s->blen = s->bpos = 0;
-    while (s->eidx < s->nent && s->blen + 400 < IO_CHUNK) {
+    while (s->eidx < s->nent && s->blen + 400 < LIST_CHUNK) {
         vfs_entry *e = &s->ents[s->eidx++];
         char *dst = (char *)s->buf + s->blen;
         int n;
@@ -545,24 +548,30 @@ static bool pump_transfer(sess_t *s)
         }
         /* IOS can refuse a non-blocking write that is bigger than its free send
          * buffer instead of taking part of it, and then never accepts it. So send in
-         * slices: halve the slice on EAGAIN, grow it again while writes succeed. */
-        u32 want = s->blen - s->bpos;
-        if (want > s->sendsz) want = s->sendsz;
-        s32 n = send(s->ds, s->buf + s->bpos, want, 0);
-        if (n > 0) {
-            s->bpos += n;
-            s->t_bytes += n;
-            s->t_last = t;
-            if ((u32)n == want && s->sendsz < 8192) s->sendsz *= 2;
-            return true;
+         * slices: halve the slice on EAGAIN, grow it again while writes succeed.
+         * Keep sending while the socket takes full slices (up to SEND_BURST per pump). */
+        for (int k = 0; k < SEND_BURST && s->bpos < s->blen; k++) {
+            u32 want = s->blen - s->bpos;
+            if (want > s->sendsz) want = s->sendsz;
+            s32 n = send(s->ds, s->buf + s->bpos, want, 0);
+            if (n > 0) {
+                s->bpos += n;
+                s->t_bytes += n;
+                s->t_last = t;
+                if ((u32)n == want && s->sendsz < 8192) s->sendsz *= 2;
+                if ((u32)n != want) return true;
+                continue;
+            }
+            if (would_block(n) && s->sendsz > 512) {
+                s->sendsz /= 2;
+                return true;
+            }
+            if (n == 0 || !would_block(n)) { transfer_end(s, false, "426 Connection closed"); return true; }
+            if (k) return true;
+            if (t - s->t_last > DATA_IDLE_MS) transfer_end(s, false, "426 Data connection timed out");
+            return false;
         }
-        if (would_block(n) && s->sendsz > 512) {
-            s->sendsz /= 2;
-            return true;
-        }
-        if (n == 0 || !would_block(n)) { transfer_end(s, false, "426 Connection closed"); return true; }
-        if (t - s->t_last > DATA_IDLE_MS) transfer_end(s, false, "426 Data connection timed out");
-        return false;
+        return true;
     }
     case T_LINGER: {
         /* Everything is sent and our side is shut down: wait for the client to
@@ -577,20 +586,31 @@ static bool pump_transfer(sess_t *s)
         return false;
     }
     case T_RECV_FILE: {
-        s32 n = recv(s->ds, s->buf, IO_CHUNK, 0);
-        if (n > 0) {
-            if (vfs_write(&s->f, s->buf, n) != n) {
+        /* Drain the socket into the big buffer first and write to storage in large
+         * batches, so the (slow) storage calls are few and the socket buffer is
+         * emptied between them. */
+        bool got = false, eof = false;
+        while (s->blen < IO_CHUNK) {
+            s32 n = recv(s->ds, s->buf + s->blen, IO_CHUNK - s->blen, 0);
+            if (n > 0) { s->blen += n; got = true; continue; }
+            if (n == 0) { eof = true; break; }
+            if (!would_block(n)) { transfer_end(s, false, "426 Connection error"); return true; }
+            break;
+        }
+        if (s->blen && (s->blen >= RECV_FLUSH_MIN || eof || !got)) {
+            if (vfs_write(&s->f, s->buf, s->blen) != (s32)s->blen) {
                 char why[96];
                 snprintf(why, sizeof(why), "552 %s", g_write_err ? g_write_err : "Write failed (disk full?)");
                 transfer_end(s, false, why);
                 return true;
             }
-            s->t_bytes += n;
+            s->t_bytes += s->blen;
+            s->blen = 0;
             s->t_last = t;
-            return true;
+            got = true;
         }
-        if (n == 0) { transfer_end(s, true, NULL); return true; }
-        if (!would_block(n)) { transfer_end(s, false, "426 Connection error"); return true; }
+        if (eof) { transfer_end(s, true, NULL); return true; }
+        if (got) return true;
         if (t - s->t_last > DATA_IDLE_MS) transfer_end(s, false, "426 Data connection timed out");
         return false;
     }
@@ -643,7 +663,7 @@ static void do_list(sess_t *s, int op, const char *arg)
         }
         s->ro_list = !g_rw || g_devs[dev].readonly || !risk_dev_writable(dev);
     }
-    s->buf = malloc(IO_CHUNK);
+    s->buf = malloc(LIST_CHUNK);
     if (!s->buf) { free(ents); reply(s, "451 Out of memory"); return; }
     s->ents = ents;
     s->nent = n;
