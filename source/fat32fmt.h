@@ -3,7 +3,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
-#include <gctypes.h>
+#include "gmu_types.h"
 
 typedef struct {
     u32 ss, start, vol, spc, rsvd, fat, clusters;   /* sector size, partition start / length, sectors per cluster... */

@@ -2,7 +2,7 @@
 #ifndef VIZ_H
 #define VIZ_H
 
-#include <gctypes.h>
+#include "gmu_types.h"
 
 enum { VIZ_OFF, VIZ_BARS, VIZ_SCOPE, VIZ_SPECTROGRAM, VIZ_STEREO, VIZ_MODES };
 
