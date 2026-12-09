@@ -10,9 +10,12 @@
 #include "ui.h"
 #include "input.h"
 
+/* Runs on the update library's download thread. WHBProcIsRunning (ProcUIProcessMessages) may only be called from the
+ * main thread: from another one it can swallow the HOME/EXIT message or block while the app is in the background,
+ * and the main thread then waits for it forever. The main thread's own polls set g_quit_request instead. */
 static int quit_check(void)
 {
-    return !WHBProcIsRunning();
+    return g_quit_request;
 }
 
 void update_start(void)
@@ -44,8 +47,12 @@ int update_poll(void)
     ui_busy_begin("update");
     for (;;) {
         wiiuupdate_install_state st = WIIUUPDATE_InstallState();
-        if (st == WIIUUPDATE_INSTALL_DONE || st == WIIUUPDATE_INSTALL_FAILED || !WHBProcIsRunning())
+        if (st == WIIUUPDATE_INSTALL_DONE || st == WIIUUPDATE_INSTALL_FAILED)
             break;
+        if (!WHBProcIsRunning()) {
+            g_quit_request = true;
+            break;
+        }
         if (st == WIIUUPDATE_INSTALL_DOWNLOADING && input_cancel_held())
             WIIUUPDATE_Cancel();
         ui_busy_progress((u64)WIIUUPDATE_Progress(), 100);

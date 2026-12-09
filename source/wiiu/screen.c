@@ -41,6 +41,7 @@
 static uint8_t *xfb;
 static const uint8_t *volatile src_buf;   /* what is shown: xfb or a video frame */
 static volatile bool ready, running;
+static volatile bool bg;                    /* the system is taking the foreground: no more frames */
 static OSMutex lock;
 static OSThread thread;
 static uint8_t *stack;
@@ -264,8 +265,10 @@ static void draw_drc(scr_t *s, const uint8_t *src)
  * a still one, since plugins act inside the swap (the plugin menu opens there, a screenshot is taken there). */
 static void present(void)
 {
+    if (bg)
+        return;
     OSLockMutex(&lock);
-    if (!ready || gx2_on || hold) {
+    if (!ready || gx2_on || hold || bg) {
         OSUnlockMutex(&lock);
         return;
     }
@@ -382,6 +385,7 @@ static uint32_t acquired(void *ctx)
                         GX2_BUFFERING_MODE_DOUBLE);
         GX2SetDRCScale(DRC_W, DRC_H);
     }
+    bg = false;
     ready = tv_scan && drc_scan && target_init(&tgt[0], TV_W, TV_H, GX2_SURFACE_USE_TEXTURE_COLOR_BUFFER_TV) &&
             target_init(&tgt[1], DRC_W, DRC_H, GX2_SURFACE_USE_TEXTURE_COLOR_BUFFER_TV);
     if (!ready)
@@ -399,6 +403,7 @@ static uint32_t acquired(void *ctx)
 static uint32_t released(void *ctx)
 {
     (void)ctx;
+    bg = true;                                      /* before the lock: the present thread stops issuing GX2 work */
     OSLockMutex(&lock);
     if (ready) {
         GX2DrawDone();
