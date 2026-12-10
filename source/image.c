@@ -1211,6 +1211,108 @@ static bool neighbour(const char *path, int dir, char *out, size_t outsz)
     return ok;
 }
 
+/* Save the shown picture as NAME<suffix>.jpg beside the source: a baseline
+ * (not progressive) JPEG no bigger than 8192x8192, which the Photo Channel opens. */
+#define PHOTO_MAX 8192
+static const char *jpg_export(const char *path, const img_t *im, const char *suffix, const char *dir)
+{
+    char out[VFS_PATH_MAX];
+    if (dir) {          /* into dir, as NAME.jpg, or NAME_2.jpg and so on when that name is taken */
+        char base[VFS_NAME_MAX];
+        snprintf(base, sizeof(base), "%s", vfs_basename(path));
+        char *d = strrchr(base, '.');
+        if (d) *d = 0;
+        for (int i = 1; i < 1000; i++) {
+            char nm[VFS_NAME_MAX + 16];
+            if (i == 1) snprintf(nm, sizeof(nm), "%s.jpg", base);
+            else snprintf(nm, sizeof(nm), "%s_%d.jpg", base, i);
+            if (!vfs_join(out, sizeof(out), dir, nm)) return "Path too long";
+            if (!vfs_exists(out)) break;
+        }
+    } else {
+        snprintf(out, sizeof(out), "%s", path);
+        char *dot = strrchr(out, '.');
+        if (!dot || dot < strrchr(out, '/') || dot - out + strlen(suffix) + 5 > sizeof(out)) return "Path too long";
+        strcpy(dot, suffix);
+        strcat(dot, ".jpg");
+    }
+
+    int ow = im->w, oh = im->h;             /* shortcut: nearest-neighbour shrink, fine for the rare >8192 image */
+    if (ow > PHOTO_MAX || oh > PHOTO_MAX) {
+        if (ow >= oh) { oh = (int)((u64)oh * PHOTO_MAX / ow); ow = PHOTO_MAX; }
+        else { ow = (int)((u64)ow * PHOTO_MAX / oh); oh = PHOTO_MAX; }
+        if (oh < 1) oh = 1;
+        if (ow < 1) ow = 1;
+    }
+
+    struct jpeg_compress_struct c;
+    struct jerr err;
+    u8 *buf = NULL, *row = NULL;
+    unsigned long bn = 0;
+    const char *res = "Could not write the JPG";
+    c.err = jpeg_std_error(&err.mgr);
+    err.mgr.error_exit = jpeg_fail;
+    if (setjmp(err.jb)) {
+        jpeg_destroy_compress(&c);
+        free(row);
+        free(buf);
+        return res;
+    }
+    jpeg_create_compress(&c);
+    jpeg_mem_dest(&c, &buf, &bn);
+    c.image_width = ow;
+    c.image_height = oh;
+    c.input_components = 3;
+    c.in_color_space = JCS_RGB;
+    jpeg_set_defaults(&c);
+    jpeg_set_quality(&c, 95, TRUE);
+    jpeg_start_compress(&c, TRUE);          /* jpeg_set_defaults leaves progressive off: baseline */
+    row = malloc(ow * 3);
+    if (!row) longjmp(err.jb, 1);
+    while (c.next_scanline < c.image_height) {
+        const u8 *px = im->rgba + (u64)((u64)c.next_scanline * im->h / oh) * im->w * 4;
+        for (int x = 0; x < ow; x++) memcpy(row + x * 3, px + (u64)((u64)x * im->w / ow) * 4, 3);
+        JSAMPROW rp = row;
+        jpeg_write_scanlines(&c, &rp, 1);
+    }
+    jpeg_finish_compress(&c);
+    jpeg_destroy_compress(&c);
+    free(row);
+
+    vfs_file f;
+    bool ok = vfs_open_write(&f, out);
+    if (ok) {
+        ok = vfs_write(&f, buf, bn) == (s32)bn;
+        ok = vfs_close_checked(&f) && ok;
+    }
+    free(buf);
+    return ok ? NULL : res;
+}
+
+/* Batch convert: the first picture in `path` as a Photo Channel JPG beside it (or in dir, if not NULL). 0 done,
+ * 1 not an image, 2 failed (*err says why). */
+int image_photo_jpg(const char *path, const char *dir, const char **err)
+{
+    int rc = 1;
+    set_t *s = calloc(1, sizeof(set_t));
+    *err = NULL;
+    if (!s) { *err = "Out of memory"; return 2; }
+    if (load_set(s, path) && s->n > 0) {
+        img_t *im = &s->img[0];
+        u8 *px = im->rgba;
+        if (im->fmt != IMG_RGBA) {
+            px = malloc((size_t)im->w * im->h * 4);
+            if (px && !(im->fmt == IMG_WIIU ? wtex_decode(im->wt, px) : gx_decode(im, px))) { free(px); px = NULL; }
+            if (px) { im->fmt = IMG_RGBA; im->rgba = px; }       /* free_set frees it (the Wii U texture leaks) */
+        }
+        *err = px ? jpg_export(path, im, "_photo", dir) : "Could not decode it";
+        rc = *err ? 2 : 0;
+    }
+    free_set(s);
+    free(s);
+    return rc;
+}
+
 #define TAP_FRAMES 12        /* Left / Right held longer than this pans a big image instead of flipping */
 
 static bool view(const char *start_path)
@@ -1317,7 +1419,7 @@ static bool view(const char *start_path)
 
             ui_color(C_CYAN, true);
             ui_field(ui_rows() - 1, 0, ui_cols() - 1,
-                     " <> Prev/Next  +/- Zoom  1 Fit/1:1  A Bg  Point+A: Pan  2 Info  B Close");
+                     " <> Prev/Next  +/- Zoom  1 Fit/1:1  A Bg  2 Info  1+2 Photo JPG  B Close");
             ui_reset();
             redraw = false;
             UI_TEST_SHOT();
@@ -1327,6 +1429,14 @@ static bool view(const char *start_path)
         u32 p = input_pressed();
         u32 held = INPUT_ButtonsHeld();
         if (p & (WPAD_BUTTON_B | WPAD_BUTTON_HOME)) break;
+        if (rgba && (p & (WPAD_BUTTON_1 | WPAD_BUTTON_2)) &&
+            (held & (WPAD_BUTTON_1 | WPAD_BUTTON_2)) == (WPAD_BUTTON_1 | WPAD_BUTTON_2)) {
+            const char *e = jpg_export(path, im, "_photo", NULL);
+            ui_message("Photo Channel JPG", e ? C_RED : C_GREEN,
+                       e ? e : "Saved next to the image as _photo.jpg (baseline, max 8192x8192)");
+            full = redraw = true;
+            continue;
+        }
 
         int step = im->w / 8 > 8 ? im->w / 8 : 8;
         bool whole =

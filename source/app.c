@@ -1104,6 +1104,8 @@ enum {
     A_INJECT,
     A_TITLEINFO,
     A_ZIP,
+    A_PHOTO,
+    A_PHOTO_SD,
     A_SEARCH,
     A_FAV,
     A_COUNT
@@ -1112,6 +1114,38 @@ enum {
 static void actions_menu(void);
 
 /* The items as a .zip: next to them when that folder can be written, else at the SD card's top. */
+typedef struct { int done, failed; } photo_stats;
+
+/* Every common image file under dir (not sd:/photo itself) converted into out. shortcut: goes by file extension, and
+ * re-encodes a JPG that was already fine, so the Photo Channel limits hold without reading each header. */
+static void photo_walk(const char *dir, const char *out, int depth, photo_stats *ps)
+{
+    static const char *const ext[] = { "jpg", "jpeg", "png", "webp", "bmp", "gif", "tga" };
+    vfs_entry *e;
+    int n;
+    if (depth > 12 || !vfs_list_visible(dir, &e, &n)) return;
+    for (int i = 0; i < n; i++) {
+        char p[VFS_PATH_MAX];
+        if (!vfs_join(p, sizeof(p), dir, e[i].name)) continue;
+        if (e[i].is_dir) {
+            if (!vfs_is_within(p, out)) photo_walk(p, out, depth + 1, ps);
+            continue;
+        }
+        const char *d = strrchr(e[i].name, '.');
+        bool img = false;
+        for (unsigned k = 0; d && k < sizeof(ext) / sizeof(*ext); k++)
+            if (!strcasecmp(d + 1, ext[k])) img = true;
+        if (!img) continue;
+        char msg[VFS_PATH_MAX + 16];
+        const char *err;
+        snprintf(msg, sizeof(msg), "Converting %d: %s", ps->done + ps->failed + 1, e[i].name);
+        ui_splash(msg);
+        if (image_photo_jpg(p, out, &err) == 0) ps->done++;
+        else ps->failed++;
+    }
+    free(e);
+}
+
 static void do_zip(char **paths, int n)
 {
     char dir[VFS_PATH_MAX], base[VFS_NAME_MAX], zp[VFS_PATH_MAX], err[VFS_PATH_MAX + 96], msg[VFS_PATH_MAX + 64];
@@ -1174,7 +1208,7 @@ static const short action_rank[A_COUNT] = {
     [A_INJECT] = 106,
     [A_ALL] = 200, [A_NONE] = 201, [A_INVERT] = 202,
     [A_OPEN] = 300, [A_ZIP] = 301, [A_SEARCH] = 302, [A_MKFILE] = 303, [A_USAGE] = 304, [A_TITLEINFO] = 305,
-    [A_WADDUMP] = 306, [A_WADSPLIT] = 307, [A_FAV] = 308, [A_REFRESH] = 309,
+    [A_WADDUMP] = 306, [A_WADSPLIT] = 307, [A_FAV] = 308, [A_REFRESH] = 309, [A_PHOTO] = 310, [A_PHOTO_SD] = 311,
 };
 
 /* The everyday actions with View / edit..., Select... and More... under them; B in a submenu goes back to it.
@@ -1373,6 +1407,14 @@ static void actions_menu(void)
     en[n] = on_entry || nmarks;
     code[n++] = A_ZIP;
 
+    items[n] = nmarks > 1 ? "Convert the marked images to Photo Channel JPGs" : "Convert to a Photo Channel JPG";
+    en[n] = (on_entry || nmarks) && !vfs_is_readonly(cwd);
+    code[n++] = A_PHOTO;
+
+    items[n] = "Convert every image on the SD card into sd:/photo/";
+    en[n] = g_devs[DEV_SD].mounted;
+    code[n++] = A_PHOTO_SD;
+
     items[n] = "Edit as text";
     en[n] = on_entry && !nmarks && !ro && !card && !ents[e].is_dir;
     code[n++] = A_EDIT_TEXT;
@@ -1517,6 +1559,43 @@ static void actions_menu(void)
             load_dir(dir, vfs_basename(hit));
         break;
     }
+    case A_PHOTO: {
+        tp = targets(&t);
+        int done = 0, failed = 0;
+        char msg[VFS_PATH_MAX + 32], why[96] = "";
+        for (int i = 0; i < t; i++) {
+            const char *e;
+            snprintf(msg, sizeof(msg), "Converting %d/%d: %s", i + 1, t, vfs_basename(tp[i]));
+            ui_splash(msg);
+            int r = image_photo_jpg(tp[i], NULL, &e);
+            if (r == 0) done++;
+            else if (r == 2 && !failed++) snprintf(why, sizeof(why), "%s", e);
+        }
+        free_paths(tp, t);
+        snprintf(msg, sizeof(msg), "%d saved as NAME_photo.jpg (baseline, max 8192x8192)%s%s", done,
+                 failed ? "\nFailed: " : "", failed ? why : "");
+        ui_message("PHOTO CHANNEL JPG", failed || !done ? C_YELLOW : C_GREEN,
+                   done || failed ? msg : "Nothing here is an image the viewer can read.");
+        load_dir(cwd, NULL);
+        break;
+    }
+
+    case A_PHOTO_SD: {
+        if (!ui_confirm("PHOTO CHANNEL JPG", C_YELLOW, "Convert every .jpg, .png, .webp, .bmp, .gif and .tga on the SD card into "
+                        "baseline JPGs (max 8192x8192) in sd:/photo/? The originals are kept."))
+            break;
+        char dir[VFS_PATH_MAX];
+        vfs_join(dir, sizeof(dir), vfs_dev_root(DEV_SD), "photo");
+        vfs_mkdir(dir);
+        photo_stats ps = { 0 };
+        photo_walk(vfs_dev_root(DEV_SD), dir, 0, &ps);
+        char msg[160];
+        snprintf(msg, sizeof(msg), "%d saved in sd:/photo/, %d failed", ps.done, ps.failed);
+        ui_message("PHOTO CHANNEL JPG", ps.failed ? C_YELLOW : C_GREEN, msg);
+        load_dir(cwd, NULL);
+        break;
+    }
+
     case A_ZIP: {
         int t;
         char **tp = targets(&t);
