@@ -438,6 +438,7 @@ people's work. Thank you!
   the drive list.
 * [unarr](https://github.com/selmf/unarr) (selmf and contributors, LGPL-3.0): zip, 7z and RAR readers
   * LZMA SDK (Igor Pavlov) and The Unarchiver's XADMaster code
+* [Wii Turbo FTP](https://github.com/soapdishbandit/wii-turbo-ftp) (soapdishbandit): the fast wired FTP server
 * [wii-mobiclip-player](https://github.com/quatric/wii-mobiclip-player) (quatric, MIT): the Mobiclip, THP and Flipnote
   players
   * FFmpeg's Mobiclip decoder (Florian Nouwt, Adib Surani, Paul B Mahol; LGPL 2.1+)
