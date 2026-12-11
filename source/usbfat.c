@@ -15,6 +15,7 @@
 #include "usbfat.h"
 #include "gmu_types.h"
 #include "rawguard.h"
+#include "sdlock.h"
 
 #define SECTOR    512
 #define DMA_ALIGN 0x40      /* FSA's raw I/O wants 64-byte-aligned buffers, as Dumpling uses */
@@ -193,7 +194,7 @@ static RawDisc *open_raw_dev(FSAClientHandle client, const char *dev)
     if (!d)
         return NULL;
     d->bounce = memalign(DMA_ALIGN, MAX_IO * SECTOR);
-    if (!d->bounce || FSAEx_RawOpenEx(client, dev, &d->handle) < 0) {
+    if (!d->bounce || sdlock_raw_open(client, dev, &d->handle) < 0) {
         free(d->bounce);
         free(d);
         return NULL;

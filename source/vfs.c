@@ -19,6 +19,7 @@
 #include "usbfat.h"
 #include "usbntfs.h"
 #include "usbcd.h"
+#include "sdlock.h"
 #include "archive.h"
 #include <sys/statvfs.h>
 
@@ -360,8 +361,17 @@ static void mount_sd(void)
             }
         }
     }
-    if (!d->mounted && !d->note[0])
+    if (d->mounted || d->note[0])
+        return;
+    FSADeviceInfo info;
+    if (!fsa_ready || FSAGetDeviceInfo(fsa_client, "/dev/sdcard01", &info) != (FSError)FS_STATUS_OK)
         snprintf(d->note, sizeof(d->note), "no SD card (insert one, then Remount)");
+    else if (!mocha_ready || sdlock_last == SDLOCK_UNKNOWN_MOCHA)
+        snprintf(d->note, sizeof(d->note), "not FAT32, and this Mocha can't open it");
+    else if (sdlock_last == SDLOCK_REFUSED)
+        snprintf(d->note, sizeof(d->note), "not FAT32, and the card wouldn't open");
+    else
+        snprintf(d->note, sizeof(d->note), "unreadable");
 }
 
 static void sd_count_join(void);

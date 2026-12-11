@@ -15,6 +15,7 @@
 #include "usbntfs.h"
 #include "vfs.h"
 #include "rawguard.h"
+#include "sdlock.h"
 
 #define SECTOR    512
 #define DMA_ALIGN 0x40      /* FSA's raw I/O wants 64-byte-aligned buffers */
@@ -86,7 +87,7 @@ int usbntfs_mount_dev(FSAClientHandle client, int i, const char *dev, const char
 {
     if (!bounce)
         bounce = memalign(DMA_ALIGN, MAX_IO * SECTOR);
-    if (!bounce || FSAEx_RawOpenEx(client, dev, &slot[i].handle) < 0)
+    if (!bounce || sdlock_raw_open(client, dev, &slot[i].handle) < 0)
         return USBNTFS_NONE;
     slot[i].client = client;
     slot[i].open = true;

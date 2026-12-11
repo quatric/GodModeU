@@ -357,7 +357,7 @@ onto the SD card or the first USB drive.
 
 These couldn't be checked without a console:
 
-* exFAT USB drives, exFAT / NTFS / ext SD cards, more than one non-WFS USB drive at once, and the WFS reader on a dump
+* exFAT USB drives, NTFS / ext SD cards, more than one non-WFS USB drive at once, and the WFS reader on a dump
   of a real Wii U drive
 * the screen: a 640x480 picture drawn 1.5x on the TV and 1:1 on the GamePad (`source/wiiu/screen.c`)
 * sound: GodModeWii's sound voices mixed onto two AX voices (`source/wiiu/asnd.c`)
