@@ -1662,8 +1662,9 @@ static void fmt_progress(u64 done, u64 total, void *ctx)
 }
 
 /* Only a USB drive in a format the Wii's Homebrew Channel and USB loaders can't use (exFAT, NTFS, ext, WBFS,
- * unreadable) is offered: a FAT drive never is, and a Wii U formatted drive is mounted by the Wii U and never listed. */
-static void format_menu(void)
+ * unreadable) is offered: a FAT drive never is, and a Wii U formatted drive is mounted by the Wii U and never listed.
+ * True to go back to the HOME menu, false once a drive was formatted or HOME was pressed. */
+static bool format_menu(void)
 {
     const char *T = "FORMAT AS FAT32";
     const char *names[USB_SLOTS];
@@ -1679,25 +1680,25 @@ static void format_menu(void)
     if (!n) {
         ui_message(T, C_GREEN, "Every USB drive here is FAT already, Wii U formatted, or not connected. Nothing needs "
                    "formatting.\n\nOnly a drive in another format (exFAT, NTFS, ext, WBFS, unreadable...) is offered here.");
-        return;
+        return true;
     }
     int r = ui_menu("FORMAT WHICH DRIVE?", names, NULL, n, 0);
-    if (r < 0) return;
+    if (r < 0) return r != UI_MENU_HOME;
     int dev = devs[r];
     u64 secs = vfs_drive_sectors(dev);
     const u32 ss = 512;
     fat32_plan p;
     char sz[24], q[700];
-    if (!secs) { ui_message(T, C_RED, "The drive can't be reached."); return; }
+    if (!secs) { ui_message(T, C_RED, "The drive can't be reached."); return true; }
     ui_fmt_size(sz, sizeof(sz), secs * ss);
-    if (!fat32_layout(secs, ss, &p)) { ui_message(T, C_RED, "This drive is too small or too big for FAT32."); return; }
+    if (!fat32_layout(secs, ss, &p)) { ui_message(T, C_RED, "This drive is too small or too big for FAT32."); return true; }
     snprintf(q, sizeof(q), "%s is %s.\n\nFormat it as FAT32 (%s, one partition, %u KB clusters)%s?\n\nEVERYTHING ON THE "
              "DRIVE IS ERASED: every partition and every file. Copy off what you want to keep first.", g_devs[dev].name,
              vfs_foreign_fs(dev), sz, (unsigned)(p.spc * ss / 1024),
              (u64)p.vol + p.start < secs ? " (FAT32 tops out at 2 TB: the rest stays unused)" : "");
-    if (!ui_confirm(T, C_RED, q)) return;
+    if (!ui_confirm(T, C_RED, q)) return true;
     snprintf(q, sizeof(q), "Last chance: erase all of %s (%s) and format it?", g_devs[dev].name, sz);
-    if (!ui_confirm(T, C_RED, q)) return;
+    if (!ui_confirm(T, C_RED, q)) return true;
     char err[160] = "";
     ui_busy_begin("Formatting...");
     vfs_unmount_all();
@@ -1709,6 +1710,7 @@ static void format_menu(void)
     free_dir();
     cwd[0] = '\0';
     ui_message(ok ? "FORMATTED" : T, ok ? C_GREEN : C_RED, ok ? "The drive is FAT32 now, empty and ready for apps/ and wbfs/." : err);
+    return false;
 }
 
 /* Returns true if the user wants to leave the program. */
@@ -1890,7 +1892,7 @@ static bool system_menu(void)
             status(C_GREEN, "Risky options locked.");
             return false;
         case M_FORMAT:
-            format_menu();
+            if (format_menu()) break;
             return false;
         case M_CDNAMES:
         case M_CDEJECT: {
@@ -1956,7 +1958,7 @@ static bool system_menu(void)
             return false;
         }
         case M_MIIS:
-            mii_export();
+            if (mii_export()) break;
             return false;
         case M_MIIU:
             miiu_export();
@@ -2001,9 +2003,7 @@ static bool system_menu(void)
             saves_export_all();
             reload_keep_safe();
             return false;
-        case M_NAND:
-            nand_backup_help();
-            return false;
+        case M_NAND: nand_backup_help(); break;
         case M_WUPHELP: wup_help(); break;
         /* Only shows a box, so B comes back to the SYSTEM menu, redrawn over the browser. */
         case M_ABOUT: show_credits(); break;

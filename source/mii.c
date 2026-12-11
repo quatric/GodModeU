@@ -733,8 +733,8 @@ static void mii_list(int src, const char *path, int chan, const char *title)
     miis = NULL;
 }
 
-/* Where the Miis come from: a database's plaza or parade, or a Wii Remote. */
-static void mii_sources(const char *path, bool remotes)
+/* Where the Miis come from: a database's plaza or parade, or a Wii Remote. False when left with HOME. */
+static bool mii_sources(const char *path, bool remotes)
 {
     int start = 0;
     for (;;) {
@@ -755,7 +755,7 @@ static void mii_sources(const char *path, bool remotes)
             items[n] = labels[c];
         }
         int r = ui_menu("MIIS", items, on, n, start);
-        if (r < 0) return;
+        if (r < 0) return r != UI_MENU_HOME;
         start = r;
         char title[32];
         if (r == 0)      mii_list(SRC_PLAZA, path, 0, remotes ? "MIIS" : "MII DATABASE");
@@ -794,9 +794,9 @@ void mii_autotest(void)
 }
 #endif
 
-void mii_export(void)
+bool mii_export(void)
 {
-    mii_sources(RFL_PATH, true);
+    return mii_sources(RFL_PATH, true);
 }
 
 /* One Mii from a file: its face, large, and its details. */
