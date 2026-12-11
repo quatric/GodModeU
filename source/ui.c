@@ -512,9 +512,23 @@ void ui_message(const char *title, int color, const char *text)
     }
 }
 
+static int text_rows(const char *text)
+{
+    char lines[16][BOX_W_MAX + 2];
+    return wrap_lines(text, box_width() - 4, lines, 16);
+}
+
 bool ui_message_pages_code(const char *title, int color, const char *const *pages, int n,
                            const u32 *code, int code_n)
 {
+    /* Every page gets the tallest page's box, so turning to a shorter one neither moves the box nor leaves the
+     * taller box's edges around it. */
+    int tallest = 0;
+    for (int k = 0; k < n; k++) {
+        int rows = text_rows(pages[k]);
+        if (rows > tallest) tallest = rows;
+    }
+
     /* The code is also taken with its first + and - the other way round (+ A - 1 2 - or - A + 1 2 -: the
      * last button stays), and the press that turns to the last page counts as its first button (so -
      * from the first page, then A + 1 2 -, works too). */
@@ -531,7 +545,7 @@ bool ui_message_pages_code(const char *title, int color, const char *const *page
         int left;
         snprintf(head, sizeof(head), "%s  (%d/%d)", title, i + 1, n);
         snprintf(strip, sizeof(strip), "L / R or - / +  Prev / Next    A  OK");
-        draw_text_box(head, color, pages[i], strip, 0, NULL, &left);
+        draw_text_box(head, color, pages[i], strip, tallest - text_rows(pages[i]), NULL, &left);
         for (;;) {
             u32 p = DetectInput(IN_DOWN) | ptr_ui_buttons();
             /* On the last page, presses that follow the code are kept for it instead of flipping the
