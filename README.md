@@ -255,7 +255,7 @@ Miis, tools, settings, and exit and power.
 * Colour themes
 * Sound effects (off until you turn them on in Settings)
 * Screensaver: after a few idle minutes (Settings), or now from Settings; the screen comes back as it was
-* Lock the protected drives again, remount, soft reset (relaunches the system software, e.g. Aroma; not a full reboot), power off, exit to the Homebrew Launcher or Wii U Menu
+* Lock the protected drives again, remount, reboot Aroma (relaunches it without restarting the console), reboot the console, power off, exit to the Homebrew Launcher or Wii U Menu
 * A TiVo sound mode, as an easter egg
 
 ## Installing Wii U titles

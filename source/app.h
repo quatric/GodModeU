@@ -3,9 +3,9 @@
 
 #include <stdbool.h>
 
-#define GMW_VERSION "0.9.0"
+#define GMW_VERSION "0.9.1"
 
-enum { EXIT_LOADER, EXIT_MENU, EXIT_POWEROFF, EXIT_RESTART, EXIT_LAUNCH };
+enum { EXIT_LOADER, EXIT_MENU, EXIT_POWEROFF, EXIT_RESTART, EXIT_REBOOT, EXIT_LAUNCH };
 
 extern volatile bool g_quit_request;
 extern volatile bool g_power_request;

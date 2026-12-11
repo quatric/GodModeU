@@ -1775,6 +1775,7 @@ static bool system_menu(void)
         M_LOADER,
         M_WIIMENU,
         M_RESTART,
+        M_REBOOT,
         M_POWER,
         M_FAV,
         M_POINTER
@@ -1851,7 +1852,8 @@ static bool system_menu(void)
         default:
             if (launched_from_hbl()) ITEM("Exit to Homebrew Launcher", M_LOADER);
             ITEM("Exit to Wii U Menu", M_WIIMENU);
-            ITEM("Soft reset (not a full reboot)", M_RESTART);
+            ITEM("Reboot Aroma", M_RESTART);
+            ITEM("Reboot console", M_REBOOT);
             ITEM("Power off", M_POWER);
             break;
         }
@@ -2040,6 +2042,7 @@ static bool system_menu(void)
         case M_LOADER: exit_req = EXIT_LOADER; return true;
         case M_WIIMENU: exit_req = EXIT_MENU; return true;
         case M_RESTART: sfx_play(SFX_POWEROFF); sfx_wait(); exit_req = EXIT_RESTART; return true;
+        case M_REBOOT: sfx_play(SFX_POWEROFF); sfx_wait(); exit_req = EXIT_REBOOT; return true;
         default: sfx_play(SFX_POWEROFF); sfx_wait(); exit_req = EXIT_POWEROFF; return true;
         }
     }

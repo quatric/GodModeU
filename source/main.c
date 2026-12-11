@@ -102,6 +102,9 @@ int main(int argc, char **argv)
             OSForceFullRelaunch();
             SYSLaunchMenu();
             while (WHBProcIsRunning()) {}
+        } else if (mode == EXIT_REBOOT) {
+            OSLaunchTitlel(OS_TITLE_ID_REBOOT, 0);
+            while (WHBProcIsRunning()) {}
         } else if (!launched_from_hbl()) {
             SYSLaunchMenu();
             while (WHBProcIsRunning()) {}
