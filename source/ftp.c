@@ -57,6 +57,9 @@
 #define LIST_CHUNK      (32 * 1024)
 #define SEND_BURST      4             /* sends per pump while the socket stays writable */
 #define RECV_FLUSH_MIN  (32 * 1024)   /* write to storage once this much has arrived */
+#define SEND_MAX        (32 * 1024)
+#define DATA_SOCKBUF    (32 * 1024)
+#define DATA_POLL_MS    5
 #define CTL_IDLE_MS     (5 * 60 * 1000)
 #define DATA_IDLE_MS    (30 * 1000)
 #define DATA_WAIT_MS    (20 * 1000)
@@ -161,6 +164,17 @@ static void set_nonblock(s32 s)
 static bool would_block(s32 r)
 {
     return r < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINPROGRESS || errno == EALREADY);
+}
+
+/* The default buffers held transfers to about half ftpiiu's speed (#10); ftpiiu's 32 KiB fixes it, 64 KiB didn't.
+ * Set on the listener too, because the TCP window is agreed during the handshake. */
+static void tune_data(s32 fd)
+{
+    int size = DATA_SOCKBUF, one = 1;
+    setsockopt(fd, SOL_SOCKET, SO_RCVBUF, &size, sizeof(size));
+    setsockopt(fd, SOL_SOCKET, SO_SNDBUF, &size, sizeof(size));
+    setsockopt(fd, SOL_SOCKET, SO_WINSCALE, &one, sizeof(one));
+    setsockopt(fd, SOL_SOCKET, SO_TCPSACK, &one, sizeof(one));
 }
 
 static s32 make_listener(int port)
@@ -436,6 +450,7 @@ static void begin_data(sess_t *s, int op, const char *real)
             return;
         }
         set_nonblock(s->ds);
+        tune_data(s->ds);
         s32 r = connect(s->ds, (struct sockaddr *)&s->port_addr, sizeof(s->port_addr));
         if (r < 0 && !would_block(r) && errno != EISCONN) {
             reply(s, "425 Can't open data connection");
@@ -507,6 +522,7 @@ static bool pump_transfer(sess_t *s)
                 return true;
             }
             set_nonblock(c);
+            tune_data(c);
             s->ds = c;
             close(s->pasv);
             s->pasv = -1;
@@ -558,7 +574,7 @@ static bool pump_transfer(sess_t *s)
                 s->bpos += n;
                 s->t_bytes += n;
                 s->t_last = t;
-                if ((u32)n == want && s->sendsz < 8192) s->sendsz *= 2;
+                if ((u32)n == want && s->sendsz < SEND_MAX) s->sendsz *= 2;
                 if ((u32)n != want) return true;
                 continue;
             }
@@ -755,6 +771,7 @@ static void do_pasv(sess_t *s, bool ext)
         int port = 49152 + (rand() % 16000);
         s32 l = make_listener(port);
         if (l < 0) continue;
+        tune_data(l);
         s->pasv = l;
         u32 ip = host_ip();
         if (ext)
@@ -1127,6 +1144,29 @@ static bool pump_session(sess_t *s)
 
 static u64 inst_last_draw;
 
+/* While a transfer runs, waits up to DATA_POLL_MS for a socket instead of a whole frame; false when none runs. */
+static bool wait_data(void)
+{
+    struct pollfd fds[MAX_SESS * 2];
+    int n = 0;
+    for (int i = 0; i < MAX_SESS; i++) {
+        sess_t *s = &S[i];
+        if (!s->used || s->ts == T_NONE)
+            continue;
+        fds[n++] = (struct pollfd){ s->ctl, POLLIN, 0 };
+        if (s->ts == T_ACCEPT)
+            fds[n++] = (struct pollfd){ s->pasv, POLLIN, 0 };
+        else if (s->ts == T_RECV_FILE || s->ts == T_LINGER)
+            fds[n++] = (struct pollfd){ s->ds, POLLIN, 0 };
+        else
+            fds[n++] = (struct pollfd){ s->ds, POLLOUT, 0 };
+    }
+    if (!n)
+        return false;
+    poll(fds, n, DATA_POLL_MS);
+    return true;
+}
+
 static bool install_progress(const char *file, u64 done, u64 total)
 {
     u64 t = now_ms();
@@ -1321,7 +1361,14 @@ bool ftp_run(bool read_write, int install_mode)
             continue;
         }
 
-        u32 btn = progress ? input_poll_nowait() : DetectInput(IN_DOWN);
+        u32 btn;
+        if (progress) {
+            btn = input_poll_nowait();
+        } else if (wait_data()) {
+            btn = input_poll_nowait();
+        } else {
+            btn = DetectInput(IN_DOWN);
+        }
         if (btn & WPAD_BUTTON_1) {
             g_open_login = !g_open_login;
             ftp_log(g_open_login ? "Login off: anyone on the network can connect" : "Login required again");
