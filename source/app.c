@@ -1851,7 +1851,7 @@ static bool system_menu(void)
         default:
             if (launched_from_hbl()) ITEM("Exit to Homebrew Launcher", M_LOADER);
             ITEM("Exit to Wii U Menu", M_WIIMENU);
-            ITEM("Restart console", M_RESTART);
+            ITEM("Soft reset (not a full reboot)", M_RESTART);
             ITEM("Power off", M_POWER);
             break;
         }
