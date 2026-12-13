@@ -80,10 +80,17 @@ without that define.
   handles a failed preset load badly in that path.
 - No shuffle; presets in file-name order.
 
-## Later edit
+## Later edits
 
 6. `Renderer/RenderItemMatcher.hpp`
    - `MAXIMUM_SET_SIZE` is 64 instead of 1000 with `GODMODEU_SOFTGL`.
    Reason: the matcher (with an 8 MB table of doubles and the Hungarian
    method's tables) is only used for soft cuts between presets, and pmsoft
    only does hard cuts.
+
+7. `Renderer/PerlinNoise.hpp`
+   - The two- and three-argument `noise()` now return their value.
+   Reason: upstream fell off the end of a function returning float, which is
+   undefined; ShaderEngine fills its noise textures with it when projectM
+   starts, so on PowerPC it could read garbage or worse. Not under an
+   `#ifdef`, since it is a plain bug fix.
