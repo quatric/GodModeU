@@ -9,6 +9,7 @@
 #include <coreinit/title.h>
 #include <coreinit/time.h>
 #include <whb/proc.h>
+#include <proc_ui/procui.h>
 #include <sysapp/launch.h>
 #include <sndcore2/core.h>
 
@@ -36,12 +37,14 @@ bool launched_from_hbl(void)
 
 int main(int argc, char **argv)
 {
-    (void)argc;
-    (void)argv;
-
     /* HOME opens the app's own SYSTEM menu; this must come before ProcUI starts. */
     OSEnableHomeButtonMenu(FALSE);
     WHBProcInit();
+    /* Started from the Homebrew Launcher (Tiramisu), WHBProcInit makes HOME end the app on the spot: ProcUI shut down
+     * underneath a running program, so the app's own HOME menu froze (#9). HOME opens that menu here too, and it has
+     * Exit to Homebrew Launcher. Nothing else is registered with ProcUI yet. */
+    if (launched_from_hbl())
+        ProcUIClearCallbacks();
     /* Before the drawing setup: a Pro Controller that reconnects before it is allowed stays unsupported. */
     input_init();
     /* Starting the sound system silences the loading music, which otherwise keeps looping. */
@@ -62,7 +65,7 @@ int main(int argc, char **argv)
     launch_restore();
     colors_load();
     alarm_load();
-    update_start();
+    update_start(argc, argv);
     sfx_play(SFX_STARTUP);                          /* the soft tick of B; in TiVo mode, the TiVo Central chime */
     if (toggled) {
         if (!risk_toggle_forced())
@@ -89,8 +92,10 @@ int main(int argc, char **argv)
     vfs_shutdown();
     input_shutdown();
 
-    /* g_quit_request means ProcUI already ended the app. Outside the Homebrew
-     * Launcher a title may only leave through the Wii U Menu, with ProcUI running. */
+    /* g_quit_request means ProcUI already ended the app. A title may only leave through the Wii U Menu, with ProcUI
+     * running; only Exit to Homebrew Launcher goes back to the launcher, which WHBProcShutdown does with
+     * SYSRelaunchTitle, which can hang once the console was told to power off or go to the Wii U Menu (#9). */
+    bool hbl = launched_from_hbl(), to_hbl = false;
     if (!g_quit_request) {
         if (mode == EXIT_LAUNCH) {
             if (!launch_now()) SYSLaunchMenu();
@@ -105,16 +110,17 @@ int main(int argc, char **argv)
         } else if (mode == EXIT_REBOOT) {
             OSLaunchTitlel(OS_TITLE_ID_REBOOT, 0);
             while (WHBProcIsRunning()) {}
-        } else if (!launched_from_hbl()) {
+        } else if (mode == EXIT_LOADER && hbl) {
+            to_hbl = true;
+        } else {
             SYSLaunchMenu();
             while (WHBProcIsRunning()) {}
-        } else if (mode == EXIT_MENU) {
-            SYSLaunchMenu();
         }
     }
     /* Only after the foreground is handed back: shutting OSScreen down first left
      * the Wii U Menu black on both screens. */
     ui_shutdown();
-    WHBProcShutdown();
+    if (to_hbl || !hbl)
+        WHBProcShutdown();
     return 0;
 }

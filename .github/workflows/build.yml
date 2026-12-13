@@ -82,9 +82,10 @@ jobs:
           cp README.md LICENSE dist/GodModeU/
           cp GodModeU.wuhb dist/
           (cd dist && apt-get update -qq && apt-get install -y -qq zip >/dev/null && zip -qr ../GodModeU.zip GodModeU GodModeU.wuhb)
-          # The layout the app's built-in updater (libwiiuupdate) unpacks: wiiu/apps/<Name>/ with the Aroma bundle.
+          # The layout the app's built-in updater (libwiiuupdate) unpacks: wiiu/apps/<Name>/ with the Aroma bundle,
+          # and the .rpx with its icon for the Homebrew Launcher (Tiramisu), which updates that one (#9).
           mkdir -p wup/wiiu/apps/GodModeU
-          cp GodModeU.wuhb README.md LICENSE wup/wiiu/apps/GodModeU/
+          cp GodModeU.wuhb GodModeU.rpx apps/GodModeU/meta.xml apps/GodModeU/icon.png README.md LICENSE wup/wiiu/apps/GodModeU/
           cp libwiiuir/irdb.dat wup/wiiu/apps/GodModeU/
           (cd wup && zip -qr ../GodModeU-WUP.zip wiiu)
 

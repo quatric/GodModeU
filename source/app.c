@@ -2119,7 +2119,7 @@ int app_run(void)
         }
         {
             int up = update_poll();
-            if (up == 2) return EXIT_MENU;
+            if (up == 2) return launched_from_hbl() ? EXIT_LOADER : EXIT_MENU;   /* back where it was started from */
             if (up) {
                 dirty = true;
                 continue;
