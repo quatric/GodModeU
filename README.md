@@ -89,6 +89,7 @@ colour; the bar keeps your theme's.
 
 * SD card, USB drives, the Wii U storage (MLC), the vWii NAND and the Wii U NAND in one text interface, with free space
   and a usage bar for each drive
+* Widescreen: the whole 16:9 screen on the TV and the GamePad, with room for long file names
 * WFS (Wii U), FAT32, exFAT and NTFS USB drives read / write; ext2, ext3 and ext4 read-only
 * Copy, cut, paste and delete with progress (**hold B to cancel**)
 * Multi-select, select all, deselect all and invert selection
@@ -365,7 +366,8 @@ These couldn't be checked without a console:
 
 * exFAT USB drives, NTFS / ext SD cards, more than one non-WFS USB drive at once, and the WFS reader on a dump
   of a real Wii U drive
-* the screen: a 640x480 picture drawn 1.5x on the TV and 1:1 on the GamePad (`source/wiiu/screen.c`)
+* the screen: an 852x480 widescreen picture (102 columns of text) drawn 1.5x on the TV and 1:1 on the GamePad
+  (`source/wiiu/screen.c`), and the screens shared with GodModeWii, which was laid out for 640 pixels and 76 columns
 * sound: GodModeWii's sound voices mixed onto two AX voices (`source/wiiu/asnd.c`)
 * installing to the SD card through MCP's `/vol/app_sd/...` path (`source/wiiu_install.c`)
 * the IR remote: the GamePad's IR port is driven as IrDA at the code's carrier rate (see

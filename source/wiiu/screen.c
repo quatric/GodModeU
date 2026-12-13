@@ -1,5 +1,5 @@
 /*
- * The YUY2 framebuffer (852 or 640 x 480) on the TV and the GamePad. See screen.h.
+ * The 852 x 480 YUY2 framebuffer on the TV and the GamePad. See screen.h.
  *
  * Each screen has a linear RGBA staging surface the CPU writes, only the rows that changed since the last
  * frame. The GPU copies it into an ordinary colour buffer and from there to the scan buffer every frame,
@@ -7,10 +7,7 @@
  * such as screenshot tools hook (an OSScreen app never makes them). GX2 only takes calls from the core
  * that started it, so the present thread runs there.
  */
-#include <stdio.h>
 #include <stdlib.h>
-#include <unistd.h>
-#include <sys/stat.h>
 #include <string.h>
 #include <malloc.h>
 
@@ -33,28 +30,6 @@
 #include <gx2/swap.h>
 
 #include "screen.h"
-
-#define WIDE_OFF "fs:/vol/external01/wiiu/apps/GodModeU/widescreen_off"   /* GMW_REAL in vfs.h */
-
-int screen_w = SCREEN_W_MAX;
-
-void screen_set_wide(bool wide) { screen_w = wide ? SCREEN_W_MAX : 640; }
-bool screen_wide(void) { return screen_w == SCREEN_W_MAX; }
-bool screen_saved_wide(void) { return access(WIDE_OFF, F_OK) != 0; }
-void screen_load_wide(void) { screen_set_wide(screen_saved_wide()); }
-
-/* takes effect the next time GodModeU starts */
-bool screen_save_wide(bool wide)
-{
-    if (wide) return unlink(WIDE_OFF) == 0 || access(WIDE_OFF, F_OK) != 0;
-    mkdir("fs:/vol/external01/wiiu", 0777);
-    mkdir("fs:/vol/external01/wiiu/apps", 0777);
-    mkdir("fs:/vol/external01/wiiu/apps/GodModeU", 0777);
-    FILE *f = fopen(WIDE_OFF, "wb");
-    if (!f) return false;
-    fclose(f);
-    return true;
-}
 
 #define TV_W 1280
 #define TV_H 720
@@ -230,10 +205,10 @@ static void fill_border(GX2Surface *st, int w, int h, int x0, int pw)
 }
 
 static uint32_t cur_hash[SCREEN_H];
-static uint32_t rowbuf[2][SCREEN_W_MAX];
+static uint32_t rowbuf[2][SCREEN_W];
 /* The app draws into the framebuffer while a frame is converted, so each frame is hashed and converted from one
  * copy: a row hashed before a redraw and converted after it would otherwise keep the old picture for good. */
-static uint8_t snap[SCREEN_W_MAX * SCREEN_H * 2] __attribute__((aligned(64)));
+static uint8_t snap[SCREEN_W * SCREEN_H * 2] __attribute__((aligned(64)));
 
 /* TV: two framebuffer rows -> three screen rows (the middle one their average), and two pixels ->
  * three the same way, so the 1.5 scale stays even. */

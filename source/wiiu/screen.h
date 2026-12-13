@@ -4,26 +4,16 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-/* The picture GodModeU draws is a YUY2 framebuffer 480 rows high: 852 pixels wide in 16:9 (the default), or
- * 640 in 4:3, the Wii's own layout. The text console and the viewers shared with GodModeWii take its size
- * from SCREEN_W. A thread on its own core shows it on both screens about 60 times a second: on the TV scaled
- * by 1.5 (1278 x 720 or 960 x 720, centered), on the GamePad 1:1 (centered in 854 x 480). Only the rows that
- * changed are converted again. */
+/* The picture GodModeU draws is an 852 x 480 YUY2 framebuffer, 16:9 (the Wii U always puts out 16:9). The
+ * text console and the viewers shared with GodModeWii take its size from SCREEN_W (GodModeWii's is 640). A
+ * thread on its own core shows it on both screens about 60 times a second: on the TV scaled by 1.5 (1278 x
+ * 720, centered), on the GamePad 1:1 (centered in 854 x 480). Only the rows that changed are converted
+ * again. 852 rather than 854 keeps whole YUY2 pixel pairs and an even 1.5 scale. */
 
-extern int screen_w;
-#define SCREEN_W screen_w
-#define SCREEN_W_MAX 852
+#define SCREEN_W 852
 #define SCREEN_H 480
 /* where the picture sits on the GamePad's 854 x 480 screen */
 #define SCREEN_DRC_X0 ((854 - SCREEN_W) / 2)
-
-/* 16:9 (852 wide) or 4:3 (640 wide). Only before screen_init(); the choice is kept on the SD card by
- * screen_save_wide() and read back by screen_load_wide(). */
-void screen_set_wide(bool wide);
-bool screen_wide(void);
-void screen_load_wide(void);
-bool screen_saved_wide(void);                /* what the next start will use */
-bool screen_save_wide(bool wide);
 
 /* GX2 scan and colour buffers (taken back by the system while the app is in the background), the present
  * thread. False if the screen memory could not be had. */

@@ -1,6 +1,6 @@
 /*
  * A text console in the YUY2 framebuffer that behaves like libogc's: the same 8 x 16 font,
- * the same 16 pixel margin (76 x 28 cells in 4:3, 102 x 28 in 16:9), the same ANSI escapes and the
+ * the same 16 pixel margin (102 x 28 cells, where GodModeWii's 640 pixels have 76 x 28), the same ANSI escapes and the
  * same 24-entry colour table (normal, bright and dim sets of the eight ANSI colours, as YUY2 pixel pairs), so GodModeWii's
  * interface code (and its colour themes, which rewrite that table) prints to it unchanged through
  * stdout.
@@ -248,7 +248,7 @@ static const devoptab_t discard_tab = { .name = "stderr", .write_r = discard_wri
 
 void con_init(void)
 {
-    cols = (SCREEN_W - 2 * X0) / CW;            /* 102 x 28 cells in 16:9, 76 x 28 in 4:3 */
+    cols = (SCREEN_W - 2 * X0) / CW;            /* 102 x 28 cells */
     rows = (SCREEN_H - 2 * Y0) / CH;
     con_reset_colors();
     devoptab_list[STD_OUT] = &con_tab;
