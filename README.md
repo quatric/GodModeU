@@ -244,7 +244,10 @@ The HOME menu has the FTP server, Wiiload and Remount drives up top, then the gr
 Miis, tools, settings, and exit and power.
 
 * Miis: the vWii's Mii Channel plaza and its Mii Parade (the Miis it has met), with name, creator, gender, birthday,
-  favourite colour, height and weight; **-** shows a Mii as a QR code of its 74 bytes, or saves the QR code as a PNG
+  favourite colour, height and weight, and each Mii's face and shoulders, drawn on the CPU (**2** changes the
+  expression). The face models come from the Wii Menu on the vWii NAND and the bodies from the Mii Channel; without
+  them, copy `RFL_Res.dat`, `maleBody.brres` and `femaleBody.brres` to `sd:/mii/`. **-** shows a Mii as a QR code of
+  its 74 bytes, or saves the QR code as a PNG
 * Sketchpad
 * Voice memos
 * IR remote: TV, receiver and set-top box codes from the GamePad's IR window, on any controller's buttons, in named
@@ -373,8 +376,8 @@ These couldn't be checked without a console:
 
 These need the Wii's IOS or hardware, or GX, and have no equivalent in a native Cafe OS app:
 
-* the GX 3D viewer for Wii formats (BRRES, BMD...), the drawn BRLYT viewer and Mii faces. Wii U BFRES models and BFLYT
-  layouts have their own software viewers. Wii BRLYT layouts fall back to text.
+* the GX 3D viewer for Wii formats (BRRES, BMD...) and the drawn BRLYT viewer. Wii U BFRES models, BFLYT layouts and
+  vWii Mii faces have their own software viewers. Wii BRLYT layouts fall back to text.
 * installing WADs to the NAND, wad2bin, WAD backups and Wii Menu themes
 * the Wii NAND through IOS, raw NAND dumping, the SEEPROM / OTP readers and the `keys:/` drive
 * the Wii disc drive, TinyLoad, SD Gecko, GameCube memory cards and the disc slot light
@@ -460,7 +463,8 @@ people's work. Thank you!
 * [MII-FLOOD-2](https://github.com/fartbumpoopturd-bit/MII-FLOOD-2): the Mii Parade's layout in `RFL_DB.dat`; mii-qr:
   the idea of carrying a Mii as a QR code
 * [MiiKit](https://github.com/cmyksoda/MiiKit) (cmyksoda; public domain, CC0): the Mii database and Mii Parade reader
-  (`source/rfl/rflkit.c`)
+  (`source/rfl/rflkit.c`), and the Mii face and body models (`rfldraw.c`, `rflbody.c`), drawn here by a software
+  renderer after its GX setup (`rflsoft.c`)
 * [mobipeg](https://github.com/quatric/mobipeg) (quatric): the audio and texture formats, and the AJPG / ODH codec
 * [nanddumper](https://github.com/GaryOderNichts/nanddumper) (GaryOderNichts) and
   [wiiu.hacks.guide](https://wiiu.hacks.guide/): the NAND backup steps
