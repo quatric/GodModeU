@@ -35,7 +35,7 @@ CAFEGLSL ?=	$(CURDIR)/cafeglsl
 
 PM		:=	projectm
 PMV		:=	$(PM)/vendor
-PMDEFS	:=	-DNDEBUG -DPROJECTM_STATIC_DEFINE -DPROJECTM_CXX_STATIC_DEFINE -DDATADIR_PATH='""' -DPRJM_F_SIZE=8
+PMDEFS	:=	-DNDEBUG -DPROJECTM_STATIC_DEFINE -DPROJECTM_CXX_STATIC_DEFINE -DDATADIR_PATH='""' -DPRJM_F_SIZE=8 -DSTBI_NO_THREAD_LOCALS
 PMINC	:=	-I$(PM)/generated -I$(PM)/api/include -I$(PM) -I$(PM)/libprojectM -I$(PM)/libprojectM/MilkdropPreset \
 			-I$(PM)/libprojectM/Renderer -I$(PM)/libprojectM/UserSprites -I$(PMV) -I$(PMV)/glad/include \
 			-I$(PMV)/hlslparser/src -I$(PMV)/stb_image -I$(PMV)/projectm-eval -I$(PMV)/projectm-eval/projectm-eval/api

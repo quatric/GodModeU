@@ -1,5 +1,12 @@
 #pragma once
 
+// GodModeU (libpm4): Wii U programs (RPX) can't hold thread-local data, and projectM is used from one thread.
+#ifdef __WIIU__
+#define PM4_THREAD_LOCAL
+#else
+#define PM4_THREAD_LOCAL thread_local
+#endif
+
 #include <projectM-4/projectM_cxx_export.h>
 
 #include <cstdint>
@@ -114,10 +121,10 @@ private:
     static auto GetLoggingCallback() -> UserCallback;
 
     static UserCallback m_globalCallback;              //!< The global callback function.
-    thread_local static UserCallback m_threadCallback; //!< The thread-specific callback function.
+    PM4_THREAD_LOCAL static UserCallback m_threadCallback; //!< The thread-specific callback function.
 
     static LogLevel m_globalLogLevel;              //!< The global log level.
-    thread_local static LogLevel m_threadLogLevel; //!< The thread-specific log level.
+    PM4_THREAD_LOCAL static LogLevel m_threadLogLevel; //!< The thread-specific log level.
 };
 
 #ifdef ENABLE_DEBUG_LOGGING

@@ -13,6 +13,8 @@ This is on the `dev/jaxi-projectm4` branch only. It tries the modern projectM, w
 | `pm4.cpp`, `include/pm4.h` | | GPL 3 (GodModeU) | The small C API the music player uses: open, frame (draw and read back RGBA), skip, status, close |
 | `presets/`, `presets.bin` | Cream of the Crop | see `presets/LICENSE.md` | 150 presets with shaders, 15 picked at random from each of ten folders; `tools/pack-presets.py` packs them into `presets.bin` |
 
+Changes to projectM itself: `Logging.hpp/.cpp` drop `thread_local` on the Wii U (an RPX can't hold thread-local data), and stb_image is built with `STBI_NO_THREAD_LOCALS` for the same reason.
+
 `projectm/generated/` holds the files projectM's CMake build would make (config.h, the version and export headers, the built-in shaders). `gx2gl/generated/gx2gl_proc_table.inc` comes from `tools/gen-proc-table.py`.
 
 ## How it runs

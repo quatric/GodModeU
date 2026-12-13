@@ -5,10 +5,10 @@
 namespace libprojectM {
 
 Logging::UserCallback Logging::m_globalCallback = {};
-thread_local Logging::UserCallback Logging::m_threadCallback = {};
+PM4_THREAD_LOCAL Logging::UserCallback Logging::m_threadCallback = {};
 
 Logging::LogLevel Logging::m_globalLogLevel = LogLevel::NotSet;
-thread_local Logging::LogLevel Logging::m_threadLogLevel = LogLevel::NotSet;
+PM4_THREAD_LOCAL Logging::LogLevel Logging::m_threadLogLevel = LogLevel::NotSet;
 
 const Logging::LogLevel Logging::m_defaultLogLevel = LogLevel::Information;
 
