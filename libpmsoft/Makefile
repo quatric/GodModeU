@@ -5,6 +5,10 @@
 #
 # make             builds lib/libpmsoft.a with devkitPPC for wut
 # make HOST=1      builds lib/libpmsoft-host.a and test_main with the system's gcc, to try it on a PC
+#
+# presets/ holds the MilkDrop presets built into the app, the same set the WiiJukebox build embeds (see
+# presets/README.md). tools/pack-presets.py packs them into presets.bin, which is committed so the build needs
+# no Python.
 
 ifeq ($(HOST),)
 ifeq ($(strip $(DEVKITPRO)),)
@@ -45,7 +49,7 @@ PM_MD	:=	BuiltinFuncs.cpp Func.cpp MilkdropPreset.cpp PresetFrameIO.cpp CustomSh
 OBJS	:=	$(addprefix $(OBJDIR)/pm/,$(PM_TOP:.cpp=.o)) \
 			$(addprefix $(OBJDIR)/pm/Renderer/,$(PM_REN:.cpp=.o)) \
 			$(addprefix $(OBJDIR)/pm/MilkdropPresetFactory/,$(PM_MD:.cpp=.o)) \
-			$(OBJDIR)/softgl.o $(OBJDIR)/pmsoft.o
+			$(OBJDIR)/softgl.o $(OBJDIR)/pmsoft.o $(OBJDIR)/presets_blob.o
 
 
 .DEFAULT_GOAL := all
@@ -74,6 +78,11 @@ $(OBJDIR)/softgl.o: softgl/src/softgl.c
 $(OBJDIR)/pmsoft.o: pmsoft.cpp include/pmsoft.h
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS_) -c $< -o $@
+
+# presets.bin holds the bundled presets; regenerate it with tools/pack-presets.py after changing presets/.
+$(OBJDIR)/presets_blob.o: presets_blob.c presets.bin
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS_) -DPRESETS_BIN='"$(CURDIR)/presets.bin"' -c $< -o $@
 
 clean:
 	rm -rf build build-host lib test_main

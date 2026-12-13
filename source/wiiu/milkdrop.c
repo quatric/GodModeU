@@ -1,6 +1,7 @@
 /*
- * The music player's MilkDrop visualizer: projectM 2.0.1 presets (.milk files the user copies to
- * sd:/wiiu/apps/GodModeU/presets/), drawn on the CPU by libpmsoft. projectM runs on its own thread on another
+ * The music player's MilkDrop visualizer: projectM 2.0.1 presets (the 547 built into libpmsoft, the same set as
+ * WiiJukebox, plus any .milk files the user copies to sd:/wiiu/apps/GodModeU/presets/), drawn on the CPU by
+ * libpmsoft. projectM runs on its own thread on another
  * core with a big stack (its waveform arrays live on the stack), so the player keeps its pace whatever a preset
  * costs: each call hands over the newest samples and takes the newest finished picture.
  */
@@ -74,7 +75,7 @@ static int worker(int argc, void *argv)
             failed = pmsoft_open(GMW_REAL "/presets", w, h, err, sizeof(err)) != 0;
             if (failed) {
                 char msg[160];
-                snprintf(msg, sizeof(msg), "No MilkDrop presets: copy .milk files to " GMW_DIR "/presets/ (%s)", err);
+                snprintf(msg, sizeof(msg), "MilkDrop could not start (%s)", err);
                 set_status(msg);
             } else {                    /* a different preset each time the player opens */
                 pmsoft_set_auto(AUTO_SECONDS);

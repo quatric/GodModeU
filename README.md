@@ -172,9 +172,9 @@ formats (more in [docs/FORMATS.md](docs/FORMATS.md)):
   or Latin-1; HTML without its tags), with its attachments listed.
 * **Visualizers:** Up / Down in the audio player switches between a spectrum, an oscilloscope, a scrolling spectrogram,
   a stereo goniometer with level meters and MilkDrop, drawn from whatever is playing. MilkDrop plays
-  [projectM](https://github.com/projectM-visualizer/projectm) presets (`.milk` files, from MilkDrop's or projectM's
-  preset packs) that you copy to `sd:/wiiu/apps/GodModeU/presets/`. It starts on a random one, moves on every 30
-  seconds, and **2** skips to the next. projectM is drawn on the CPU, on a core of its own (`libpmsoft/`).
+  [projectM](https://github.com/projectM-visualizer/projectm) presets: the 547 that WiiJukebox ships are built in,
+  and any `.milk` files you copy to `sd:/wiiu/apps/GodModeU/presets/` are added to them. It starts on a random one,
+  moves on every 30 seconds, and **2** skips to the next. projectM is drawn on the CPU, on a core of its own (`libpmsoft/`).
 
 ### Audio CDs
 
@@ -372,8 +372,8 @@ These couldn't be checked without a console:
   [libwiiuir](https://github.com/quatric/libwiiuir)), which still has to be tried on a GamePad
 * USB CD / DVD drives (`source/usbcd.c`): talking to the drive through nsysuhs, and whether Cafe OS lets an app take one
   at all. If it doesn't, *Look up an audio CD's names on MusicBrainz again* says what failed.
-* the MilkDrop visualizer: projectM renders every preset of projectM 2.0.1's pack on a PC, but how many pictures a
-  second the Wii U's CPU manages is unknown
+* the MilkDrop visualizer: projectM renders all 547 built-in presets on a PC, but how many pictures a second the Wii
+  U's CPU manages is unknown
 * Mii faces: drawn on a PC from a sample model only, since the console's face models (`RFL_Res.dat`) and the Mii
   Channel's bodies aren't files that come with GodModeU
 * Wii U texture tiling: checked against sample files on a PC, but BFFNT sheets after the first use a guessed swizzle,
@@ -413,7 +413,9 @@ first (and compiles `libwiiuir`'s sources in), then
 
 GodModeU is released under the **GNU General Public License v3.0 or later** (see `LICENSE`), which also covers the
 LGPL-3.0 / GPL-3.0 / Apache-2.0 code it is built with (libmocha, unarr, libwiiuinput, libwiiuupdate, libwiiuir), and
-projectM's LGPL-2.1-or-later code in `libpmsoft/projectm` (its changes are listed in `libpmsoft/CHANGES.md`).
+projectM's LGPL-2.1-or-later code in `libpmsoft/projectm` (its changes are listed in `libpmsoft/CHANGES.md`). The
+MilkDrop presets in `libpmsoft/presets` keep their authors' names; `libpmsoft/presets/README.md` says where they come
+from.
 
 ## Credits
 
@@ -482,6 +484,8 @@ people's work. Thank you!
   * BFRES, GTX, BFLIM, BFFNT, SARC, BFSAR, BARS, NUS3AUDIO, BYML, XMB, AAMP, BFLYT
 * [projectM](https://github.com/projectM-visualizer/projectm) 2.0.1 (the projectM Team, LGPL 2.1): MilkDrop presets
   in the audio player, drawn through softgl, a small software OpenGL written for it (`libpmsoft/`)
+  * the MilkDrop presets are the set [WiiJukebox](https://github.com/cmyksoda/wiijukebox) (cmyksoda) bundles: presets from Scanff's
+    [WiiRadio](https://github.com/scanff/wiiradio) and from projectM's own releases, by their many authors
 * [QR Code generator library](https://www.nayuki.io/page/qr-code-generator-library) (Project Nayuki, MIT): the Mii QR
   codes
 * [RiftWii](https://github.com/KakarottoCake/RiftWii) (KakarottoCake) and Dolphin's format description: the RVZ / WIA

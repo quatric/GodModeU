@@ -37,6 +37,7 @@
 #include "fatal.h"
 #include <iostream>
 #include <fstream>
+#include <sstream>
 
 #include "PresetFrameIO.hpp"
 
@@ -529,9 +530,24 @@ return PROJECTM_SUCCESS;
 
 /* loadPresetFile: private function that loads a specific preset denoted
    by the given pathname */
+#ifdef GODMODEU_SOFTGL
+extern "C" const char *pmsoft_builtin_preset(const char *path, size_t *len);   /* pmsoft.cpp */
+#endif
+
 int MilkdropPreset::loadPresetFile(const std::string & pathname)
 {
 
+#ifdef GODMODEU_SOFTGL
+  /* GodModeU: "builtin:/<file name>" reads one of the presets built into libpmsoft. */
+  {
+    size_t len = 0;
+    const char *text = pmsoft_builtin_preset(pathname.c_str(), &len);
+    if (text) {
+      std::istringstream ss(std::string(text, len));
+      return readIn(ss);
+    }
+  }
+#endif
 
   /* Open the file corresponding to pathname */
   std::ifstream fs(pathname.c_str());

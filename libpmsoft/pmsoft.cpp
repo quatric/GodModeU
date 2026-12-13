@@ -11,8 +11,11 @@
 #include <cstdio>
 #include <cstdlib>
 #include <dirent.h>
+#include <set>
+#include <vector>
 
 extern "C" unsigned int (*godmodeu_ticks_hook)(void);   /* projectm/timer.cpp */
+extern "C" const unsigned char pmsoft_presets_bin[], pmsoft_presets_bin_end[];   /* presets_blob.c */
 
 namespace {
 
@@ -62,6 +65,41 @@ int count_milk(const char *dir)
     return n;
 }
 
+/* The presets built into the library (presets.bin, see tools/pack-presets.py). */
+struct Builtin { std::string name; const char *text; size_t len; };
+std::vector<Builtin> g_builtin;
+bool g_builtin_parsed = false;
+
+unsigned long be(const unsigned char *p, int n)
+{
+    unsigned long v = 0;
+    while (n--) v = (v << 8) | *p++;
+    return v;
+}
+
+void parse_builtin(void)
+{
+    const unsigned char *p = pmsoft_presets_bin, *end = pmsoft_presets_bin_end;
+    unsigned long count, i;
+    if (g_builtin_parsed) return;
+    g_builtin_parsed = true;
+    if (end - p < 8 || std::memcmp(p, "PMB1", 4) != 0) return;
+    count = be(p + 4, 4);
+    p += 8;
+    for (i = 0; i < count; i++) {
+        Builtin b;
+        unsigned long nl, tl;
+        if (end - p < 2) break;
+        nl = be(p, 2); p += 2;
+        if ((unsigned long)(end - p) < nl + 4) break;
+        b.name.assign((const char *)p, nl); p += nl;
+        tl = be(p, 4); p += 4;
+        if ((unsigned long)(end - p) < tl) break;
+        b.text = (const char *)p; b.len = tl; p += tl;
+        g_builtin.push_back(b);
+    }
+}
+
 void update_name(void)
 {
     unsigned int idx;
@@ -100,16 +138,37 @@ void select_from(int start, int dir)
 
 } // namespace
 
+/* Called by MilkdropPreset::loadPresetFile for "builtin:/<file name>" paths. */
+extern "C" const char *pmsoft_builtin_preset(const char *path, size_t *len)
+{
+    size_t i;
+    if (!path || std::strncmp(path, "builtin:/", 9) != 0) return 0;
+    parse_builtin();
+    for (i = 0; i < g_builtin.size(); i++)
+        if (g_builtin[i].name == path + 9) { *len = g_builtin[i].len; return g_builtin[i].text; }
+    return 0;
+}
+
+extern "C" int pmsoft_builtin_count(void)
+{
+    parse_builtin();
+    return (int)g_builtin.size();
+}
+
 extern "C" int pmsoft_open_ex(const char *preset_dir, int w, int h, int mesh_x, int mesh_y,
                               int texsize, char *err, size_t errsz)
 {
     int npresets;
     pmsoft_close();
-    if (!preset_dir) { seterr(err, errsz, "no preset directory given"); return -1; }
     if (w < 16 || h < 16 || w > 2048 || h > 2048) { seterr(err, errsz, "bad picture size"); return -1; }
-    npresets = count_milk(preset_dir);
-    if (npresets < 0) { seterr(err, errsz, "cannot open preset directory"); return -1; }
-    if (npresets == 0) { seterr(err, errsz, "no .milk or .prjm presets found in preset directory"); return -1; }
+    parse_builtin();
+    /* The folder is optional: its presets are added to the built-in ones. */
+    npresets = preset_dir ? count_milk(preset_dir) : -1;
+    if (npresets <= 0 && g_builtin.empty()) {
+        seterr(err, errsz, npresets < 0 ? "cannot open preset directory" : "no .milk or .prjm presets found in preset directory");
+        return -1;
+    }
+    if (npresets <= 0) preset_dir = 0;   /* nothing for projectM to scan */
     if (texsize <= 0) texsize = nearest_pow2(w > h ? w : h);
     if (texsize & (texsize - 1)) { seterr(err, errsz, "texsize must be a power of two"); return -1; }
     if (texsize > 2048) texsize = 2048;
@@ -133,7 +192,7 @@ extern "C" int pmsoft_open_ex(const char *preset_dir, int w, int h, int mesh_x, 
     s.textureSize = texsize;
     s.windowWidth = w;
     s.windowHeight = h;
-    s.presetURL = preset_dir;
+    s.presetURL = preset_dir ? preset_dir : "";
     s.titleFontURL = "";
     s.menuFontURL = "";
     s.smoothPresetDuration = 5;
@@ -163,6 +222,18 @@ extern "C" int pmsoft_open_ex(const char *preset_dir, int w, int h, int mesh_x, 
      * pmsoft does hard cuts itself, see pmsoft_set_auto(). */
     g_pm->setPresetLock(true);
     g_pm->setShuffleEnabled(false);
+    {
+        /* Built-in presets after the folder's, leaving out any the folder already has by file name. */
+        std::set<std::string> have;
+        unsigned int i, n = g_pm->getPlaylistSize();
+        RatingList ratings;
+        ratings.push_back(3);
+        ratings.push_back(3);
+        for (i = 0; i < n; i++) have.insert(g_pm->getPresetName(i));
+        for (i = 0; i < g_builtin.size(); i++)
+            if (!have.count(g_builtin[i].name))
+                g_pm->addPresetURL("builtin:/" + g_builtin[i].name, g_builtin[i].name, ratings);
+    }
     if (g_pm->getPlaylistSize() == 0) {
         pmsoft_close();
         seterr(err, errsz, "no loadable presets found");

@@ -78,7 +78,7 @@ without that define.
   (`selectPreset(i, true)`), optionally on a timer (`pmsoft_set_auto`).
   Reason: a soft cut renders two presets at once (double cost) and upstream
   handles a failed preset load badly in that path.
-- No shuffle; presets in file-name order.
+- No shuffle; the folder's presets in file-name order, then the built-in ones in file-name order.
 
 ## Later edits
 
@@ -94,3 +94,19 @@ without that define.
    undefined; ShaderEngine fills its noise textures with it when projectM
    starts, so on PowerPC it could read garbage or worse. Not under an
    `#ifdef`, since it is a plain bug fix.
+
+8. `MilkdropPresetFactory/MilkdropPreset.cpp`
+   - `loadPresetFile` reads a `builtin:/<file name>` path from the presets
+     built into the library (`pmsoft_builtin_preset()` in pmsoft.cpp)
+     through a `std::istringstream`, then parses it as usual.
+   Reason: the presets ship inside the app (presets.bin), so nothing has to
+   be copied to the SD card. The same approach as WiiJukebox's build.
+
+## Bundled presets
+
+`presets/` holds the 547 MilkDrop presets that the current WiiJukebox build
+embeds, byte-identical; see `presets/README.md` for where they come from.
+`tools/pack-presets.py` packs them into `presets.bin`, which
+`presets_blob.c` embeds with `.incbin`. pmsoft adds them after any presets
+in the folder given to `pmsoft_open()`, skipping a built-in preset whose
+file name the folder already has. The folder may be missing or empty.

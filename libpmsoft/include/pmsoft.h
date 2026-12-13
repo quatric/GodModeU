@@ -16,6 +16,9 @@ extern "C" {
 /* Open with defaults for a small picture: mesh 32x24, texture size the
  * power of two nearest max(w,h) (256 for 256x192 and 320x240), fps 30,
  * presets in file-name order (no shuffle), no automatic preset switching.
+ * The playlist is the .milk/.prjm files in preset_dir (which may be NULL,
+ * missing or empty), then the presets built into the library, leaving out
+ * a built-in one whose file name the folder already has.
  * Returns 0 on success; on failure writes a reason into err. */
 int pmsoft_open(const char *preset_dir, int w, int h, char *err, size_t errsz);
 
@@ -52,6 +55,9 @@ void pmsoft_set_auto(int seconds);
 void pmsoft_set_fixed_timestep(float fps);
 /* Rough bytes of heap used by softgl (framebuffer, textures). */
 unsigned long pmsoft_softgl_heap(void);
+
+/* Number of presets built into the library (presets.bin). */
+int pmsoft_builtin_count(void);
 
 void pmsoft_close(void);
 
