@@ -1225,7 +1225,7 @@ typedef struct {
     wuxslot *tab;
     u32 unique, zero1;                              /* distinct sectors so far; the zero sector's place, plus one */
     u64 dstart;
-    char err[200];
+    char err[VFS_PATH_MAX + 128];
 } dumper;
 
 enum { DUMP_WUX, DUMP_WUD, DUMP_PARTS };
