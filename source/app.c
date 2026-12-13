@@ -8,6 +8,7 @@
 
 #include "app.h"
 #include "ui.h"
+#include "screen.h"
 #include "input.h"
 #include "pointer.h"
 #include "pda.h"
@@ -1763,6 +1764,7 @@ static bool system_menu(void)
         M_SFX,
         M_SAVER,
         M_SAVER_NOW,
+        M_WIDE,
         M_ALARM,
         M_CALC,
         M_CLOCK,
@@ -1845,6 +1847,12 @@ static bool system_menu(void)
             else snprintf(saver_item, sizeof(saver_item), "Screensaver: off (select to change)");
             ITEM(saver_item, M_SAVER);
             ITEM("Show the screensaver now", M_SAVER_NOW);
+            if (screen_saved_wide() == screen_wide())
+                ITEM(screen_wide() ? "Screen: 16:9 widescreen (select for 4:3)" : "Screen: 4:3 (select for 16:9 widescreen)",
+                     M_WIDE);
+            else
+                ITEM(screen_saved_wide() ? "Screen: 16:9 from the next start (select to keep 4:3)"
+                                         : "Screen: 4:3 from the next start (select to keep 16:9)", M_WIDE);
             ITEM(ptr_ir_enabled() ? "Wii Remote pointer: ON (select to turn off)"
                                   : "Wii Remote pointer: OFF (select to turn on)", M_POINTER);
             ITEM("About / credits", M_ABOUT);
@@ -1885,6 +1893,14 @@ static bool system_menu(void)
         case M_FAV:
             if (favorites_menu()) return true;
             break;
+        case M_WIDE:
+            if (screen_save_wide(!screen_saved_wide()))
+                status(C_GREEN, screen_saved_wide() == screen_wide() ? "Saved: the screen stays as it is."
+                                : screen_saved_wide() ? "Saved: GodModeU starts in 16:9 next time."
+                                                      : "Saved: GodModeU starts in 4:3 next time.");
+            else
+                status(C_RED, "Couldn't save that on the SD card.");
+            return false;
         case M_POINTER:
             ptr_ir_set_enabled(!ptr_ir_enabled());
             status(C_GREEN, ptr_ir_enabled() ? "Wii Remote pointer on." : "Wii Remote pointer off (saved on the card).");

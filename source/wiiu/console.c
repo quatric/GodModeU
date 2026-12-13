@@ -1,7 +1,7 @@
 /*
- * A text console in the 640 x 480 YUY2 framebuffer that behaves like libogc's: the same 8 x 16 font,
- * the same 16 pixel margin (76 x 28 cells), the same ANSI escapes and the same 24-entry colour table
- * (normal, bright and dim sets of the eight ANSI colours, as YUY2 pixel pairs), so GodModeWii's
+ * A text console in the YUY2 framebuffer that behaves like libogc's: the same 8 x 16 font,
+ * the same 16 pixel margin (76 x 28 cells in 4:3, 102 x 28 in 16:9), the same ANSI escapes and the
+ * same 24-entry colour table (normal, bright and dim sets of the eight ANSI colours, as YUY2 pixel pairs), so GodModeWii's
  * interface code (and its colour themes, which rewrite that table) prints to it unchanged through
  * stdout.
  */
@@ -20,7 +20,7 @@ extern const uint8_t console_font_8x16[4096];
 #define CW 8
 #define CH 16
 
-static int cols = (SCREEN_W - 2 * X0) / CW, rows = (SCREEN_H - 2 * Y0) / CH;
+static int cols, rows;                      /* set by con_init() from the framebuffer's size */
 static int cx, cy, saved_x, saved_y;
 static int fg = 7, bg = 0;
 static bool bold, dim;
@@ -248,6 +248,8 @@ static const devoptab_t discard_tab = { .name = "stderr", .write_r = discard_wri
 
 void con_init(void)
 {
+    cols = (SCREEN_W - 2 * X0) / CW;            /* 102 x 28 cells in 16:9, 76 x 28 in 4:3 */
+    rows = (SCREEN_H - 2 * Y0) / CH;
     con_reset_colors();
     devoptab_list[STD_OUT] = &con_tab;
     /* libraries (unarr, libpng, libjpeg) print warnings to stderr, which would land on the screen */

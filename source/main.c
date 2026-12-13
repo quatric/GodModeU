@@ -15,6 +15,7 @@
 #include "app.h"
 #include "pointer.h"
 #include "ui.h"
+#include "screen.h"
 #include "input.h"
 #include "vfs.h"
 #include "risk.h"
@@ -47,6 +48,7 @@ int main(int argc, char **argv)
     /* Starting the sound system silences the loading music, which otherwise keeps looping. */
     AXInit();
     AXQuit();
+    screen_load_wide();                         /* 16:9 or 4:3, before the framebuffer is made */
     ui_init();
     ptr_begin();
     ui_splash("Starting...");

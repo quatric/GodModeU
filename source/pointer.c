@@ -8,6 +8,7 @@
 #include "pointer.h"
 #include "ui.h"
 #include "vfs.h"
+#include "screen.h"
 
 #define AW 12
 #define AH 16
@@ -68,7 +69,8 @@ void ptr_begin(void)
 }
 
 /* The GamePad's touch panel spans its whole 854 pixel wide screen, but libwiiuinput scales it to the
- * screen size given (640), and the picture sits 107 pixels in on the GamePad (wiiu/screen.h). */
+ * screen size given (the framebuffer's width), and the picture sits SCREEN_DRC_X0 pixels in on the GamePad
+ * (wiiu/screen.h). */
 static bool touch_last;
 
 bool ptr_get(int *x, int *y)
@@ -76,8 +78,8 @@ bool ptr_get(int *x, int *y)
     int tx, ty;
     if (INPUT_Touch(&tx, &ty)) {
         touch_last = true;
-        tx = tx * 854 / 640 - 107;
-        *x = tx < 0 ? 0 : tx > 639 ? 639 : tx;
+        tx = tx * 854 / SCREEN_W - SCREEN_DRC_X0;
+        *x = tx < 0 ? 0 : tx > SCREEN_W - 1 ? SCREEN_W - 1 : tx;
         *y = ty;
         return true;
     }
@@ -85,8 +87,8 @@ bool ptr_get(int *x, int *y)
     if (touch_last && !INPUT_CursorMoved()) {
         /* the finger was lifted: the cursor stays where it was */
         INPUT_CursorPosition(&tx, &ty);
-        tx = tx * 854 / 640 - 107;
-        *x = tx < 0 ? 0 : tx > 639 ? 639 : tx;
+        tx = tx * 854 / SCREEN_W - SCREEN_DRC_X0;
+        *x = tx < 0 ? 0 : tx > SCREEN_W - 1 ? SCREEN_W - 1 : tx;
         *y = ty;
         return true;
     }

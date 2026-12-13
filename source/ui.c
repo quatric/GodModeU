@@ -19,7 +19,7 @@
 #include "screen.h"
 #include "console.h"
 
-/* The Wii U side: everything draws into a 640 x 480 YUY2 framebuffer with a libogc-style text console
+/* The Wii U side: everything draws into a YUY2 framebuffer (852 or 640 x 480) with a libogc-style text console
  * in it (wiiu/console.c), and wiiu/screen.c shows it on the TV and the GamePad. */
 static int g_cols = 76, g_rows = 28;
 
