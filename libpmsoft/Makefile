@@ -24,7 +24,9 @@ OBJDIR	:=	build-host
 endif
 
 OPT		?=	-O2
-PMDEFS	:=	-DLINUX -DGODMODEU_SOFTGL -DDISABLE_NATIVE_PRESETS -DCMAKE_INSTALL_PREFIX='""'
+# -fsigned-char: projectM's parser keeps fs.get() in a char and compares it with EOF, which is never true with
+# PowerPC's unsigned char.
+PMDEFS	:=	-fsigned-char -DLINUX -DGODMODEU_SOFTGL -DDISABLE_NATIVE_PRESETS -DCMAKE_INSTALL_PREFIX='""'
 CFLAGS_	:=	$(OPT) $(ARCH) -std=gnu99 -Wall -Isoftgl/include
 CXXFLAGS_ :=	$(OPT) $(ARCH) -std=gnu++98 -Wno-deprecated -Wno-deprecated-declarations $(PMDEFS) \
 			-Isoftgl/include -Iprojectm -Iprojectm/Renderer -Iprojectm/MilkdropPresetFactory -Iinclude

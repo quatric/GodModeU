@@ -52,6 +52,10 @@ without that define.
 
 - `-std=gnu++98`: upstream uses `std::auto_ptr`, `istream == NULL` and C
   `isnan`; newer C++ standards reject these.
+- `-fsigned-char`: the parser reads characters into `char` and checks them
+  against `EOF` (-1); PowerPC's `char` is unsigned, so the end of a preset
+  file would never be seen (GCC warns: case label value is less than minimum
+  value for type).
 - `-DLINUX`: selects the POSIX code paths (dirent, gettimeofday,
   `<GL/gl.h>`, isnan/fmax in Common.hpp). Also right for devkitPPC/newlib.
 - `-DDISABLE_NATIVE_PRESETS`: NativePresetFactory needs `dlopen`.
