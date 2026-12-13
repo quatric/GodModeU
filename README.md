@@ -202,6 +202,8 @@ drive*. Plug the drive in, then *Remount drives*. A bus-powered drive may need a
 
 * Install Wii U titles from WUP folders and WUD / WUX disc images. See [Installing Wii U
   titles](#installing-wii-u-titles).
+* **Wii U game discs**: the disc in the console's drive shows up as *Wii U Disc* (`disc:/`) to browse and copy from,
+  and *Dump the Wii U disc* writes it out as wudump does. See [Wii U game discs](#wii-u-game-discs).
 * Back up installed titles as WADs, the way YABDM does
 * **Split a DLC WAD** into small WADs the way [dlc-wad-splitter](https://github.com/DarkMatterCore/dlc-wad-splitter)
   does (Actions on a DLC `.wad`, or mark several). Each one holds the TMD as it is (still signed), content 0 and the
@@ -290,12 +292,30 @@ in `sd:/install/<disc name>/` the way FIX94's [wud2app](https://github.com/FIX94
 folder and offers to delete it. *Show the partitions* lists what is on the disc. You need:
 
 * the **disc key**: wudump's `game.key` next to the image, or `<image name>.key`
-* the **Wii U common key**: `common.key` (16 bytes, or 32 hex digits) or the `otp.bin` from a NAND backup. Put it in
-  `sd:/wiiu/apps/GodModeU/`, at the root of the SD card, or next to the image. Every key found is tried until the game's
-  file table decrypts, so a wrong key is reported, never used.
+* the **Wii U common key**: under Aroma with Mocha it is read from the console itself. Otherwise `common.key` (16
+  bytes, or 32 hex digits) or the `otp.bin` from a NAND backup, in `sd:/wiiu/apps/GodModeU/`, at the root of the SD
+  card, or next to the image. Every key found is tried until the game's file table decrypts, so a wrong key is
+  reported, never used.
 * room on the SD card for the whole game (no file in a game is over 4 GB, so FAT32 is fine)
 
 Hold **B** to cancel. The HOME menu's *Install Wii U titles (WUP / WUD help)* shows these steps on the console.
+
+### Wii U game discs
+
+Both of these need Aroma with Mocha, which reads the drive raw and gives the disc key, as
+[wudump](https://github.com/wiiu-env/wudd) does.
+
+* **Browse**: put the disc in, wait for the drive to stop, then *Remount drives*. *Wii U Disc* (`disc:/`) lists the
+  game partition's files, read-only, to open or copy to the SD card or a USB drive. A disc that can't be read is still
+  listed, with why (not a Wii U disc, no disc key).
+* **Dump**: HOME menu, *Titles and saves*, *Dump the Wii U disc in the drive*. Pick the SD card or a USB drive, and the
+  dump goes to `wudump/<disc ID>/` there with the disc's `game.key`:
+  * `game.wux`: the whole disc with every distinct sector stored once, so the empty space takes almost nothing
+  * `game.wud`: the whole disc, sector for sector (23.3 GB)
+  * on a FAT32 drive, which can't hold a file over 4 GB: `game_part1.wud`, `game_part2.wud` ... of 2 GB each
+
+  A sector the drive can't read is tried again, then filled with zeros and listed in `dump.log`. Hold **B** to stop.
+  Press **A** on the dump afterwards to install the game or browse it.
 
 ## Installing with Wiiload
 
@@ -321,8 +341,8 @@ Cafe OS doesn't let an app read the NAND chips raw, so GodModeU only copies file
 3. Press **A**.
 4. Copy `slc.bin`, `slccmpt.bin`, `otp.bin`, `seeprom.bin` and `mlc.bin.part*` off the card and keep them safe.
 
-The HOME menu's *Back up the NAND / MLC (how to)* has the same steps. The `otp.bin` is also what GodModeU needs for WUD
-images.
+The HOME menu's *Back up the NAND / MLC (how to)* has the same steps. The `otp.bin` also holds the Wii U common key
+for WUD images, which GodModeU otherwise reads from the console under Aroma with Mocha.
 
 ## IR remote
 
@@ -370,6 +390,9 @@ These couldn't be checked without a console:
   (`source/wiiu/screen.c`), and the screens shared with GodModeWii, which was laid out for 640 pixels and 76 columns
 * sound: GodModeWii's sound voices mixed onto two AX voices (`source/wiiu/asnd.c`)
 * installing to the SD card through MCP's `/vol/app_sd/...` path (`source/wiiu_install.c`)
+* Wii U game discs (`source/wiiu_install.c`, `source/vfs.c`): reading the drive raw through Mocha and the disc key from
+  it were written from wudump's code, and the WUX writer was checked on a PC against GodModeU's own WUX reader, but no
+  disc has been browsed or dumped yet. How fast a dump runs, and whether a read error stops it, are unknown.
 * the IR remote: the GamePad's IR port is driven as IrDA at the code's carrier rate (see
   [libwiiuir](https://github.com/quatric/libwiiuir)), which still has to be tried on a GamePad
 * USB CD / DVD drives (`source/usbcd.c`): talking to the drive through nsysuhs, and whether Cafe OS lets an app take one
@@ -500,6 +523,8 @@ people's work. Thank you!
 * [wfslib / wfs-tools](https://github.com/koolkdev/wfs-tools) (koolkdev): the WFS layout
 * [wud2app](https://github.com/FIX94/wud2app) (FIX94, MIT) and JWUDTool (Maschell): the WUD layout and how it becomes a
   WUP folder
+* [wudump / wudd](https://github.com/wiiu-env/wudd) (Maschell): reading the Wii U disc drive raw, its disc key, and the
+  wudump folder, WUX and dump log layout
 * [WUP Installer GX2](https://github.com/xhp-creations/WUP-Installer-GX2) (Dimok, Crediar, FIX94, xhp-creations; the
   [WUHB fork](https://github.com/Fangal-Airbag/wup-installer-gx2) by Fangal-Airbag) and [WUP Installer Y
   Mod](https://github.com/Yardape8000/wupinstaller) (Yardape8000): the MCP install sequence and its error messages

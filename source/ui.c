@@ -918,6 +918,12 @@ void ui_busy_begin(const char *what)
     busy_shown = false;
 }
 
+/* A new line of text in the loading box, as a long job goes on. */
+void ui_busy_text(const char *what)
+{
+    if (busy_depth) ui_ascii(busy_what, sizeof(busy_what), what ? what : "");
+}
+
 void ui_busy_end(void)
 {
     if (busy_depth > 0 && --busy_depth == 0 && busy_shown) wiilight_off();

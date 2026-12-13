@@ -14,8 +14,9 @@
  *   mlc:/path         Wii U internal storage (MLC)    (protected: Konami code to change anything)
  *   nand:/path        vWii NAND (SLCCMPT)             (protected, 12 character names)
  *   slc:/path         Wii U system NAND (SLC)         (protected, with an extra warning)
+ *   disc:/path        the game disc in the Wii U's drive (read-only: its game partition's files)
  * Each drive is reached through its Cafe OS mount point ("fs:/vol/...") via wut's FSA devoptab, or
- * through a Mocha devoptab when the app lacks permission, so the normal stdio calls work on it. GodModeWii's Wii-only drives (Gecko, memory cards, SEEPROM, disc,
+ * through a Mocha devoptab when the app lacks permission, so the normal stdio calls work on it. GodModeWii's Wii-only drives (Gecko, memory cards, SEEPROM,
  * keys) keep their names below so the shared code compiles, but are never mounted here. */
 
 #define USB_SLOTS 8
@@ -141,6 +142,14 @@ bool vfs_rename(const char *from, const char *to);
 /* Raw sectors of a USB drive Cafe OS, FatFs and NTFS-3G all left alone (WBFS, HFS+, ...), through Mocha. */
 bool vfs_usb_raw_read(int slot, u64 off, void *buf, u32 len);
 u64 vfs_usb_raw_size(int slot);
+
+/* The Wii U disc drive, raw (Aroma with Mocha): open fails with no disc in it. */
+#define VFS_ODD_SECTOR 0x8000
+#define VFS_ODD_SIZE   0x5D3A00000ULL     /* a whole Wii U disc, as wudump writes it */
+bool vfs_odd_open(void);
+void vfs_odd_close(void);
+bool vfs_odd_read(u32 sector, u32 n, void *buf);
+bool vfs_odd_disc_key(u8 key[16]);
 
 /* Formatting: the file system on a USB drive the Homebrew Launcher and the vWii loaders can't use (exFAT, NTFS,
  * ext, WBFS, unreadable...), or NULL (FAT32, Wii U formatted, a further partition, nothing there). */

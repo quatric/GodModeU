@@ -67,6 +67,7 @@ void ui_busy_begin(const char *what);
 void ui_busy_end(void);
 void ui_busy_tick(void);
 void ui_busy_progress(u64 done, u64 total);
+void ui_busy_text(const char *what);      /* changes the loading box's text */
 
 /* The footer hint lines ("A Open  B Back ...") can be clicked with the pointer or mouse: a poll highlights
  * the one under it and ui_hint_under() says which button it stands for (0: none). */

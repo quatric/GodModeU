@@ -24,6 +24,8 @@ bool wud_is_name(const char *name);
 /* What to do with a disc image: install it, extract the WUP to a drive, look at its partitions. */
 /* Returns true when the user chose to mount (browse) the image: the caller opens it as an archive. */
 bool wud_menu(const char *path);
+/* Dumps the disc in the Wii U's drive as wudump does: game.wux / game.wud and game.key in wudump/<disc ID>/. */
+void wud_dump_drive(void);
 
 /* Help pages (SYSTEM menu). */
 void nand_backup_help(void);
