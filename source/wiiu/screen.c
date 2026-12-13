@@ -554,3 +554,20 @@ void screen_gx2_end(void)
     gx2_on = false;
     OSUnlockMutex(&lock);
 }
+
+/* ---------------------------------------------------------------- GX2, for drawing off screen */
+
+/* Other GX2 work from the thread that called screen_init() (projectM's MilkDrop renders into its own colour
+ * buffer): holds the present thread for that long. False, and nothing held, while the screens aren't there. */
+bool screen_gx2_lock(void)
+{
+    if (bg) return false;
+    OSLockMutex(&lock);
+    if (!ready || bg) { OSUnlockMutex(&lock); return false; }
+    return true;
+}
+
+void screen_gx2_unlock(void)
+{
+    OSUnlockMutex(&lock);
+}

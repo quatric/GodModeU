@@ -6,3 +6,6 @@ build/
 *.lst
 dist/
 portlibs/
+libpm4/build-host/
+libpm4/lib/
+libpm4/cafeglsl/

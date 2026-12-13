@@ -1,198 +1,81 @@
 /*
- * The music player's MilkDrop visualizer: projectM 2.0.1 presets (the 547 built into libpmsoft, the same set as
- * WiiJukebox, plus any .milk files the user copies to sd:/wiiu/apps/GodModeU/presets/), drawn on the CPU by
- * libpmsoft. projectM runs on its own thread on another
- * core with a big stack (its waveform arrays live on the stack), so the player keeps its pace whatever a preset
- * costs: each call hands over the newest samples and takes the newest finished picture.
+ * The music player's MilkDrop visualizer, projectM 4 experiment (branch dev/jaxi-projectm4): projectM 4.2 with
+ * the presets' own shaders, drawn on the GPU through gx2gl (OpenGL 3.3 on GX2) with CafeGLSL compiling the
+ * shaders on the console. The presets are a random 150 from the Cream of the Crop pack, built into libpm4.
+ *
+ * GX2 calls have to come from the thread that started GX2, so unlike libpmsoft (its own thread on core 2) this
+ * draws in the player's own loop, with the present thread held for that long. A slow preset slows the player
+ * down: that is part of what the experiment measures. Every preset's timings go to sd:/wiiu/apps/GodModeU/pm4.log.
  */
-#include <coreinit/condition.h>
-#include <coreinit/mutex.h>
-#include <coreinit/thread.h>
-#include <coreinit/time.h>
-#include <malloc.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
-#include <pmsoft.h>
+#include <pm4.h>
 
 #include "milkdrop.h"
+#include "screen.h"
 #include "vfs.h"
 
-#define PCM_MAX 2048                    /* stereo frames handed over per picture, at most */
-#define STACK (512 * 1024)
 #define AUTO_SECONDS 30                 /* the next preset comes by itself after this */
 
-static OSThread thread;
-static u8 *stack;
-static bool running;
-static OSMutex mtx;
-static OSCondition cond;
-
-/* handed to the thread (under mtx) */
-static s16 pend[PCM_MAX * 2];
-static int pend_n, want_w, want_h, skip;
-static bool job, quit;
-/* handed back (under mtx) */
-static u8 *done;                        /* RGBA */
-static int done_w, done_h;
+static bool open_, failed;
+static int open_w, open_h, skip;
 static char status[160];
 
-static void set_status(const char *s)
+static void close_pm(void)
 {
-    OSLockMutex(&mtx);
-    snprintf(status, sizeof(status), "%s", s);
-    OSUnlockMutex(&mtx);
-}
-
-static int worker(int argc, void *argv)
-{
-    (void)argc;
-    (void)argv;
-    static s16 pcm[PCM_MAX * 2];
-    int open_w = 0, open_h = 0;
-    bool failed = false;
-    for (;;) {
-        OSLockMutex(&mtx);
-        while (!job && !quit)
-            OSWaitCond(&cond, &mtx);
-        if (quit) {
-            OSUnlockMutex(&mtx);
-            break;
-        }
-        int n = pend_n, w = want_w, h = want_h, sk = skip;
-        memcpy(pcm, pend, (size_t)n * 4);
-        pend_n = 0;
-        skip = 0;
-        job = false;
-        OSUnlockMutex(&mtx);
-
-        if (w != open_w || h != open_h) {   /* a new size: projectM starts again at it */
-            char err[128] = "";
-            pmsoft_close();
-            open_w = w;
-            open_h = h;
-            failed = pmsoft_open(GMW_REAL "/presets", w, h, err, sizeof(err)) != 0;
-            if (failed) {
-                char msg[160];
-                snprintf(msg, sizeof(msg), "MilkDrop could not start (%s)", err);
-                set_status(msg);
-            } else {                    /* a different preset each time the player opens */
-                pmsoft_set_auto(AUTO_SECONDS);
-                if (pmsoft_preset_count() > 1)
-                    pmsoft_select((int)((u32)OSGetSystemTick() % (u32)pmsoft_preset_count()));
-            }
-        }
-        if (failed)
-            continue;
-        for (; sk > 0; sk--) pmsoft_next();
-        for (; sk < 0; sk++) pmsoft_prev();
-        pmsoft_pcm(pcm, n);
-        const u8 *rgb = pmsoft_render();
-        if (!rgb)
-            continue;
-        OSLockMutex(&mtx);
-        if (!done || done_w != w || done_h != h) {
-            free(done);
-            done = malloc((size_t)w * h * 4);
-            done_w = done ? w : 0;
-            done_h = done ? h : 0;
-        }
-        if (done)
-            for (int i = 0; i < w * h; i++) {
-                done[i * 4] = rgb[i * 3];
-                done[i * 4 + 1] = rgb[i * 3 + 1];
-                done[i * 4 + 2] = rgb[i * 3 + 2];
-                done[i * 4 + 3] = 255;
-            }
-        snprintf(status, sizeof(status), "%s", pmsoft_preset_name());
-        OSUnlockMutex(&mtx);
+    if (!open_) return;
+    if (screen_gx2_lock()) {
+        pm4_close();
+        screen_gx2_unlock();
     }
-    pmsoft_close();
-    return 0;
-}
-
-static bool start(void)
-{
-    if (running)
-        return true;
-    OSInitMutex(&mtx);
-    OSInitCond(&cond);
-    if (!stack)
-        stack = memalign(16, STACK);
-    if (!stack)
-        return false;
-    quit = job = false;
-    pend_n = skip = 0;
-    want_w = want_h = 0;
-    snprintf(status, sizeof(status), "Loading the presets...");
-    /* core 2: the player and the screen are on core 1 and the sound on core 0 */
-    if (!OSCreateThread(&thread, worker, 0, NULL, stack + STACK, STACK, 20, OS_THREAD_ATTRIB_AFFINITY_CPU2))
-        return false;
-    OSSetThreadName(&thread, "MilkDrop");
-    OSResumeThread(&thread);
-    running = true;
-    return true;
+    open_ = false;
 }
 
 bool md_frame(const s16 *pcm, int frames, int w, int h, u8 *rgba)
 {
-    if (!start())
+    if (w != open_w || h != open_h) {   /* a new size: projectM starts again at it */
+        close_pm();
+        open_w = w;
+        open_h = h;
+        failed = false;
+    }
+    if (failed || !screen_gx2_lock())
         return false;
-    OSLockMutex(&mtx);
-    if (frames > PCM_MAX) {
-        pcm += (frames - PCM_MAX) * 2;
-        frames = PCM_MAX;
+    if (!open_) {
+        char err[128] = "";
+        if (pm4_open(w, h, AUTO_SECONDS, GMW_REAL "/pm4.log", err, sizeof(err)) != 0) {
+            snprintf(status, sizeof(status), "MilkDrop could not start (%s)", err);
+            failed = true;
+            screen_gx2_unlock();
+            return false;
+        }
+        open_ = true;
     }
-    if (pend_n + frames > PCM_MAX) {    /* the thread is behind: keep the newest */
-        int drop = pend_n + frames - PCM_MAX;
-        memmove(pend, pend + drop * 2, (size_t)(pend_n - drop) * 4);
-        pend_n -= drop;
+    if (skip) {
+        pm4_skip(skip);
+        skip = 0;
     }
-    memcpy(pend + pend_n * 2, pcm, (size_t)frames * 4);
-    pend_n += frames;
-    want_w = w;
-    want_h = h;
-    job = true;
-    OSSignalCond(&cond);
-    bool have = done && done_w == w && done_h == h;
-    if (have)
-        memcpy(rgba, done, (size_t)w * h * 4);
-    OSUnlockMutex(&mtx);
-    return have;
+    bool ok = pm4_frame(pcm, frames, rgba) == 0;
+    pm4_status(status, sizeof(status));
+    screen_gx2_unlock();
+    return ok;
 }
 
 void md_skip(int by)
 {
-    if (!running)
-        return;
-    OSLockMutex(&mtx);
     skip += by;
-    OSUnlockMutex(&mtx);
 }
 
 void md_status(char *out, int cap)
 {
-    if (!running) {
-        snprintf(out, cap, "%s", "");
-        return;
-    }
-    OSLockMutex(&mtx);
-    snprintf(out, cap, "%s", status);
-    OSUnlockMutex(&mtx);
+    snprintf(out, cap, "%s", open_ || failed ? status : "");
 }
 
 void md_stop(void)
 {
-    if (!running)
-        return;
-    OSLockMutex(&mtx);
-    quit = true;
-    OSSignalCond(&cond);
-    OSUnlockMutex(&mtx);
-    OSJoinThread(&thread, NULL);
-    running = false;
-    free(done);
-    done = NULL;
-    done_w = done_h = 0;
+    close_pm();
+    open_w = open_h = skip = 0;
+    failed = false;
+    status[0] = 0;
 }

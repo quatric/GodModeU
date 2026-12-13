@@ -45,4 +45,9 @@ bool screen_gx2_begin(void);
 void screen_gx2_frame(void (*draw_tv)(void), void (*draw_drc)(void));
 void screen_gx2_end(void);
 
+/* Other GX2 work from the same thread (rendering off screen): lock holds the present thread, false (and
+ * nothing held) while the screens aren't there; unlock lets it go on. The work sets its own context state. */
+bool screen_gx2_lock(void);
+void screen_gx2_unlock(void);
+
 #endif

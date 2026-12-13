@@ -63,6 +63,12 @@ jobs:
       - name: Build libext4
         run: ./scripts/build_libext4.sh
 
+      # projectM 4 experiment (dev/jaxi-projectm4): CafeGLSL, the shader compiler, comes as a prebuilt release.
+      - name: Fetch CafeGLSL
+        run: |
+          apt-get update -qq && apt-get install -y -qq --no-install-recommends curl xz-utils ca-certificates >/dev/null
+          ./scripts/fetch_cafeglsl.sh
+
       - name: Build
         run: make
 
