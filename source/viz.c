@@ -4,11 +4,15 @@
  * meters. One small picture, blitted under the text, at half resolution.
  */
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "viz.h"
 #include "ui.h"
+#ifdef GMU
+#include "milkdrop.h"
+#endif
 
 #define RING 8192                       /* stereo frames kept (a power of two) */
 #define FFT 1024
@@ -23,8 +27,24 @@ static u8 *pix;
 static int pw, ph;                      /* the picture, in its own pixels */
 static int last_mode = -1;
 
+#ifdef GMU
+static const char *names[VIZ_MODES] = { "off", "spectrum", "scope", "spectrogram", "stereo", "MilkDrop" };
+#else
 static const char *names[VIZ_MODES] = { "off", "spectrum", "scope", "spectrogram", "stereo" };
-const char *viz_name(int mode) { return mode >= 0 && mode < VIZ_MODES ? names[mode] : ""; }
+#endif
+const char *viz_name(int mode)
+{
+#ifdef GMU
+    if (mode == VIZ_MILKDROP) {         /* with the preset playing, or why there isn't one */
+        static char s[200];
+        char st[160];
+        md_status(st, sizeof(st));
+        snprintf(s, sizeof(s), st[0] ? "MilkDrop: %s" : "MilkDrop", st);
+        return s;
+    }
+#endif
+    return mode >= 0 && mode < VIZ_MODES ? names[mode] : "";
+}
 
 #ifdef GMU
 static int cell_x(int col) { return 16 + col * 8; }
@@ -253,6 +273,30 @@ static void draw_stereo(u64 at)
     }
 }
 
+#ifdef GMU
+/* MilkDrop: the samples since the last picture go to projectM's thread, and its newest picture comes back. */
+static void draw_milkdrop(u64 at, bool fresh)
+{
+    static float l[2048], r[2048];
+    static s16 st[2048 * 2];
+    static u64 last;
+    if (fresh || at < last || at - last > 2048) last = at > 2048 ? at - 2048 : 0;
+    int n = (int)(at - last);
+    last = at;
+    if (n > 0) {
+        window(at, n, l, r);
+        for (int i = 0; i < n; i++) {
+            st[i * 2] = (s16)(l[i] * 32767);
+            st[i * 2 + 1] = (s16)(r[i] * 32767);
+        }
+    }
+    if (!md_frame(st, n, pw, ph, pix) && fresh)
+        clear();
+}
+
+void viz_next_preset(void) { md_skip(1); }
+#endif
+
 void viz_draw(int mode, int row0, int row1, int col0, int col1, u64 at, u32 rate)
 {
     if (mode <= 0 || mode >= VIZ_MODES || row1 <= row0 || col1 <= col0) return;
@@ -276,12 +320,18 @@ void viz_draw(int mode, int row0, int row1, int col0, int col1, u64 at, u32 rate
     if (mode == VIZ_BARS) draw_bars(at, rate);
     else if (mode == VIZ_SCOPE) draw_scope(at);
     else if (mode == VIZ_SPECTROGRAM) draw_spectrogram(at, rate, fresh);
+#ifdef GMU
+    else if (mode == VIZ_MILKDROP) draw_milkdrop(at, fresh);
+#endif
     else draw_stereo(at);
     ui_blit_rgba(x, y, pix, pw, ph, SCALE);
 }
 
 void viz_free(void)
 {
+#ifdef GMU
+    md_stop();
+#endif
     free(pix);
     pix = NULL;
     pw = ph = 0;

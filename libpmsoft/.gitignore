@@ -1,0 +1,5 @@
+build/
+build-host/
+lib/
+test_main
+out/

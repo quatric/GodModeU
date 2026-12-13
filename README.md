@@ -170,8 +170,11 @@ formats (more in [docs/FORMATS.md](docs/FORMATS.md)):
 * **Mail:** a MIME message (Wii Message Board mail, an `.eml` / `.msg`, or any file that starts with mail headers) opens
   in the text viewer as its From / To / Date / Subject and its decoded text (base64 or quoted-printable; UTF-8, UTF-16
   or Latin-1; HTML without its tags), with its attachments listed.
-* **Visualizers:** Up / Down in the audio player switches between a spectrum, an oscilloscope, a scrolling spectrogram
-  and a stereo goniometer with level meters, drawn from whatever is playing.
+* **Visualizers:** Up / Down in the audio player switches between a spectrum, an oscilloscope, a scrolling spectrogram,
+  a stereo goniometer with level meters and MilkDrop, drawn from whatever is playing. MilkDrop plays
+  [projectM](https://github.com/projectM-visualizer/projectm) presets (`.milk` files, from MilkDrop's or projectM's
+  preset packs) that you copy to `sd:/wiiu/apps/GodModeU/presets/`. It starts on a random one, moves on every 30
+  seconds, and **2** skips to the next. projectM is drawn on the CPU, on a core of its own (`libpmsoft/`).
 
 ### Audio CDs
 
@@ -369,6 +372,10 @@ These couldn't be checked without a console:
   [libwiiuir](https://github.com/quatric/libwiiuir)), which still has to be tried on a GamePad
 * USB CD / DVD drives (`source/usbcd.c`): talking to the drive through nsysuhs, and whether Cafe OS lets an app take one
   at all. If it doesn't, *Look up an audio CD's names on MusicBrainz again* says what failed.
+* the MilkDrop visualizer: projectM renders every preset of projectM 2.0.1's pack on a PC, but how many pictures a
+  second the Wii U's CPU manages is unknown
+* Mii faces: drawn on a PC from a sample model only, since the console's face models (`RFL_Res.dat`) and the Mii
+  Channel's bodies aren't files that come with GodModeU
 * Wii U texture tiling: checked against sample files on a PC, but BFFNT sheets after the first use a guessed swizzle,
   and NUT files from the Wii U use tile mode 4
 
@@ -397,14 +404,16 @@ export DEVKITPRO=/opt/devkitpro DEVKITPPC=/opt/devkitpro/devkitPPC
 make
 ```
 
-`make` builds the `libwiiuinput` and `libwiiuupdate` submodules first (and compiles `libwiiuir`'s sources in), then
+`make` builds the `libwiiuinput` and `libwiiuupdate` submodules and `libpmsoft` (projectM, with its own C++ flags)
+first (and compiles `libwiiuir`'s sources in), then
 `GodModeU.rpx` and `GodModeU.wuhb`. CI builds every push (download the `GodModeU` artifact), and pushing a tag like
 `v0.5.0` publishes a GitHub Release with the zip.
 
 ## License
 
 GodModeU is released under the **GNU General Public License v3.0 or later** (see `LICENSE`), which also covers the
-LGPL-3.0 / GPL-3.0 / Apache-2.0 code it is built with (libmocha, unarr, libwiiuinput, libwiiuupdate, libwiiuir).
+LGPL-3.0 / GPL-3.0 / Apache-2.0 code it is built with (libmocha, unarr, libwiiuinput, libwiiuupdate, libwiiuir), and
+projectM's LGPL-2.1-or-later code in `libpmsoft/projectm` (its changes are listed in `libpmsoft/CHANGES.md`).
 
 ## Credits
 
@@ -471,6 +480,8 @@ people's work. Thank you!
 * [nintoolbox](https://github.com/quatric/nintoolbox) (quatric): file type detection and the Wii U format readers
   * GX2 tiling after aboood40091's addrlib.py, and decaf-emu's AddrLib
   * BFRES, GTX, BFLIM, BFFNT, SARC, BFSAR, BARS, NUS3AUDIO, BYML, XMB, AAMP, BFLYT
+* [projectM](https://github.com/projectM-visualizer/projectm) 2.0.1 (the projectM Team, LGPL 2.1): MilkDrop presets
+  in the audio player, drawn through softgl, a small software OpenGL written for it (`libpmsoft/`)
 * [QR Code generator library](https://www.nayuki.io/page/qr-code-generator-library) (Project Nayuki, MIT): the Mii QR
   codes
 * [RiftWii](https://github.com/KakarottoCake/RiftWii) (KakarottoCake) and Dolphin's format description: the RVZ / WIA
