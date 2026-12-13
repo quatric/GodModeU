@@ -372,9 +372,20 @@ static bool img_detect(wimg_t *im, char *err, size_t errn)
             img_close(im);
             return false;
         }
-        im->nidx = (u32)((im->size + im->ssz - 1) / im->ssz);
+        if (im->size > UINT64_MAX - (im->ssz - 1)) {
+            snprintf(err, errn, "Damaged WUX header.");
+            img_close(im);
+            return false;
+        }
+        u64 nidx64 = (im->size + im->ssz - 1) / im->ssz;
+        if (nidx64 == 0 || nidx64 > (u64)(SIZE_MAX / 4) || nidx64 > 0x04000000ULL) {
+            snprintf(err, errn, "Damaged WUX header.");
+            img_close(im);
+            return false;
+        }
+        im->nidx = (u32)nidx64;
         im->idx = malloc((size_t)im->nidx * 4);
-        if (!im->idx || !im_raw(im, 0x20, im->idx, im->nidx * 4)) {
+        if (!im->idx || !im_raw(im, 0x20, im->idx, (size_t)im->nidx * 4)) {
             snprintf(err, errn, "Couldn't read the WUX sector table.");
             img_close(im);
             return false;
@@ -606,15 +617,16 @@ static bool disc_open(wimg_t *im, const char *path, disc_t *d, char *err, size_t
         snprintf(err, errn, "Couldn't read the SI partition.");
         return false;
     }
-    u32 ecount = be32(fst + 8) << 5;
+    u64 ecount = (u64)be32(fst + 8) << 5;
     if (0x20 + ecount + 16 > 0x8000) goto bad_si;
-    u32 entries = be32(fst + 0x20 + ecount + 8);
-    u32 nameoff = 0x20 + ecount + (entries << 4);
+    u64 entries = (u64)be32(fst + 0x20 + ecount + 8);
+    if (entries > (0x8000 - 0x20 - ecount) >> 4) goto bad_si;
+    u64 nameoff = 0x20 + ecount + (entries << 4);
     if (nameoff >= 0x8000) goto bad_si;
     off += 0x8000;
-    for (u32 e = 1; e < entries && !(d->cert && d->tik && d->tmd); e++) {
+    for (u64 e = 1; e < entries && !(d->cert && d->tik && d->tmd); e++) {
         const u8 *fe = fst + 0x20 + ecount + e * 16;
-        u32 noff = be32(fe) & 0xFFFFFF;
+        u64 noff = be32(fe) & 0xFFFFFF;
         if (nameoff + noff >= 0x8000) continue;
         const char *name = (const char *)fst + nameoff + noff;
         if (strncasecmp(name, "title.", 6)) continue;

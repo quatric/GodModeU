@@ -184,11 +184,18 @@ static bool ax_start(void)
     }
     for (int c = 0; c < 2; c++) {
         ring[c] = memalign(64, RING * 2);
-        if (!ring[c]) return false;
+        if (!ring[c]) {
+            for (int j = 0; j < c; j++) { AXFreeVoice(ax[j]); ax[j] = NULL; free(ring[j]); ring[j] = NULL; }
+            return false;
+        }
         memset(ring[c], 0, RING * 2);
         DCFlushRange(ring[c], RING * 2);
         ax[c] = AXAcquireVoice(31, NULL, NULL);
-        if (!ax[c]) return false;
+        if (!ax[c]) {
+            free(ring[c]); ring[c] = NULL;
+            for (int j = 0; j < c; j++) { AXFreeVoice(ax[j]); ax[j] = NULL; free(ring[j]); ring[j] = NULL; }
+            return false;
+        }
     }
     for (int c = 0; c < 2; c++) {
         AXVoiceBegin(ax[c]);

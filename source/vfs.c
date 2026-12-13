@@ -946,8 +946,18 @@ bool vfs_open_read(vfs_file *f, const char *path)
     if (!f->fp)
         return false;
     /* off_t is 64 bits: images over 2 GiB read to their end */
-    fseeko(f->fp, 0, SEEK_END);
-    f->size = (u64)ftello(f->fp);
+    if (fseeko(f->fp, 0, SEEK_END) != 0) {
+        fclose(f->fp);
+        f->fp = NULL;
+        return false;
+    }
+    off_t sz = ftello(f->fp);
+    if (sz < 0) {
+        fclose(f->fp);
+        f->fp = NULL;
+        return false;
+    }
+    f->size = (u64)sz;
     fseeko(f->fp, 0, SEEK_SET);
     return true;
 }
