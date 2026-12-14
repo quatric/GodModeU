@@ -765,7 +765,7 @@ static int extract(wimg_t *im, disc_t *d, const char *out, char *err, size_t err
         return 0;
     }
     u32 hcount = be32(d->hdr + 0x10);
-    u32 hashpos = 0x40 + hcount * 4;
+    u64 hashpos = 0x40ULL + (u64)hcount * 4;
     u64 done = 0;
     int r = 1;
     ui_busy_begin("Writing the WUP folder");
@@ -806,9 +806,10 @@ static int extract(wimg_t *im, disc_t *d, const char *out, char *err, size_t err
             r = 0;
         }
         if (r == 1 && i && (type & 2)) {
-            u32 hn = (u32)(size / 0x10000000ULL + 1) * 0x14;
+            u64 hn = (size / 0x10000000ULL + 1) * 0x14ULL;
             snprintf(name, sizeof(name), "%08x.h3", (unsigned)cid);
-            if (hashpos + hn > sizeof(d->hdr) || !write_file(out, name, d->hdr + hashpos, hn)) {
+            if (hashpos > sizeof(d->hdr) || hn > sizeof(d->hdr) - hashpos ||
+                !write_file(out, name, d->hdr + hashpos, (u32)hn)) {
                 snprintf(err, errn, "Couldn't write %s.", name);
                 r = 0;
             }

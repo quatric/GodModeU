@@ -204,9 +204,9 @@ static bool open_stm(snd_t *s, u8 *h, u32 hlen, bool nw4c)
         u32 count = nw4c ? rd32(s, t) : t[0];
         if (count != (u32)s->nch) goto out;
         for (int ch = 0; ch < s->nch; ch++) {
-            u32 o = (nw4c ? table : 8) + rd32(s, t + 4 + ch * 8 + 4);
+            u64 o = (u64)(nw4c ? table : 8) + rd32(s, t + 4 + ch * 8 + 4);
             if (o + 8 > size) goto out;
-            u32 o2 = (nw4c ? o : 8) + rd32(s, b + o + 4);
+            u64 o2 = (u64)(nw4c ? o : 8) + rd32(s, b + o + 4);
             if (o2 + 32 > size) goto out;
             load_coefs(s, ch, b + o2);
         }
@@ -259,13 +259,13 @@ static bool open_wav(snd_t *s, u8 *h, u32 hlen)
         s->loop_start = enc == 2 ? nibbles_to_samples(ls) : ls;
         if (!s->nch || s->nch > MAXCH) goto out;
         for (int ch = 0; ch < s->nch; ch++) {
-            if (8 + tab + 4 * ch + 4 > size) goto out;
+            if (8 + (u64)tab + (u64)ch * 4 + 4 > size) goto out;
             u32 ci = rd32(s, w + tab + 4 * ch);
-            if (8 + ci + 8 > size) goto out;
+            if (8 + (u64)ci + 8 > size) goto out;
             s->choff[ch] = data + 8 + rd32(s, w + ci);
             if (enc == 2) {
                 u32 ai = rd32(s, w + ci + 4);
-                if (8 + ai + 32 > size) goto out;
+                if (8 + (u64)ai + 32 > size) goto out;
                 load_coefs(s, ch, w + ai);
             }
         }
@@ -277,8 +277,8 @@ static bool open_wav(snd_t *s, u8 *h, u32 hlen)
         if (!s->nch || s->nch > MAXCH) goto out;
         u32 anchor = 0x14;                      /* relative to w */
         for (int ch = 0; ch < s->nch; ch++) {
-            if (8 + anchor + 4 + 8 * ch + 8 > size) goto out;
-            u32 ci = anchor + rd32(s, w + anchor + 4 + 8 * ch + 4);
+            if (8 + (u64)anchor + 4 + 8 * (u64)ch + 8 > size) goto out;
+            u64 ci = (u64)anchor + rd32(s, w + anchor + 4 + 8 * ch + 4);
             if (8 + ci + 16 > size) goto out;
             s->choff[ch] = data + 8 + rd32(s, w + ci + 4);
             u32 ai = rd32(s, w + ci + 12);
@@ -332,14 +332,14 @@ static bool open_bns(snd_t *s, u64 base)
     s->loop_start = be32(b + 8);
     s->total = be32(b + 0x0C);
     u32 list = be32(b + 0x10);
-    if (!s->nch || s->nch > 2 || list + 4 * s->nch > 0x200) goto out;
+    if (!s->nch || s->nch > 2 || (u64)list + 4ULL * s->nch > 0x200) goto out;
 
     for (int ch = 0; ch < s->nch; ch++) {
         u32 ci = be32(b + list + 4 * ch);
-        if (ci + 8 > 0x200) goto out;
+        if ((u64)ci + 8 > 0x200) goto out;
         s->choff[ch] = data + be32(b + ci);
         u32 co = be32(b + ci + 4);
-        if (co + 32 > 0x200) goto out;
+        if ((u64)co + 32 > 0x200) goto out;
         load_coefs(s, ch, b + co);
     }
 
@@ -712,11 +712,13 @@ static u32 decode_block(snd_t *s, u32 b, u8 *raw, s16 *planar[3], int chans[2])
         u32 len;
         block_chan(s, b, 0, &off, &len);
         if (!len || !read_at(&s->f, off, raw, len)) return 0;
-        for (u32 i = 0; i < n; i++) {
+        u32 avail = len / 4;
+        if (avail > n) avail = n;
+        for (u32 i = 0; i < avail; i++) {
             planar[0][i] = (s16)be16(raw + i * 4);
             planar[1][i] = (s16)be16(raw + i * 4 + 2);
         }
-        return n;
+        return avail;
     }
 
     /* ADPCM history runs through every channel, even ones not heard. */
