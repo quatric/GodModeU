@@ -16,6 +16,8 @@
 #include "colors.h"
 #include "alarm.h"
 #include "calc.h"
+#include "padtest.h"
+#include "safezone.h"
 #include "clock.h"
 #include "vfs.h"
 #include "fat32fmt.h"
@@ -1769,6 +1771,8 @@ static bool system_menu(void)
         M_SAVER_NOW,
         M_ALARM,
         M_CALC,
+        M_SAFEZONE,
+        M_PADTEST,
         M_CLOCK,
         M_THEME,
         M_SAVES,
@@ -1840,6 +1844,8 @@ static bool system_menu(void)
             ITEM("Format a USB drive as FAT32", M_FORMAT);
             ITEM("Look up an audio CD's names on MusicBrainz again", M_CDNAMES);
             ITEM("Eject the disc in a USB CD / DVD drive", M_CDEJECT);
+            ITEM("Safe zone test (TV overscan, corners)", M_SAFEZONE);
+            ITEM("Controller test (buttons, sticks, triggers)", M_PADTEST);
             break;
         case G_SETTINGS:
             snprintf(theme_item, sizeof(theme_item), "Theme: %s", colors_name(colors_current()));
@@ -2021,6 +2027,12 @@ static bool system_menu(void)
             return false;
         case M_CALC:
             calc_run();
+            return false;
+        case M_SAFEZONE:
+            safezone_run();
+            return false;
+        case M_PADTEST:
+            padtest_run();
             return false;
         case M_THEME: {
             const char *names[16];

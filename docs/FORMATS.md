@@ -76,3 +76,7 @@ BNSF tracks in a NUS3AUDIO are listed but not played.
 ## Disc images
 
 WUD, WUX and wudump's `game_part1.wud` install as Wii U titles. See the README.
+
+ISO 9660 (with Joliet names when the disc has them) and UDF images, including the raw 2352 and 2336 byte sector dumps
+of a CD / DVD, open as folders, read-only. Rock Ridge names are not read, and a file in several extents shows only its
+first one. UDF's virtual partitions (write-once media) and sparing tables are not read.
