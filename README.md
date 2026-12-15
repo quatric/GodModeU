@@ -102,6 +102,7 @@ colour; the bar keeps your theme's.
 * Title info for Wii U and Wii TMDs and tickets, WADs and NAND titles: title ID, version, region, contents and
   signatures
 * Development console (RVT) WADs and discs open with the dev common key
+* ISO 9660 and Joliet data discs and `.iso` files, and UDF discs (DVD-Video, UDF bridge discs), open as folders, read-only
 * WBFS drives and images open as folders of games, and a USB drive that isn't FAT can be formatted as FAT32 from the
   HOME menu
 * Protected drives locked behind a Konami code, each with its own code
@@ -260,6 +261,10 @@ Miis, tools, settings, and exit and power.
   presets. See [IR remote](#ir-remote).
 * Alarm clock
 * Calculator
+* Safe zone test (Tools): full-screen patterns that show where the corners and edges of the picture land on the TV
+  (overscan), in red, yellow and green
+* Controller test (Tools): every controller's buttons, sticks, triggers and pointer, lit while held, with the raw
+  button bits
 * Clock and calendar
 * Colour themes
 * Sound effects (off until you turn them on in Settings)
@@ -403,6 +408,8 @@ These couldn't be checked without a console:
   Channel's bodies aren't files that come with GodModeU
 * Wii U texture tiling: checked against sample files on a PC, but BFFNT sheets after the first use a guessed swizzle,
   and NUT files from the Wii U use tile mode 4
+* the ISO 9660 / UDF readers on a real disc or USB drive (`source/arc_iso9660.c`, `source/arc_udf.c`), and the safe zone and
+  controller test screens (`source/safezone.c`, `source/padtest.c`). They were checked on images and by compiling, not on a console
 
 ## What GodModeWii has that this doesn't
 

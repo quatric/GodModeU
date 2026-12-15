@@ -184,11 +184,18 @@ static bool ax_start(void)
     }
     for (int c = 0; c < 2; c++) {
         ring[c] = memalign(64, RING * 2);
-        if (!ring[c]) return false;
+        if (!ring[c]) {
+            for (int j = 0; j < c; j++) { AXFreeVoice(ax[j]); ax[j] = NULL; free(ring[j]); ring[j] = NULL; }
+            return false;
+        }
         memset(ring[c], 0, RING * 2);
         DCFlushRange(ring[c], RING * 2);
         ax[c] = AXAcquireVoice(31, NULL, NULL);
-        if (!ax[c]) return false;
+        if (!ax[c]) {
+            free(ring[c]); ring[c] = NULL;
+            for (int j = 0; j < c; j++) { AXFreeVoice(ax[j]); ax[j] = NULL; free(ring[j]); ring[j] = NULL; }
+            return false;
+        }
     }
     for (int c = 0; c < 2; c++) {
         AXVoiceBegin(ax[c]);
@@ -226,6 +233,8 @@ void ASND_Init(void)
     running = true;
     if (!stack || !OSCreateThread(&thread, (OSThreadEntryPointFn)mixer_thread, 0, NULL, stack + 0x8000, 0x8000, 10,
                                   OS_THREAD_ATTRIB_AFFINITY_CPU0)) {
+        free(stack);
+        stack = NULL;
         running = false;
         return;
     }
@@ -335,7 +344,9 @@ int32_t ASND_StopVoice(int32_t n)
 int32_t ASND_PauseVoice(int32_t n, int32_t pause)
 {
     if (n < 0 || n >= MAX_SND_VOICES) return SND_INVALID;
+    OSLockMutex(&lock);
     v[n].paused = pause != 0;
+    OSUnlockMutex(&lock);
     return SND_OK;
 }
 
@@ -349,15 +360,19 @@ int32_t ASND_StatusVoice(int32_t n)
 int32_t ASND_ChangeVolumeVoice(int32_t n, int32_t vl, int32_t vr)
 {
     if (n < 0 || n >= MAX_SND_VOICES) return SND_INVALID;
+    OSLockMutex(&lock);
     v[n].vol_l = vl < 0 ? 0 : vl > 255 ? 256 : vl;
     v[n].vol_r = vr < 0 ? 0 : vr > 255 ? 256 : vr;
+    OSUnlockMutex(&lock);
     return SND_OK;
 }
 
 int32_t ASND_ChangePitchVoice(int32_t n, int32_t pitch)
 {
     if (n < 0 || n >= MAX_SND_VOICES || pitch <= 0) return SND_INVALID;
+    OSLockMutex(&lock);
     v[n].step = (uint32_t)(((uint64_t)pitch << 16) / RATE);
+    OSUnlockMutex(&lock);
     return SND_OK;
 }
 
