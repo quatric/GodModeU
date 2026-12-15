@@ -10,6 +10,11 @@ int launch_menu(void);
 bool launch_program(const char *sd_path);
 /* Once the drives are let go, ProcUI still running. False when it couldn't start (the Wii U Menu then). */
 bool launch_now(void);
+/* argv from main: which .rpx is running, for the vWii launch from the Homebrew Launcher. */
+void launch_set_self(int argc, char **argv);
+/* At start-up, once the drives are up: true when this start is only to launch the vWii (picked from the Homebrew
+ * Launcher, then started again in Health & Safety); main then leaves with EXIT_LAUNCH straight away. */
+bool launch_pending(void);
 /* At start-up: the user's own sd:/hbl2hbc.txt back, if a launch through hbl2hbc replaced it. */
 void launch_restore(void);
 

@@ -57,6 +57,14 @@ int main(int argc, char **argv)
     ui_splash("Looking for drives...");
     uint64_t began = OSTicksToMilliseconds(OSGetSystemTime());
     vfs_init();
+    launch_set_self(argc, argv);
+    /* Started again in Health & Safety only to launch the vWii (picked under the Homebrew Launcher): do it now. */
+    bool vwii_only = launch_pending();
+    int mode = EXIT_LAUNCH;
+    if (vwii_only) {
+        ui_splash("Starting the vWii...");
+        goto leave;
+    }
     bool toggled = risk_startup_poll(2000, began);
     risk_load_forced();
     sfx_load_setting();
@@ -83,12 +91,13 @@ int main(int argc, char **argv)
     if (irremote_shortcut_held())
         irremote_run(true);
 
-    int mode = app_run();
+    mode = app_run();
 
     ui_splash("Unmounting...");
     risk_lock();
     update_shutdown();
     ftp_net_shutdown();
+leave:
     vfs_shutdown();
     input_shutdown();
 
