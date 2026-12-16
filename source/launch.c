@@ -21,11 +21,15 @@
 
 #define HBL2HBC_TXT   "sd:/hbl2hbc.txt"
 #define HBL2HBC_SAVED GMW_DIR "/hbl2hbc.txt.saved"   /* the user's own, put back at the next start */
+/* fopen and remove go through the SD card's system mount (vfs.h): wut's own sd: device isn't there under
+ * Tiramisu, where writing the vWii note failed with "Is the SD card writable?" */
+#define HBL2HBC_REAL  GMW_SD_REAL "/hbl2hbc.txt"
 /* Started from the Homebrew Launcher (Tiramisu), the app runs inside Mii Maker, and CMPT from there drops to the
  * Wii U Menu with the TV picture off instead of starting the vWii. So the vWii launch is written here, the app starts
  * itself again in the Health & Safety title through Tiramisu's Mocha (where CMPT works, as it does under Aroma), and
  * that start does the launch straight away. */
 #define VWII_PENDING  GMW_DIR "/vwii_launch.txt"
+#define VWII_PENDING_REAL GMW_REAL "/vwii_launch.txt"
 
 enum { L_NONE, L_RPX, L_VWII_MENU, L_VWII_TITLE, L_SELF };
 static int kind = L_NONE;
@@ -125,7 +129,7 @@ static bool priiloader_there(void)
 static bool hbl2hbc_target(uint32_t low, const char *name)
 {
     if (vfs_exists(HBL2HBC_TXT) && !vfs_exists(HBL2HBC_SAVED)) vfs_rename(HBL2HBC_TXT, HBL2HBC_SAVED);
-    FILE *f = fopen(HBL2HBC_TXT, "wb");
+    FILE *f = fopen(HBL2HBC_REAL, "wb");
     if (!f) return false;
     char id[5] = { (char)(low >> 24), (char)(low >> 16), (char)(low >> 8), (char)low, 0 };
     fprintf(f, "%s=%s\n", id, name);
@@ -160,7 +164,8 @@ static bool self_path(void)
 
 static bool write_pending(bool menu, uint32_t low)
 {
-    FILE *f = fopen(VWII_PENDING, "wb");
+    gmw_mkdir(GMW_REAL);
+    FILE *f = fopen(VWII_PENDING_REAL, "wb");
     if (!f) return false;
     if (menu) fprintf(f, "menu\n");
     else fprintf(f, "title %08X\n", (unsigned)low);
@@ -171,12 +176,12 @@ bool launch_pending(void)
 {
     if (!vfs_exists(VWII_PENDING)) return false;
     char line[64] = "";
-    FILE *f = fopen(VWII_PENDING, "rb");
+    FILE *f = fopen(VWII_PENDING_REAL, "rb");
     if (f) {
         if (!fgets(line, sizeof(line), f)) line[0] = 0;
         fclose(f);
     }
-    remove(VWII_PENDING);               /* once only, whatever happens next */
+    remove(VWII_PENDING_REAL);          /* once only, whatever happens next */
     if (launched_from_hbl()) return false;   /* left over from a start that didn't get here */
     unsigned low = 0;
     if (!strncmp(line, "menu", 4)) {
@@ -194,7 +199,7 @@ bool launch_pending(void)
 void launch_restore(void)
 {
     if (!vfs_exists(HBL2HBC_SAVED)) return;
-    remove(HBL2HBC_TXT);
+    remove(HBL2HBC_REAL);
     vfs_rename(HBL2HBC_SAVED, HBL2HBC_TXT);
 }
 
