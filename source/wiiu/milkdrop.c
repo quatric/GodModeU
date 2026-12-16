@@ -67,8 +67,9 @@ static int worker(int argc, void *argv)
         job = false;
         OSUnlockMutex(&mtx);
 
-        if (w != open_w || h != open_h) {   /* a new size: projectM starts again at it */
+        if (w != open_w || h != open_h) {   /* a new size (full screen): projectM starts again at it */
             char err[128] = "";
+            int keep = open_w && !failed ? pmsoft_preset_index() : -1;
             pmsoft_close();
             open_w = w;
             open_h = h;
@@ -77,9 +78,11 @@ static int worker(int argc, void *argv)
                 char msg[160];
                 snprintf(msg, sizeof(msg), "MilkDrop could not start (%s)", err);
                 set_status(msg);
-            } else {                    /* a different preset each time the player opens */
+            } else {                    /* a different preset each time the player opens, the same one at a new size */
                 pmsoft_set_auto(AUTO_SECONDS);
-                if (pmsoft_preset_count() > 1)
+                if (keep >= 0)
+                    pmsoft_select(keep);
+                else if (pmsoft_preset_count() > 1)
                     pmsoft_select((int)((u32)OSGetSystemTick() % (u32)pmsoft_preset_count()));
             }
         }
