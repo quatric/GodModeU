@@ -75,8 +75,9 @@ static u8 *fetch(void *ctx, const char *name, uint32_t *len)
 
 #define MAX_ANIMS 64
 
-/* The layout's animations: the .bflan files of the anim/ folder beside blyt/ that move something in it. */
-static int find_anims(const where_t *w, const wlayout_t *l, wlanim_t **out, int max)
+/* The layout's animations: the .bflan files of the anim/ folder beside blyt/ that move something in it, and
+ * their file names. */
+static int find_anims(const where_t *w, const wlayout_t *l, wlanim_t **out, char (*names)[64], int max)
 {
     if (!w->up[0]) return 0;
     char dir[600];
@@ -100,6 +101,7 @@ static int find_anims(const where_t *w, const wlayout_t *l, wlanim_t **out, int 
             wlanim_free(a);
             continue;
         }
+        snprintf(names[n], sizeof(names[n]), "%s", e[i].name);
         out[n++] = a;
     }
     free(e);
@@ -147,7 +149,75 @@ static int next_flags(int f)
     }
 }
 
+/* A .bflan on its own: the layout it moves, from the blyt/ folder beside its anim/ folder. By name first
+ * ("lyt_00_In.bflan" moves "lyt_00.bflyt"), else the one it moves the most panes of. */
+static bool layout_of_anim(const char *anim_path, const u8 *b, u32 len, char *out, size_t cap)
+{
+    const char *err;
+    wlanim_t *a = wlanim_load(b, len, &err);
+    if (!a) return false;
+    char dir[512];
+    snprintf(dir, sizeof(dir), "%s", anim_path);
+    char *slash = strrchr(dir, '/');
+    if (slash) *slash = 0;
+    slash = strrchr(dir, '/');
+    if (!slash || strcmp(slash, "/anim")) {
+        wlanim_free(a);
+        return false;
+    }
+    strcpy(slash, "/blyt");
+    const char *aname = vfs_basename(anim_path);
+    vfs_entry *e = NULL;
+    int cnt = 0, best = 0;
+    bool found = false;
+    if (vfs_list(dir, &e, &cnt)) {
+        for (int i = 0; i < cnt; i++) {
+            size_t nl = strlen(e[i].name);
+            if (e[i].is_dir || nl < 7 || strcasecmp(e[i].name + nl - 6, ".bflyt")) continue;
+            char p[1024];
+            snprintf(p, sizeof(p), "%s/%s", dir, e[i].name);
+            u32 ll;
+            u8 *lb = load_all(p, &ll, 0x14);
+            wlayout_t *l = lb ? wlayout_load(lb, ll, NULL, NULL, &err) : NULL;   /* no textures: only its panes */
+            free(lb);
+            if (!l) continue;
+            int m = wlayout_anim_matches(l, a);
+            wlayout_free(l);
+            /* a name match beats any count, the longest name first */
+            bool named = !strncasecmp(aname, e[i].name, nl - 6) && aname[nl - 6] == '_';
+            int score = named ? (1 << 20) + (int)nl : m;
+            if (m > 0 && score > best) {
+                best = score;
+                snprintf(out, cap, "%s", p);
+                found = true;
+            }
+        }
+        free(e);
+    }
+    wlanim_free(a);
+    return found;
+}
+
+static bool view(const char *path, const char *play);
+
 bool flyt_view(const char *path)
+{
+    u32 len;
+    u8 *b = load_all(path, &len, 0x14);
+    if (!b) return false;
+    if (!memcmp(b, "FLAN", 4)) {
+        char layout[1024];
+        ui_splash("Looking for its layout...");
+        bool ok = layout_of_anim(path, b, len, layout, sizeof(layout));
+        free(b);
+        return ok && view(layout, vfs_basename(path));
+    }
+    free(b);
+    return view(path, NULL);
+}
+
+/* The layout at path; play: the file name of one of its animations to start with, or NULL. */
+static bool view(const char *path, const char *play)
 {
     u32 len;
     u8 *b = load_all(path, &len, 0x14);
@@ -183,11 +253,17 @@ bool flyt_view(const char *path)
     }
 
     wlanim_t *anims[MAX_ANIMS];
+    static char anim_names[MAX_ANIMS][64];
     int nanim = 0, anim = -1;               /* the animation playing, or none */
     {
         ui_splash("Looking for animations...");
-        nanim = find_anims(&w, l, anims, MAX_ANIMS);
+        nanim = find_anims(&w, l, anims, anim_names, MAX_ANIMS);
     }
+    for (int i = 0; play && i < nanim; i++)
+        if (!strcasecmp(anim_names[i], play)) {
+            anim = i;
+            wlayout_set_anim(l, anims[anim], fetch, &w);
+        }
     OSTime t0 = OSGetSystemTime();
     float frame = 0;
     wlayout_info_t in;
