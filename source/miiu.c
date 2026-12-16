@@ -261,7 +261,7 @@ static void draw(int cursor, int top, int rows, bool loaded)
     else
         ui_field(1, 1, cols - 2, "No %s Mii database found.", db->title);
     ui_reset();
-    bool faces = nmiis && faces_ready();
+    bool faces = nmiis && (db == &WIIU ? u_ok : v_ok);
     int list_w = faces ? cols - PANEL_W - 1 : cols - 1;
     for (int i = 0; i < rows && top + i < nmiis; i++) {
         const mii_t *m = &miis[top + i];
@@ -377,6 +377,7 @@ void miiu_export(void)
 {
     ui_splash("Reading the Mii database...");
     bool loaded = load(&WIIU);
+    if (nmiis) faces_ready();               /* before drawing: its splash or message would stay behind otherwise */
     int cursor = 0, top = 0, rows = ui_rows() - 6, idle = 0;
     u32 p = 1;
     for (;;) {
@@ -407,6 +408,7 @@ void miiu_export(void)
         if (p & WPAD_BUTTON_MINUS) {
             ui_splash("Reading the Mii database...");
             loaded = load(db == &WIIU ? &VWII : &WIIU);
+            if (nmiis) faces_ready();
             cursor = top = 0;
         }
         if (p & (WPAD_BUTTON_B | WPAD_BUTTON_HOME))
