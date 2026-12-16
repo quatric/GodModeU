@@ -11,6 +11,8 @@
 #include <string.h>
 
 #include "miiu.h"
+#include "miiface.h"
+#include "ufaces.h"
 #include "ui.h"
 #include "input.h"
 #include "vfs.h"
@@ -50,6 +52,50 @@ typedef struct {
 static mii_t *miis;
 static int nmiis;
 static const mii_db *db;
+
+/* faces: Wii U Miis through MiiKit's FFL renderer (ufaces.c), vWii Miis as the Miis screen draws them */
+#define PANEL_W 26
+static int expression;
+static bool u_tried, u_ok, v_tried, v_ok;
+
+static bool faces_ready(void)
+{
+    char err[256];
+    if (db == &WIIU && !u_tried) {
+        u_tried = true;
+        if (!(u_ok = ufaces_open(err, sizeof(err)))) ui_message("MII FACES", C_YELLOW, err);
+    }
+    if (db == &VWII && !v_tried) {
+        v_tried = true;
+        if (!(v_ok = miiface_open(err, sizeof(err)))) ui_message("MII FACES", C_YELLOW, err);
+    }
+    return db == &WIIU ? u_ok : v_ok;
+}
+
+static bool face_draw(const u8 *rec, int x, int y)
+{
+    return db == &WIIU ? ufaces_draw(rec, expression, x, y) : miiface_draw(rec, expression, x, y);
+}
+
+static bool face_prepare(const u8 *rec, int expr)
+{
+    return db == &WIIU ? ufaces_prepare(rec, expr) : miiface_prepare(rec, expr);
+}
+
+/* Faces are drawn on the CPU, which takes a moment: while nothing is pressed for a while, the likely next ones are
+ * drawn ahead, one a frame (the other expressions of the Mii shown, then its neighbours'). */
+static void faces_ahead(int cursor, int *idle, u32 p)
+{
+    if (p || !nmiis || !(db == &WIIU ? u_ok : v_ok)) {
+        *idle = 0;
+        return;
+    }
+    if (++*idle < 20) return;
+    for (int k = 1; k < MIIFACE_EXPRESSIONS; k++)
+        if (face_prepare(miis[cursor].data, (expression + k) % MIIFACE_EXPRESSIONS)) return;
+    if (cursor + 1 < nmiis && face_prepare(miis[cursor + 1].data, expression)) return;
+    if (cursor > 0) face_prepare(miis[cursor - 1].data, expression);
+}
 
 enum { NAME_SCREEN, NAME_FILE, NAME_ASCII };
 
@@ -215,17 +261,31 @@ static void draw(int cursor, int top, int rows, bool loaded)
     else
         ui_field(1, 1, cols - 2, "No %s Mii database found.", db->title);
     ui_reset();
+    bool faces = nmiis && faces_ready();
+    int list_w = faces ? cols - PANEL_W - 1 : cols - 1;
     for (int i = 0; i < rows && top + i < nmiis; i++) {
         const mii_t *m = &miis[top + i];
         if (top + i == cursor) { ui_bg(C_CYAN); ui_color(C_BLACK, false); }
         else ui_color(C_WHITE, m->marked);
-        ui_field(3 + i, 0, cols - 1, " %s %-12s  by %s", m->marked ? "[x]" : "[ ]", m->name, m->creator);
+        ui_field(3 + i, 0, list_w, " %s %-12s  by %s", m->marked ? "[x]" : "[ ]", m->name, m->creator);
         ui_reset();
     }
     ui_color(C_CYAN, true);
-    ui_field(ui_rows() - 2, 1, cols - 2, "A Mark   Y / 1 Mark all   R / + Export   L / - %s Miis   B Back",
-             db == &WIIU ? "vWii" : "Wii U");
+    if (faces)
+        ui_field(ui_rows() - 2, 1, cols - 2, "A Mark   Y / 1 Mark all   R / + Export   L / - %s Miis   X / 2 Face: %s   "
+                 "B Back", db == &WIIU ? "vWii" : "Wii U", miiface_expression_name(expression));
+    else
+        ui_field(ui_rows() - 2, 1, cols - 2, "A Mark   Y / 1 Mark all   R / + Export   L / - %s Miis   B Back",
+                 db == &WIIU ? "vWii" : "Wii U");
     ui_reset();
+    if (faces) {                            /* last: text would draw over it */
+        int pc = cols - PANEL_W + 1, col = pc + (PANEL_W - 2 - MIIFACE_WIDTH / 8) / 2;
+        if (!face_draw(miis[cursor].data, 16 + col * 8, 16 + 3 * 16)) {     /* the console grid, wiiu/console.c */
+            ui_color(C_WHITE, false);
+            ui_field(3 + MIIFACE_HEIGHT / 32, col + 6, 12, "(no picture)");
+            ui_reset();
+        }
+    }
 }
 
 /* Mounted SD and USB drives; never the protected internal storage. */
@@ -317,12 +377,16 @@ void miiu_export(void)
 {
     ui_splash("Reading the Mii database...");
     bool loaded = load(&WIIU);
-    int cursor = 0, top = 0, rows = ui_rows() - 6;
+    int cursor = 0, top = 0, rows = ui_rows() - 6, idle = 0;
+    u32 p = 1;
     for (;;) {
         if (cursor < top) top = cursor;
         if (cursor >= top + rows) top = cursor - rows + 1;
-        draw(cursor, top, rows, loaded);
-        u32 p = input_pressed();
+        if (p) draw(cursor, top, rows, loaded);
+        p = input_pressed();
+        faces_ahead(cursor, &idle, p);
+        if (p & WPAD_BUTTON_2)
+            expression = (expression + 1) % MIIFACE_EXPRESSIONS;
         if (nmiis) {
             if (p & WPAD_BUTTON_UP)    cursor = cursor ? cursor - 1 : nmiis - 1;
             if (p & WPAD_BUTTON_DOWN)  cursor = (cursor + 1) % nmiis;
@@ -349,4 +413,7 @@ void miiu_export(void)
             break;
     }
     free_list();
+    ufaces_close();
+    miiface_close();
+    u_tried = v_tried = u_ok = v_ok = false;
 }
