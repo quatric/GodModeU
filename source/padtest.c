@@ -2,7 +2,7 @@
  * Controller test, in the style of the Visual Controller Test on WiiBrew. One panel for the controller that was used last
  * (the list above it shows all of them): its buttons light up while held, its sticks show as a dot in a box, the analog
  * triggers as bars, and a Wii Remote's pointer and battery as numbers. The buttons go by the controller's own names (the
- * GamePad's X, Y, L, ZL...), and the line under them shows what the menus make of them from the folded mask libwiiuinput
+ * GamePad's X, Y, L, ZL...; a stick pressed in lights its own name), and the line under them shows what the menus make of them from the folded mask libwiiuinput
  * gives (X is 2, L and ZL are -); the raw bits are printed at the bottom.
  */
 #include <stdio.h>
@@ -40,14 +40,14 @@ static const btn_t GAMEPAD[] = {
     { VPAD_BUTTON_L, "L" }, { VPAD_BUTTON_R, "R" }, { VPAD_BUTTON_ZL, "ZL" }, { VPAD_BUTTON_ZR, "ZR" },
     { VPAD_BUTTON_PLUS, "+" }, { VPAD_BUTTON_MINUS, "-" }, { VPAD_BUTTON_HOME, "HOME" },
     { VPAD_BUTTON_UP, "Up" }, { VPAD_BUTTON_DOWN, "Down" }, { VPAD_BUTTON_LEFT, "Left" }, { VPAD_BUTTON_RIGHT, "Right" },
-    { VPAD_BUTTON_STICK_L, "LStick" }, { VPAD_BUTTON_STICK_R, "RStick" }, { VPAD_BUTTON_TV, "TV" }, { 0 },
+    { VPAD_BUTTON_TV, "TV" }, { 0 },
 };
 static const btn_t PRO[] = {
     { WPAD_PRO_BUTTON_A, "A" }, { WPAD_PRO_BUTTON_B, "B" }, { WPAD_PRO_BUTTON_X, "X" }, { WPAD_PRO_BUTTON_Y, "Y" },
     { WPAD_PRO_BUTTON_L, "L" }, { WPAD_PRO_BUTTON_R, "R" }, { WPAD_PRO_BUTTON_ZL, "ZL" }, { WPAD_PRO_BUTTON_ZR, "ZR" },
     { WPAD_PRO_BUTTON_PLUS, "+" }, { WPAD_PRO_BUTTON_MINUS, "-" }, { WPAD_PRO_BUTTON_HOME, "HOME" },
     { WPAD_PRO_BUTTON_UP, "Up" }, { WPAD_PRO_BUTTON_DOWN, "Down" }, { WPAD_PRO_BUTTON_LEFT, "Left" },
-    { WPAD_PRO_BUTTON_RIGHT, "Right" }, { WPAD_PRO_BUTTON_STICK_L, "LStick" }, { WPAD_PRO_BUTTON_STICK_R, "RStick" }, { 0 },
+    { WPAD_PRO_BUTTON_RIGHT, "Right" }, { 0 },
 };
 static const btn_t CLASSIC[] = {
     { WPAD_CLASSIC_BUTTON_A, "A", true }, { WPAD_CLASSIC_BUTTON_B, "B", true }, { WPAD_CLASSIC_BUTTON_X, "X", true },
@@ -110,23 +110,34 @@ static void draw_buttons(int row, int col, const input_device *d)
     }
 }
 
-/* A stick as a dot in a box: the centre is marked, and x/y are printed beside it. */
-static void draw_stick(int row, int col, const char *name, float x, float y)
+/* A stick as a dot in a square box, its centre marked and x/y printed under it. The dots inside it trace a round
+ * gate, as on the GamePad, Pro and Classic sticks, whose diagonals stop near 0.7 on each axis; a stick that does
+ * reach the corners (a GameCube pad's octagon) still shows there. Its name lights up while it's pressed in. */
+static void draw_stick(int row, int col, const char *name, float x, float y, bool pressed)
 {
-    ui_color(C_CYAN, true);
-    ui_field(row, col, 22, "%s", name);
+    if (pressed) {
+        ui_bg(C_GREEN);
+        ui_color(C_BLACK, true);
+    } else {
+        ui_color(C_CYAN, true);
+    }
+    ui_field(row, col, 22, "%s%s", name, pressed ? " (pressed)" : "");
     ui_reset();
     int dx = (int)((clampf(x, -1, 1) + 1) * (BOXW - 1) / 2 + 0.5f);
     int dy = (int)((1 - clampf(y, -1, 1)) * (BOXH - 1) / 2 + 0.5f);
     for (int r = 0; r < BOXH; r++) {
-        char line[BOXW + 1];
-        for (int c = 0; c < BOXW; c++) line[c] = r == BOXH / 2 && c == BOXW / 2 ? '+' : '.';
-        line[BOXW] = 0;
+        char line[BOXW + 3];
+        line[0] = line[BOXW + 1] = '|';
+        for (int c = 0; c < BOXW; c++) {
+            float nx = (c - BOXW / 2) / (float)(BOXW / 2), ny = (r - BOXH / 2) / (float)(BOXH / 2);
+            line[1 + c] = r == BOXH / 2 && c == BOXW / 2 ? '+' : nx * nx + ny * ny <= 1.05f ? '.' : ' ';
+        }
+        line[BOXW + 2] = 0;
         ui_color(C_WHITE, false);
-        ui_field(row + 1 + r, col, BOXW, "%s", line);
+        ui_field(row + 1 + r, col, BOXW + 2, "%s", line);
         if (r == dy) {
             ui_color(C_GREEN, true);
-            ui_field(row + 1 + r, col + dx, 1, "O");
+            ui_field(row + 1 + r, col + 1 + dx, 1, "O");
         }
         ui_reset();
     }
@@ -180,8 +191,11 @@ static void draw_panel(const input_device *d, int n, int focus, const char *leav
             if (x->held & MENU[i].bit)
                 snprintf(menus + strlen(menus), sizeof(menus) - strlen(menus), " %s", MENU[i].name);
         ui_field(top + 4, 1, cols - 2, "In menus:%s", menus[0] ? menus : " -");
-        draw_stick(top + 5, 1, "Left stick", x->lx, x->ly);
-        draw_stick(top + 5, 26, "Right stick", x->rx, x->ry);
+        bool pad = x->kind == INPUT_DEV_GAMEPAD, pro = x->kind == INPUT_DEV_PRO;
+        draw_stick(top + 5, 1, "Left stick", x->lx, x->ly,
+                   (pad && (x->raw & VPAD_BUTTON_STICK_L)) || (pro && (x->raw & WPAD_PRO_BUTTON_STICK_L)));
+        draw_stick(top + 5, 26, "Right stick", x->rx, x->ry,
+                   (pad && (x->raw & VPAD_BUTTON_STICK_R)) || (pro && (x->raw & WPAD_PRO_BUTTON_STICK_R)));
         /* the GamePad's and Pro Controller's triggers are ZL and ZR, on / off */
         bool z = x->kind == INPUT_DEV_GAMEPAD || x->kind == INPUT_DEV_PRO;
         draw_trigger(top + 5 + BOXH + 3, 1, z ? "ZL" : "L", x->lt);

@@ -372,6 +372,15 @@ static const entry_t *face(const u8 *rec, int expression)
     return e;
 }
 
+bool miiface_prepare(const u8 *rec, int expression)
+{
+    if (!have_res) return false;
+    for (int i = 0; i < ncache; i++)
+        if (cache[i].expression == expression && !memcmp(cache[i].rec, rec, MII_SIZE)) return false;
+    face(rec, expression);
+    return true;
+}
+
 bool miiface_draw(const u8 *rec, int expression, int x, int y)
 {
     int fw, fh;

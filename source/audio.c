@@ -1276,9 +1276,13 @@ static void draw_gen(const gen_info *in, const char *name, u64 played, bool paus
         ui_field(rows - 2, 1, cols - 2, "1 Loop%s%s%s", in->channels > 2 ? "  - Channels" : "",
                  viz_mode ? "  + Full screen" : "", viz_mode == VIZ_MILKDROP ? "  2 Next preset" : "");
     ui_reset();
-    /* a line of its own: on the key line, a MilkDrop preset's name ran off the screen */
+    /* a line of its own: on the key line, a MilkDrop preset's name ran off the screen. Not through ui_field, which
+     * takes a line there for key hints (a preset's name could hold "  A ...") */
+    char vn[200];
+    ui_ascii(vn, sizeof(vn), viz_name(viz_mode));
     ui_color(C_WHITE, false);
-    ui_field(rows - 1, 2, cols - 3, "Visualizer: %s", viz_name(viz_mode));
+    ui_goto(rows - 1, 1);
+    printf("Visualizer: %-*.*s", cols - 14, cols - 14, vn);
     ui_reset();
 }
 

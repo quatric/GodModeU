@@ -85,6 +85,24 @@ static void draw_face(const u8 *rec, int row, int col)
     ui_reset();
 }
 
+#ifdef GMU
+/* The Wii U draws faces on the CPU, so the first look at each expression lagged. While nothing is pressed for a
+ * moment, the likely next ones are drawn ahead, one a frame: the other expressions of the Mii shown, then its
+ * neighbours'. */
+static void faces_ahead(const u8 *rec, const u8 *prev, const u8 *next, int *idle, u32 p)
+{
+    if (p || !faces) {
+        *idle = 0;
+        return;
+    }
+    if (++*idle < 20) return;               /* a third of a second: scrolling is never slowed */
+    for (int k = 1; k < MIIFACE_EXPRESSIONS; k++)
+        if (miiface_prepare(rec, (expression + k) % MIIFACE_EXPRESSIONS)) return;
+    if (next && miiface_prepare(next, expression)) return;
+    if (prev) miiface_prepare(prev, expression);
+}
+#endif
+
 /* The face models, or a message saying why there are none. */
 static void open_faces(void)
 {
@@ -129,6 +147,33 @@ static void draw_details(const u8 *r, const char *name, const char *creator, int
     ui_reset();
 }
 
+/* People pick Greek and Cyrillic letters in a Mii name for their looks, so on screen one that looks like a Latin
+ * letter becomes it (ρ is p, γ is y, ¢ is c); the rest is folded as file names are. */
+static unsigned lookalike(unsigned c)
+{
+    static const struct { u16 from; char to; } t[] = {
+        /* Greek */
+        { 0x391, 'A' }, { 0x392, 'B' }, { 0x395, 'E' }, { 0x396, 'Z' }, { 0x397, 'H' }, { 0x399, 'I' }, { 0x39A, 'K' },
+        { 0x39C, 'M' }, { 0x39D, 'N' }, { 0x39F, 'O' }, { 0x3A1, 'P' }, { 0x3A4, 'T' }, { 0x3A5, 'Y' }, { 0x3A7, 'X' },
+        { 0x386, 'A' }, { 0x388, 'E' }, { 0x389, 'H' }, { 0x38A, 'I' }, { 0x38C, 'O' }, { 0x38E, 'Y' },
+        { 0x3B1, 'a' }, { 0x3B3, 'y' }, { 0x3B5, 'e' }, { 0x3B7, 'n' }, { 0x3B9, 'i' }, { 0x3BA, 'k' }, { 0x3BD, 'v' },
+        { 0x3BF, 'o' }, { 0x3C1, 'p' }, { 0x3C2, 'c' }, { 0x3C4, 't' }, { 0x3C5, 'u' }, { 0x3C7, 'x' }, { 0x3C9, 'w' },
+        { 0x3AC, 'a' }, { 0x3AD, 'e' }, { 0x3AE, 'n' }, { 0x3AF, 'i' }, { 0x3CC, 'o' }, { 0x3CD, 'u' }, { 0x3CE, 'w' },
+        { 0x390, 'i' }, { 0x3B0, 'u' }, { 0x3CA, 'i' }, { 0x3CB, 'u' },
+        /* Cyrillic */
+        { 0x401, 'E' }, { 0x405, 'S' }, { 0x406, 'I' }, { 0x408, 'J' }, { 0x410, 'A' }, { 0x412, 'B' }, { 0x415, 'E' },
+        { 0x41A, 'K' }, { 0x41C, 'M' }, { 0x41D, 'H' }, { 0x41E, 'O' }, { 0x420, 'P' }, { 0x421, 'C' }, { 0x422, 'T' },
+        { 0x423, 'Y' }, { 0x425, 'X' }, { 0x430, 'a' }, { 0x433, 'r' }, { 0x435, 'e' }, { 0x438, 'u' }, { 0x43A, 'k' },
+        { 0x43E, 'o' }, { 0x43F, 'n' }, { 0x440, 'p' }, { 0x441, 'c' }, { 0x443, 'y' }, { 0x445, 'x' }, { 0x448, 'w' },
+        { 0x44C, 'b' }, { 0x451, 'e' }, { 0x455, 's' }, { 0x456, 'i' }, { 0x458, 'j' },
+        /* symbols */
+        { 0xA2, 'c' },
+    };
+    for (size_t i = 0; i < sizeof(t) / sizeof(t[0]); i++)
+        if (t[i].from == c) return (u8)t[i].to;
+    return c;
+}
+
 /* 10 UTF-16BE characters, as UTF-8. Nintendo's private-use glyphs (hearts, symbols) and anything a FAT
  * name can't hold become '_' in a file name and '?' on the screen, which folds the rest to its font. */
 static void utf16_name(const u8 *be, char *out, size_t sz, bool for_file)
@@ -138,6 +183,7 @@ static void utf16_name(const u8 *be, char *out, size_t sz, bool for_file)
         unsigned c = be[i * 2] << 8 | be[i * 2 + 1];
         if (!c)
             break;
+        if (!for_file) c = lookalike(c);
         char buf[4];
         int n = 0;
         if (c < 0x20 || (c >= 0xE000 && c <= 0xF8FF) || (c < 0x80 && strchr("\\/:*?\"<>|", (int)c)))
@@ -686,7 +732,7 @@ static void mii_list(int src, const char *path, int chan, const char *title)
 
     open_faces();
     bool nand = path && !strcmp(path, RFL_PATH);    /* the Wii's own database: it can be changed */
-    int cursor = 0, top = 0, rows = ui_rows() - 6;
+    int cursor = 0, top = 0, rows = ui_rows() - 6, idle = 0;
     bool full = true;
     u32 p = 0;
     for (;;) {
@@ -699,6 +745,10 @@ static void mii_list(int src, const char *path, int chan, const char *title)
             continue;
         UI_TEST_SHOT();
         p = input_pressed();
+#ifdef GMU
+        faces_ahead(miis[cursor].data, cursor ? miis[cursor - 1].data : NULL,
+                    cursor + 1 < nmiis ? miis[cursor + 1].data : NULL, &idle, p);
+#endif
         if (p & WPAD_BUTTON_UP)    cursor = cursor ? cursor - 1 : nmiis - 1;
         if (p & WPAD_BUTTON_DOWN)  cursor = (cursor + 1) % nmiis;
         if (p & WPAD_BUTTON_LEFT)  cursor = cursor > rows ? cursor - rows : 0;
@@ -822,6 +872,7 @@ static bool mii_single(const char *path)
     open_faces();
     bool full = true;
     u32 p = 0;
+    int idle = 0;
     for (;;) {
         int cols = ui_cols();
         if (full) {
@@ -843,6 +894,9 @@ static bool mii_single(const char *path)
             continue;
         UI_TEST_SHOT();
         p = input_pressed();
+#ifdef GMU
+        faces_ahead(rec, NULL, NULL, &idle, p);
+#endif
         if (p & WPAD_BUTTON_2)
             expression = (expression + 1) % MIIFACE_EXPRESSIONS;
         if (p & (WPAD_BUTTON_B | WPAD_BUTTON_HOME))
