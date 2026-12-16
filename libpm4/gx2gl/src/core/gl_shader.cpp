@@ -13,9 +13,11 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+#include <malloc.h>
 #include <coreinit/cache.h>
 #include <gfd.h>
 #include <gx2/draw.h>
+#include <gx2/event.h>
 #include <gx2/mem.h>
 #include <gx2/shaders.h>
 #include <gx2/state.h>
@@ -2254,6 +2256,28 @@ static bool bind_uniform_block_buffer(GLuint buffer_id, uint32_t offset, uint32_
   return true;
 }
 
+/* GodModeU: a draw's own copy of a program's uniform block. The GPU reads the block when it runs the draw, by
+ * which time a later glUniform for the same program in the frame had changed the one shared shadow. */
+static void *uniform_block_copy(const void *src, uint32_t size) {
+  static uint8_t *ring;
+  static uint32_t used;
+  const uint32_t capacity = 512u * 1024u;
+  uint32_t need = (size + 255u) & ~255u;
+
+  if (!ring) ring = (uint8_t *)memalign(256, capacity);
+  if (!ring || need > capacity) return NULL;
+  if (used + need > capacity) {
+    GX2DrawDone();
+    used = 0;
+  }
+  uint8_t *dst = ring + used;
+  used += need;
+  memcpy(dst, src, size);
+  DCFlushRange(dst, size);
+  GX2Invalidate(GX2_INVALIDATE_MODE_UNIFORM_BLOCK, dst, size);
+  return dst;
+}
+
 static void bind_program_uniform_blocks(GLProgram *prog) {
   if (!g_gl_context || !prog) return;
 
@@ -2279,8 +2303,9 @@ static void bind_program_uniform_blocks(GLProgram *prog) {
                                   false, gx2_location);
       } else if (prog->vs_blocks && (uint32_t)block->vertex_block_index < prog->vs_block_count &&
                  prog->vs_blocks[block->vertex_block_index].buffer) {
-        GX2SetVertexUniformBlock(gx2_location, prog->vs_blocks[block->vertex_block_index].size,
-                                 prog->vs_blocks[block->vertex_block_index].buffer);
+        UniformBlockShadow *shadow = &prog->vs_blocks[block->vertex_block_index];
+        void *copy = uniform_block_copy(shadow->buffer, shadow->size);
+        GX2SetVertexUniformBlock(gx2_location, shadow->size, copy ? copy : shadow->buffer);
       }
     }
 
@@ -2298,8 +2323,9 @@ static void bind_program_uniform_blocks(GLProgram *prog) {
                                   true, gx2_location);
       } else if (prog->ps_blocks && (uint32_t)block->pixel_block_index < prog->ps_block_count &&
                  prog->ps_blocks[block->pixel_block_index].buffer) {
-        GX2SetPixelUniformBlock(gx2_location, prog->ps_blocks[block->pixel_block_index].size,
-                                prog->ps_blocks[block->pixel_block_index].buffer);
+        UniformBlockShadow *shadow = &prog->ps_blocks[block->pixel_block_index];
+        void *copy = uniform_block_copy(shadow->buffer, shadow->size);
+        GX2SetPixelUniformBlock(gx2_location, shadow->size, copy ? copy : shadow->buffer);
       }
     }
   }

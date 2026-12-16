@@ -20,6 +20,7 @@ Changes to projectM itself: `Logging.hpp/.cpp` drop `thread_local` on the Wii U 
 Changes to gx2gl (`src/core/gl_shader.cpp`):
 
 - CafeGLSL gives uniform offsets in 32-bit words, its `__cafe_loose_uniforms` block included; gx2gl used them as byte offsets, so in any shader with more than one uniform the later ones landed on top of the earlier ones (projectM's warp shader read an `aspect` of 0 and its geometry came out wrong).
+- Each draw gets its own copy of a program's uniform block. The GPU reads the block when it runs the draw, after the frame's later `glUniform` calls for the same program, so every flip copy and blur pass in a frame was using the last values set.
 
 `projectm/generated/` holds the files projectM's CMake build would make (config.h, the version and export headers, the built-in shaders). `gx2gl/generated/gx2gl_proc_table.inc` comes from `tools/gen-proc-table.py`.
 
