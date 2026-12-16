@@ -752,6 +752,7 @@ int ui_menu_ex(const char *title, const char **items, const bool *enabled, int n
             if (!p) continue;
         }
         if ((p & WPAD_BUTTON_A) && hit >= 0) sel = scroll + hit;
+        else if ((p & WPAD_BUTTON_A) && input_pointer_click()) p &= ~WPAD_BUTTON_A;
         if (p & WPAD_BUTTON_UP)   sel = (sel + n - 1) % n;
         if (p & WPAD_BUTTON_DOWN) sel = (sel + 1) % n;
         /* page up / down, like the file browser */

@@ -2132,6 +2132,8 @@ int app_run(void)
             }
             if ((p & WPAD_BUTTON_A) && hit >= 0 && base + hit < count)
                 *cur = base + hit;
+            else if ((p & WPAD_BUTTON_A) && input_pointer_click())
+                p &= ~WPAD_BUTTON_A;
         }
         {
             int up = update_poll();
