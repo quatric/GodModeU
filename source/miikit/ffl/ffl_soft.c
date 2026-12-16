@@ -180,7 +180,6 @@ static const float LIGHT_DIR[3] = { -0.4531539f, 0.4226179f, 0.7848859f };
 #define LIGHT_DIFFUSE  0.6f
 #define LIGHT_SPECULAR 0.7f
 #define RIM_COLOR      0.3f
-#define RIM_POWER      2.0f
 
 typedef struct {
 	float ambient[3], diffuse, specular, power;
@@ -210,16 +209,21 @@ static void light(const material *m, const float n[3], const float tan[3], const
 	const float *l = LIGHT_DIR;
 	float ln = dot3(l, n);
 	float r[3] = { 2 * ln * n[0] - l[0], 2 * ln * n[1] - l[1], 2 * ln * n[2] - l[2] };
-	float reflection = powf(fmaxf(dot3(r, eye), 0), m->power), strength = 1;
-	if (m->aniso) {
-		float lt = dot3(l, tan), vt = dot3(eye, tan);
-		float vr = sqrtf(fmaxf(1 - lt * lt, 0)) * sqrtf(fmaxf(1 - vt * vt, 0)) - lt * vt;
-		float aniso = powf(fmaxf(vr, 0), m->power);
-		reflection = aniso + (reflection - aniso) * prm[0];
-		strength = prm[1];
+	float reflection = 0, strength = 1;
+	if (m->specular > 0) {
+		reflection = powf(fmaxf(dot3(r, eye), 0), m->power);
+		if (m->aniso) {
+			float lt = dot3(l, tan), vt = dot3(eye, tan);
+			float vr = sqrtf(fmaxf(1 - lt * lt, 0)) * sqrtf(fmaxf(1 - vt * vt, 0)) - lt * vt;
+			float aniso = powf(fmaxf(vr, 0), m->power);
+			reflection = aniso + (reflection - aniso) * prm[0];
+			strength = prm[1];
+		}
 	}
 	float spec = LIGHT_SPECULAR * m->specular * reflection * strength;
-	float rim = RIM_COLOR * powf(prm[3] * (1 - fabsf(n[2])), RIM_POWER);
+	/* FFL's rim power is 2: a square, without powf. */
+	float rim_w = prm[3] * (1 - fabsf(n[2]));
+	float rim = RIM_COLOR * rim_w * rim_w;
 	float diffuse = LIGHT_DIFFUSE * m->diffuse * fmaxf(ln, 0.1f);
 	for (int k = 0; k < 3; k++)
 		rgb[k] = (LIGHT_AMBIENT * m->ambient[k] + diffuse) * rgb[k] + spec + rim;
@@ -230,6 +234,16 @@ static void shade(const ffl_part *p, const material *mt, const svert *a, const s
 	float iw = l0 * a->w + l1 * b->w + l2 * c->w;
 	float u = (l0 * a->u + l1 * b->u + l2 * c->u) / iw;
 	float v = (l0 * a->v + l1 * b->v + l2 * c->v) / iw;
+	float tx[4] = { 1, 1, 1, 1 }, s[4];
+	/* Mirrored, as FFL samples: the skin and glass textures are half of
+	 * the face, mapped from 0 to 2 across it. */
+	if (p->tex)
+		ffl_sample(p->tex, u, v, FFL_WRAP_MIRROR, tx);
+	ffl_modulate(p->mode, (const float (*)[3]) p->color, tx, s);
+	/* Most of the face's see-through layer is empty: skip it before lighting. */
+	if (see_through && s[3] <= 0)
+		return;
+
 	float n[3], tan[3], eye[3], prm[4];
 	for (int k = 0; k < 3; k++) {
 		n[k] = (l0 * a->n[k] + l1 * b->n[k] + l2 * c->n[k]) / iw;
@@ -244,12 +258,6 @@ static void shade(const ffl_part *p, const material *mt, const svert *a, const s
 		eye[k] = el > 1e-6f ? eye[k] / el : k == 2;
 	}
 
-	float tx[4] = { 1, 1, 1, 1 }, s[4];
-	/* Mirrored, as FFL samples: the skin and glass textures are half of
-	 * the face, mapped from 0 to 2 across it. */
-	if (p->tex)
-		ffl_sample(p->tex, u, v, FFL_WRAP_MIRROR, tx);
-	ffl_modulate(p->mode, (const float (*)[3]) p->color, tx, s);
 	light(mt, n, tan, eye, prm, s);
 	size_t i = (size_t) y * t->w + x;
 	float *o = t->rgba + 4 * i;
@@ -260,8 +268,6 @@ static void shade(const ffl_part *p, const material *mt, const svert *a, const s
 		t->depth[i] = z;
 		return;
 	}
-	if (s[3] <= 0)
-		return;
 	for (int k = 0; k < 3; k++)
 		o[k] = clamp01(s[k]) * s[3] + o[k] * (1 - s[3]);
 	o[3] = s[3] + o[3] * (1 - s[3]);
@@ -314,7 +320,7 @@ static void mat_rot(float m[9], float yaw, float pitch) {
 }
 
 int ffl_render(const ffl_model *model, const ffl_view *view, int w, int h, uint8_t *rgba) {
-	ffl_view def = { 0, 0, 15, 1, 0 };
+	ffl_view def = { 0, 0, 15, 1, 0, 0 };
 	target t;
 	const float *bb;
 	float bust[6];
@@ -345,8 +351,9 @@ int ffl_render(const ffl_model *model, const ffl_view *view, int w, int h, uint8
 	float rot[9];
 	mat_rot(rot, view->yaw * PI_F / 180, view->pitch * PI_F / 180);
 
-	t.w = w * 2;
-	t.h = h * 2;
+	int ss = view->fast ? 1 : 2;      /* samples across a pixel */
+	t.w = w * ss;
+	t.h = h * ss;
 	t.rgba = calloc((size_t) t.w * t.h, 4 * sizeof(float));
 	t.depth = malloc((size_t) t.w * t.h * sizeof(float));
 	if (!t.rgba || !t.depth) {
@@ -408,25 +415,26 @@ int ffl_render(const ffl_model *model, const ffl_view *view, int w, int h, uint8
 			free(sv);
 		}
 
-	/* 2x2 down to the picture, over what's already there. */
+	/* The samples down to the picture, over what's already there. */
+	int ns = ss * ss;
 	for (int y = 0; y < h; y++)
 		for (int x = 0; x < w; x++) {
 			float acc[4] = { 0, 0, 0, 0 };
-			for (int k = 0; k < 4; k++) {
-				const float *s = t.rgba + (((size_t) (2 * y + (k >> 1)) * t.w) + 2 * x + (k & 1)) * 4;
+			for (int k = 0; k < ns; k++) {
+				const float *s = t.rgba + (((size_t) (ss * y + k / ss) * t.w) + ss * x + k % ss) * 4;
 				/* Stored premultiplied (opaque pixels have alpha 1). */
 				for (int c = 0; c < 3; c++)
 					acc[c] += s[c];
 				acc[3] += s[3];
 			}
 			uint8_t *o = rgba + ((size_t) y * w + x) * 4;
-			float a = acc[3] / 4;
+			float a = acc[3] / ns;
 			if (a <= 0)
 				continue;
 			float da = o[3] / 255.0f;
 			float oa = a + da * (1 - a);
 			for (int c = 0; c < 3; c++) {
-				float col = acc[c] / 4 + (o[c] / 255.0f) * da * (1 - a);
+				float col = acc[c] / ns + (o[c] / 255.0f) * da * (1 - a);
 				o[c] = (uint8_t) lrintf(clamp01(col / oa) * 255);
 			}
 			o[3] = (uint8_t) lrintf(clamp01(oa) * 255);
