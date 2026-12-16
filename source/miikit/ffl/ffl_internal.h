@@ -42,4 +42,26 @@ void ffl_canvas_quad(ffl_canvas *c, const float m[6], float x0, float ua, float 
 /* The same, the texture stretched over the whole canvas. */
 void ffl_canvas_full(ffl_canvas *c, const ffl_tex *tex, int mode, const float col[3][3], int blend);
 
+/* A scene for the CPU renderer (ffl_soft.c): the model's head, placed by
+ * `head` (NULL: as built), with solid meshes around it, such as a body. */
+typedef struct {
+	int nvert, ntri;
+	const float *pos, *nrm;     /* 3 a vertex */
+	const uint16_t *tri;        /* 3 a triangle */
+	float color[3];
+	int pants;                  /* the trousers' material, else the body's */
+} ffl_mesh;
+
+typedef struct {
+	float target[3];            /* what the camera looks at */
+	float dist;                 /* the camera's distance from it, along +Z */
+	float fovy;                 /* radians */
+	float rot[9];               /* turns the scene about the target */
+	float radius;               /* how far the scene reaches from the target */
+} ffl_camera;
+
+int ffl_draw_scene(const ffl_model *model, const float head[3][4], const ffl_mesh *mesh, int nmesh,
+	const ffl_camera *cam, int fast, int w, int h, uint8_t *rgba);
+void ffl_favorite_color(int index, float out[3]);
+
 #endif

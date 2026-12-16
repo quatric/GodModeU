@@ -49,6 +49,10 @@ static const float FAVORITE[12][3] = {
 	{ .282f, .220f, .094f }, { .878f, .878f, .878f }, { .094f, .094f, .078f },
 };
 
+void ffl_favorite_color(int index, float out[3]) {
+	memcpy(out, FAVORITE[index < 0 ? 0 : index > 11 ? 11 : index], sizeof(float) * 3);
+}
+
 static void set_cols(float out[3][3], const float *r, const float *g, const float *b) {
 	memcpy(out[0], r, sizeof(float) * 3);
 	memcpy(out[1], g ? g : r, sizeof(float) * 3);
