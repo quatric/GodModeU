@@ -1952,8 +1952,8 @@ static bool system_menu(void)
             return false;
         case M_FTP: {
             const char *modes[] = {
-                "Read-only (browse and download)",
                 "Read/write (upload, rename, delete)",
+                "Read-only (browse and download)",
                 "Install server: archives unpacked onto the SD card",
                 "Install server: archives unpacked onto a USB drive",
             };
@@ -1961,7 +1961,7 @@ static bool system_menu(void)
             if (m < 0)
                 break;                  /* back to this menu */
             sfx_cancel();               /* the click comes once the network is up */
-            ftp_run(m == 1, m == 2 ? FTP_INSTALL_SD : m == 3 ? FTP_INSTALL_USB : FTP_INSTALL_OFF);
+            ftp_run(m == 0, m == 2 ? FTP_INSTALL_SD : m == 3 ? FTP_INSTALL_USB : FTP_INSTALL_OFF);
             reload_keep_safe();
             return false;
         }
