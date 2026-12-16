@@ -850,6 +850,8 @@ static bool read_uniform_words(GLProgram *prog, GLint location, uint32_t *words,
 
   block = pixel_stage ? (block_index < prog->ps_block_count ? &prog->ps_blocks[block_index] : NULL)
                       : (block_index < prog->vs_block_count ? &prog->vs_blocks[block_index] : NULL);
+  /* GodModeU: word offsets, as in write_uniform_storage_words */
+  offset *= sizeof(uint32_t);
   if (!block || !block->buffer || offset + word_count * sizeof(uint32_t) > block->size) {
     return false;
   }
@@ -1990,8 +1992,11 @@ static bool write_uniform_storage_words(GLProgram *prog, GLint location,
   UniformBlockShadow *block = is_pixel
                                   ? (block_idx < prog->ps_block_count ? &prog->ps_blocks[block_idx] : NULL)
                                   : (block_idx < prog->vs_block_count ? &prog->vs_blocks[block_idx] : NULL);
-  if (!block || !block->buffer || offset + byte_count > block->size) return false;
-  uint32_t *dst = (uint32_t *)((uint8_t *)block->buffer + offset);
+  /* GodModeU: CafeGLSL gives uniform offsets in 32-bit words (its __cafe_loose_uniforms block too), not bytes:
+   * read as bytes, every uniform after the first landed on top of the ones before it. */
+  uint32_t block_offset = ((uint32_t)location & 0xFFFFu) * sizeof(uint32_t) + extra_offset_bytes;
+  if (!block || !block->buffer || block_offset + byte_count > block->size) return false;
+  uint32_t *dst = (uint32_t *)((uint8_t *)block->buffer + block_offset);
   for (GLsizei i = 0; i < count_words; ++i) dst[i] = CPU_TO_GPU_32(data[i]);
   DCFlushRange(dst, byte_count);
   return true;
@@ -3806,14 +3811,15 @@ static void update_private_fragment_uniform(GLProgram *prog) {
 
     if (uniform->block >= 0) {
       uint32_t index = (uint32_t)uniform->block;
+      uint32_t byte_offset = uniform->offset * sizeof(word);   /* GodModeU: CafeGLSL's offsets are words */
       if (!prog->ps_blocks || index >= prog->ps_block_count ||
           !prog->ps_blocks[index].buffer ||
-          uniform->offset > prog->ps_blocks[index].size ||
-          sizeof(word) > prog->ps_blocks[index].size - uniform->offset) {
+          byte_offset > prog->ps_blocks[index].size ||
+          sizeof(word) > prog->ps_blocks[index].size - byte_offset) {
         continue;
       }
       uint32_t swapped = CPU_TO_GPU_32(word);
-      memcpy((uint8_t *)prog->ps_blocks[index].buffer + uniform->offset,
+      memcpy((uint8_t *)prog->ps_blocks[index].buffer + byte_offset,
              &swapped, sizeof(swapped));
       DCFlushRange(prog->ps_blocks[index].buffer, prog->ps_blocks[index].size);
       continue;

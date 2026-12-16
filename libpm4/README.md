@@ -15,6 +15,12 @@ This is on the `dev/jaxi-projectm4` branch only. It tries the modern projectM, w
 
 Changes to projectM itself: `Logging.hpp/.cpp` drop `thread_local` on the Wii U (an RPX can't hold thread-local data), and stb_image is built with `STBI_NO_THREAD_LOCALS` for the same reason.
 
+`Renderer/Framebuffer.cpp` forgets a removed attachment before it rebuilds the framebuffer's draw buffers. projectM did it the other way round, so after the warp pass the draw buffers still named the motion-vector texture it had just taken off. Desktop drivers draw anyway; gx2gl, like OpenGL 3.3, calls that framebuffer incomplete and dropped every draw into it, so waves, shapes, borders and the whole composite never reached the picture.
+
+Changes to gx2gl (`src/core/gl_shader.cpp`):
+
+- CafeGLSL gives uniform offsets in 32-bit words, its `__cafe_loose_uniforms` block included; gx2gl used them as byte offsets, so in any shader with more than one uniform the later ones landed on top of the earlier ones (projectM's warp shader read an `aspect` of 0 and its geometry came out wrong).
+
 `projectm/generated/` holds the files projectM's CMake build would make (config.h, the version and export headers, the built-in shaders). `gx2gl/generated/gx2gl_proc_table.inc` comes from `tools/gen-proc-table.py`.
 
 ## How it runs
