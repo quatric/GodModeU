@@ -674,8 +674,12 @@ static void mii_list(int src, const char *path, int chan, const char *title)
     if (!nmiis) {
         free(miis);
         miis = NULL;
+        /* the vWii's own: its Mii Channel has no Parade or Mingle (they came through WiiConnect24) */
+        bool vwii = path && !strcmp(path, RFL_PATH);
         ui_message(title, C_YELLOW, src == SRC_REMOTE ? "There are no Miis on this Wii Remote."
-                                    : src == SRC_PARADE ? "The Mii Parade is empty."
+                                    : src == SRC_PARADE && vwii ? "No Miis in the Mii Parade. The Wii U's Mii Channel "
+                                                                  "doesn't have one unless it's restored with homebrew."
+                                    : src == SRC_PARADE ? "No Miis in the Mii Parade."
                                     : "There are no Miis in this database yet.");
         return;
     }
