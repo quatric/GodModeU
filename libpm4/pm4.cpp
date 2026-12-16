@@ -60,6 +60,7 @@ struct state_t {
     std::string failed;                 /* set by projectM when a preset can't load */
     std::string log_path;
     std::string note;                   /* gx2gl's or projectM's last message, for a start that fails */
+    int since_open;                     /* frames drawn since pm4_open, for the orientation test */
     /* timings */
     double load_ms;
     double frame_ms_sum, frame_ms_max, read_ms_sum;
@@ -226,6 +227,30 @@ int fail(char *err, size_t errsz, int w, int h, const char *why)
 
 const preset_t *current() { return S.order.empty() ? nullptr : &S.presets[S.order[S.pos]]; }
 
+#define UP_TEST_FRAMES 150              /* about five seconds at 30 a second */
+
+/* For the first seconds, a red bar across the bottom quarter, drawn through OpenGL as projectM draws: on the screen
+ * it should sit at the bottom too, or the picture is upside down (GX2 and OpenGL count rows from opposite ends). */
+void up_test()
+{
+    typedef void (*enable_fn)(unsigned);
+    typedef void (*scissor_fn)(int, int, int, int);
+    typedef void (*clear_color_fn)(float, float, float, float);
+    typedef void (*clear_fn)(unsigned);
+    static enable_fn enable = (enable_fn)GX2GL_GetProcAddress("glEnable");
+    static enable_fn disable = (enable_fn)GX2GL_GetProcAddress("glDisable");
+    static scissor_fn scissor = (scissor_fn)GX2GL_GetProcAddress("glScissor");
+    static clear_color_fn clear_color = (clear_color_fn)GX2GL_GetProcAddress("glClearColor");
+    static clear_fn clear = (clear_fn)GX2GL_GetProcAddress("glClear");
+    if (!enable || !disable || !scissor || !clear_color || !clear) return;
+    const unsigned scissor_test = 0x0C11, color_buffer_bit = 0x4000;
+    enable(scissor_test);
+    scissor(0, 0, S.w, S.h / 4);        /* OpenGL's y = 0 is the bottom row */
+    clear_color(1, 0, 0, 1);
+    clear(color_buffer_bit);
+    disable(scissor_test);
+}
+
 /* the timings of the preset that is leaving, one line in the log */
 void log_preset()
 {
@@ -276,6 +301,10 @@ extern "C" int pm4_open(int w, int h, int auto_seconds, const char *log_path, ch
     if (S.open) pm4_close();
     S.log_path = log_path ? log_path : "";
     S.note.clear();
+    S.since_open = 0;
+    /* projectM takes an app's own GL loader for an EGL context, and then, finding no EGL on the Wii U, refuses
+     * to use it: this check off, it asks gx2gl's loader first. Read once, before projectM's first GL call. */
+    setenv("PROJECTM_GLRESOLVER_STRICT_CONTEXT_GATE", "0", 1);
     projectm_set_log_callback(on_log, false, nullptr);
     projectm_set_log_level(PROJECTM_LOG_LEVEL_WARN, false);
     if (w < 16 || h < 16) return fail(err, errsz, w, h, "the picture is too small");
@@ -356,6 +385,7 @@ extern "C" int pm4_frame(const int16_t *stereo, int frames, uint8_t *rgba)
     if (frames > 0) projectm_pcm_add_int16(S.pm, stereo, (unsigned)frames, PROJECTM_STEREO);
     OSTime t0 = OSGetSystemTime();
     projectm_opengl_render_frame(S.pm);
+    if (S.since_open++ < UP_TEST_FRAMES) up_test();
     GX2GL_EndFrame();
 
     /* read the picture back through a linear surface, in a context state of its own */
@@ -406,7 +436,9 @@ extern "C" void pm4_status(char *out, size_t cap)
     const char *name = p ? p->name.c_str() : "";
     const char *slash = strrchr(name, '/');
     if (slash) name = slash + 1;
-    if (S.avg_ms > 0)
+    if (S.since_open < UP_TEST_FRAMES)
+        snprintf(out, cap, "the red bar belongs at the bottom, else it's upside down  %s", name);
+    else if (S.avg_ms > 0)
         snprintf(out, cap, "%.1f ms/frame  load %.0f ms  %s", S.avg_ms, S.load_ms, name);
     else
         snprintf(out, cap, "load %.0f ms  %s", S.load_ms, name);
