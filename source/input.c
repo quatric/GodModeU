@@ -76,6 +76,32 @@ static void stick_update(void)
 
 static u32 held_all(void) { return INPUT_ButtonsHeld() | stick_now; }
 
+bool input_stick(int which, float *x, float *y)
+{
+    float sx = 0, sy = 0, len = INPUT_Stick(which, &sx, &sy, NULL), dead = 0.15f;
+    *x = *y = 0;
+    if (len <= dead) return false;
+    float k = (len - dead) / (1 - dead) / len;          /* from the edge of the dead zone, so slow moves stay slow */
+    *x = sx * k;
+    *y = sy * k;
+    return true;
+}
+
+/* ---------------------------------------------------------------- taps */
+
+static bool touch_before, touch_a;
+
+/* A tap's A, told apart from the A button's: a tap beside every row picked nothing, so it mustn't open the
+ * highlighted one. */
+static void touch_note(void)
+{
+    bool touching = INPUT_Touch(NULL, NULL);
+    touch_a = touching && !touch_before && (INPUT_ButtonsDown() & WPAD_BUTTON_A);
+    touch_before = touching;
+}
+
+bool input_pointer_click(void) { return touch_a || (INPUT_MouseButtonsPressed() & INPUT_MOUSE_LEFT); }
+
 /* ---------------------------------------------------------------- Aroma's plugin menu combo */
 
 /* As WiiUPluginLoaderBackend's VPADRead / WPADRead hooks see it, per controller. */
@@ -142,6 +168,7 @@ static u32 detect(u8 DownOrHeld, bool wait)
 
     note_device();
     stick_update();
+    touch_note();
     bool combo = aroma_combo();
     if (combo && !combo_down) {
         combo_down = true;

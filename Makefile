@@ -32,12 +32,12 @@ LDFLAGS	=	-g $(RPXSPECS) $(MACHDEP) -Wl,-Map,$(notdir $*.map)
 
 # libmocha (C++, so libstdc++), libdvm (FAT32 / exFAT), libntfs and lwext4 come from scripts/build_lib*.sh.
 # whb, coreinit, vpad, padscore, sndcore2, nsysnet, nn::ac, mcp and the FSA devoptab all live in libwut.
-LIBS	:=	-linput-wiiu -lext4 -lntfs -ldvm -lmocha -lpng16 -ljpeg -lwebp -lsharpyuv -lvorbisidec -logg -lbz2 -lz -lstdc++ -lwiiuupdate -lwut -lm
+LIBS	:=	-lpmsoft -linput-wiiu -lext4 -lntfs -ldvm -lmocha -lpng16 -ljpeg -lwebp -lsharpyuv -lvorbisidec -logg -lbz2 -lz -lstdc++ -lwiiuupdate -lwut -lm
 # M4A (AAC) playback: only when devkitPro's ppc-faad2 is installed (dkp-pacman -S ppc-faad2)
 ifneq ($(wildcard $(DEVKITPRO)/portlibs/ppc/lib/libfaad.a),)
 LIBS	:=	-lfaad $(LIBS)
 endif
-LIBDIRS	:=	$(CURDIR)/libwiiuinput $(CURDIR)/libwiiuupdate $(CURDIR)/libwiiuir $(CURDIR)/portlibs/mocha $(CURDIR)/portlibs/dvm \
+LIBDIRS	:=	$(CURDIR)/libwiiuinput $(CURDIR)/libwiiuupdate $(CURDIR)/libpmsoft $(CURDIR)/libwiiuir $(CURDIR)/portlibs/mocha $(CURDIR)/portlibs/dvm \
 			$(CURDIR)/portlibs/ntfs $(CURDIR)/portlibs/ext4 $(PORTLIBS) $(WUT_ROOT)
 
 ifneq ($(BUILD),$(notdir $(CURDIR)))
@@ -63,13 +63,13 @@ export INCLUDE	:=	$(foreach dir,$(INCLUDES), -iquote $(CURDIR)/$(dir)) \
 					-I$(CURDIR)/$(BUILD)
 export LIBPATHS	:=	$(foreach dir,$(LIBDIRS),-L$(dir)/lib)
 
-.PHONY: $(BUILD) clean all libwiiuinput-lib libwiiuupdate-lib
+.PHONY: $(BUILD) clean all libwiiuinput-lib libwiiuupdate-lib libpmsoft-lib
 .DEFAULT_GOAL := all
 
 all: $(BUILD)
 	@$(MAKE) --no-print-directory $(TARGET).wuhb
 
-$(BUILD): libwiiuinput-lib libwiiuupdate-lib
+$(BUILD): libwiiuinput-lib libwiiuupdate-lib libpmsoft-lib
 	@[ -d $@ ] || mkdir -p $@
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
 
@@ -81,6 +81,10 @@ libwiiuinput-lib:
 # The self-update library (HTTPS check of GitHub releases and in-place install).
 libwiiuupdate-lib:
 	@$(MAKE) --no-print-directory -C libwiiuupdate
+
+# projectM (MilkDrop presets) on the CPU, for the music player's MilkDrop visualizer: old C++, so its own flags.
+libpmsoft-lib:
+	@$(MAKE) --no-print-directory -C libpmsoft
 
 clean:
 	@echo clean ...

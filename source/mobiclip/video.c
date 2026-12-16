@@ -9,11 +9,11 @@
 #include "video.h"
 #include "screen.h"
 
-/* GodModeU: frames are drawn into one of two 640 x 480 YUY2 buffers of the app's own and shown on the
+/* GodModeU: frames are drawn into one of two framebuffer-sized YUY2 buffers of the app's own and shown on the
  * TV and the GamePad by the screen thread (wiiu/screen.c); retraces are counted at 60 Hz from the
  * system clock. */
 typedef struct { int fbWidth, xfbHeight; } vmode_t;
-static vmode_t mode = { SCREEN_W, SCREEN_H }, *rmode = &mode;
+static vmode_t mode, *rmode = &mode;        /* the framebuffer's size, set by vid_attach() */
 #define VI_DISPLAY_PIX_SZ 2
 static void *xfb[2];
 static int cur = 0;
@@ -26,6 +26,8 @@ unsigned vid_retraces(void)
 
 int vid_attach(void)
 {
+    mode.fbWidth = SCREEN_W;
+    mode.xfbHeight = SCREEN_H;
     for (int i = 0; i < 2; i++)
         if (!xfb[i] && !(xfb[i] = memalign(64, SCREEN_W * SCREEN_H * 2)))
             return 0;

@@ -835,37 +835,214 @@ typedef struct {
     float x, y, u, v, c[4];
 } vert_t;
 
+/* What a triangle's texture lookups need, worked out once: the material's black and white as a factor and an
+ * offset (8 fraction bits), or none when they leave the texture as it is. */
+typedef struct {
+    const ltex_t *t;
+    int wrap_s, wrap_t;
+    bool plain;
+    int mul[4], add[4];
+} texfill_t;
+
+static inline float fast_floor(float v) { float i = (float)(int)v; return i > v ? i - 1 : i; }
+
+static inline float wrap_fast(float v, int mode)
+{
+    switch (mode) {
+    case 1: return v - fast_floor(v);
+    case 2: {
+        float f = v - 2 * fast_floor(v * 0.5f);
+        return f > 1 ? 2 - f : f;
+    }
+    case 3: {
+        float f = fabsf(v);
+        return f > 1 ? 1 : f;
+    }
+    default: return v < 0 ? 0 : v > 1 ? 1 : v;
+    }
+}
+
+/* A texel, bilinear, through the material: 0..255 each, alpha first (0: the rest is left out). The hot path
+ * of a layout, so in integers, with x / y in texels and 8 fraction bits. */
+static inline bool texel(const texfill_t *tf, float u, float v, int *o)
+{
+    const ltex_t *t = tf->t;
+    float x = wrap_fast(u, tf->wrap_s) * t->w - 0.5f, y = wrap_fast(v, tf->wrap_t) * t->h - 0.5f;
+    int xi = (int)((x + 1) * 256) - 256, yi = (int)((y + 1) * 256) - 256;   /* floor, for x and y from -1 on */
+    int x0 = xi >> 8, y0 = yi >> 8, fx = xi & 255, fy = yi & 255, x1 = x0 + 1, y1 = y0 + 1;
+    if (tf->wrap_s == 1) {
+        if (x0 < 0) x0 += t->w;
+        if (x1 >= t->w) x1 -= t->w;
+    }
+    if (tf->wrap_t == 1) {
+        if (y0 < 0) y0 += t->h;
+        if (y1 >= t->h) y1 -= t->h;
+    }
+    if (x0 < 0) x0 = 0;
+    if (x0 >= t->w) x0 = t->w - 1;
+    if (x1 < 0) x1 = 0;
+    if (x1 >= t->w) x1 = t->w - 1;
+    if (y0 < 0) y0 = 0;
+    if (y0 >= t->h) y0 = t->h - 1;
+    if (y1 < 0) y1 = 0;
+    if (y1 >= t->h) y1 = t->h - 1;
+    const uint8_t *p00 = t->rgba + ((size_t)y0 * t->w + x0) * 4, *p10 = t->rgba + ((size_t)y0 * t->w + x1) * 4;
+    const uint8_t *p01 = t->rgba + ((size_t)y1 * t->w + x0) * 4, *p11 = t->rgba + ((size_t)y1 * t->w + x1) * 4;
+    for (int k = 0; k < 4; k++) {
+        int c = (k + 3) & 3;                /* alpha, then red, green, blue */
+        int top = p00[c] * (256 - fx) + p10[c] * fx, bot = p01[c] * (256 - fx) + p11[c] * fx;
+        int val = (top * (256 - fy) + bot * fy + 32768) >> 16;
+        o[c] = tf->plain ? val : (tf->add[c] + val * tf->mul[c]) >> 8;
+        if (!k && o[3] <= 0) return false;
+    }
+    return true;
+}
+
+/* A texel coordinate (whole texels) wrapped as the material asks: repeat, mirror, else clamp. */
+static inline int wrap_texel(int i, int n, int mode)
+{
+    if (mode == 1) {
+        i %= n;
+        return i < 0 ? i + n : i;
+    }
+    if (mode == 2) {
+        int m = i % (2 * n);
+        if (m < 0) m += 2 * n;
+        return m < n ? m : 2 * n - 1 - m;
+    }
+    return i < 0 ? 0 : i >= n ? n - 1 : i;
+}
+
+/* texel() from fixed-point coordinates (texels, 16 fraction bits, half a texel already taken off): no float in
+ * it, which matters on the Wii U's CPU, where each float to int goes through memory. */
+static inline bool texel_fixed(const texfill_t *tf, int32_t X, int32_t Y, int *o)
+{
+    const ltex_t *t = tf->t;
+    int x0 = X >> 16, y0 = Y >> 16, fx = (X >> 8) & 255, fy = (Y >> 8) & 255;
+    int x1 = wrap_texel(x0 + 1, t->w, tf->wrap_s), y1 = wrap_texel(y0 + 1, t->h, tf->wrap_t);
+    x0 = wrap_texel(x0, t->w, tf->wrap_s);
+    y0 = wrap_texel(y0, t->h, tf->wrap_t);
+    const uint8_t *p00 = t->rgba + ((size_t)y0 * t->w + x0) * 4, *p10 = t->rgba + ((size_t)y0 * t->w + x1) * 4;
+    const uint8_t *p01 = t->rgba + ((size_t)y1 * t->w + x0) * 4, *p11 = t->rgba + ((size_t)y1 * t->w + x1) * 4;
+    for (int k = 0; k < 4; k++) {
+        int c = (k + 3) & 3;                /* alpha, then red, green, blue */
+        int top = p00[c] * (256 - fx) + p10[c] * fx, bot = p01[c] * (256 - fx) + p11[c] * fx;
+        int val = (top * (256 - fy) + bot * fy + 32768) >> 16;
+        o[c] = tf->plain ? val : (tf->add[c] + val * tf->mul[c]) >> 8;
+        if (!k && o[3] <= 0) return false;
+    }
+    return true;
+}
+
+/* Only the pixels each row of the triangle covers, its values stepped along the row. Covers exactly the pixels
+ * whose centres the old per-pixel test took (corners within 1e-5), so adjacent triangles still meet. */
 static void tri(canvas_t *cv, const fill_t *f, const vert_t *p0, const vert_t *p1, const vert_t *p2)
 {
     float area = (p1->x - p0->x) * (p2->y - p0->y) - (p2->x - p0->x) * (p1->y - p0->y);
     if (fabsf(area) < 1e-6f) return;
-    float minx = fminf(p0->x, fminf(p1->x, p2->x)), maxx = fmaxf(p0->x, fmaxf(p1->x, p2->x));
     float miny = fminf(p0->y, fminf(p1->y, p2->y)), maxy = fmaxf(p0->y, fmaxf(p1->y, p2->y));
-    int x0 = (int)floorf(minx), x1 = (int)ceilf(maxx), y0 = (int)floorf(miny), y1 = (int)ceilf(maxy);
-    if (x0 < 0) x0 = 0;
+    float minx = fminf(p0->x, fminf(p1->x, p2->x)), maxx = fmaxf(p0->x, fmaxf(p1->x, p2->x));
+    int y0 = (int)floorf(miny), y1 = (int)ceilf(maxy), bx0 = (int)floorf(minx), bx1 = (int)ceilf(maxx);
     if (y0 < 0) y0 = 0;
-    if (x1 > cv->w) x1 = cv->w;
     if (y1 > cv->h) y1 = cv->h;
+    if (bx0 < 0) bx0 = 0;
+    if (bx1 > cv->w) bx1 = cv->w;
+    if (bx0 >= bx1) return;
     float inv = 1 / area;
+    /* w0 and w1 are k * px + (l * py + m); w2 = 1 - w0 - w1 */
+    float k0 = (p1->y - p2->y) * inv, l0 = (p2->x - p1->x) * inv, m0 = (p1->x * p2->y - p2->x * p1->y) * inv;
+    float k1 = (p2->y - p0->y) * inv, l1 = (p0->x - p2->x) * inv, m1 = (p2->x * p0->y - p0->x * p2->y) * inv;
+    float du = k0 * (p0->u - p2->u) + k1 * (p1->u - p2->u), dv = k0 * (p0->v - p2->v) + k1 * (p1->v - p2->v);
+    float dc[4];
+    for (int c = 0; c < 4; c++) dc[c] = k0 * (p0->c[c] - p2->c[c]) + k1 * (p1->c[c] - p2->c[c]);
+    texfill_t tf = { f->tex && f->tex->rgba && !f->glyph ? f->tex : NULL, f->wrap_s, f->wrap_t, true, { 0 }, { 0 } };
+    const lmat_t *m = f->mat;
+    for (int c = 0; c < 4 && m; c++) {
+        tf.mul[c] = (m->white[c] - m->black[c]) * 256 / 255;
+        tf.add[c] = m->black[c] * 256 + 128;
+        if (m->black[c] || m->white[c] != 255) tf.plain = false;
+    }
+    /* texture coordinates in fixed point when they fit (well within 2^15 texels) and the wrap is one it knows */
+    bool fixed = false;
+    float fu = 0, fv = 0;
+    if (tf.t && tf.wrap_s <= 2 && tf.wrap_t <= 2) {
+        fu = (float)tf.t->w, fv = (float)tf.t->h;
+        float umax = fmaxf(fabsf(p0->u), fmaxf(fabsf(p1->u), fabsf(p2->u))) * fu;
+        float vmax = fmaxf(fabsf(p0->v), fmaxf(fabsf(p1->v), fabsf(p2->v))) * fv;
+        fixed = umax < 16384 && vmax < 16384;
+    }
+    int32_t dX = fixed ? (int32_t)(du * fu * 65536) : 0, dY = fixed ? (int32_t)(dv * fv * 65536) : 0;
+    /* the same colour at every corner (most panes): its factor and the alpha's in integers too */
+    bool uniform = fabsf(dc[0]) + fabsf(dc[1]) + fabsf(dc[2]) + fabsf(dc[3]) < 1e-6f;
+    int ucol[3], ua = 0;
+    if (uniform) {
+        for (int c = 0; c < 3; c++) ucol[c] = (int)(p0->c[c] * 256 + 0.5f);
+        ua = (int)(p0->c[3] * f->alpha * 256 + 0.5f);
+        if (ua <= 0) return;
+    }
+    bool flat = !f->glyph && !tf.t;         /* no texture: the material's white, or white */
+    int flat_s[4] = { 255, 255, 255, 255 };
+    if (flat && m)
+        for (int c = 0; c < 4; c++) flat_s[c] = m->white[c];
     for (int y = y0; y < y1; y++) {
-        float py = y + 0.5f;
-        for (int x = x0; x < x1; x++) {
-            float px = x + 0.5f;
-            float w0 = ((p1->x - px) * (p2->y - py) - (p2->x - px) * (p1->y - py)) * inv;
-            float w1 = ((p2->x - px) * (p0->y - py) - (p0->x - px) * (p2->y - py)) * inv;
-            float w2 = 1 - w0 - w1;
-            if (w0 < -1e-5f || w1 < -1e-5f || w2 < -1e-5f) continue;
-            float u = w0 * p0->u + w1 * p1->u + w2 * p2->u, v = w0 * p0->v + w1 * p1->v + w2 * p2->v;
-            float s[4];
-            sample(f, u, v, s);
-            float a = s[3] * (w0 * p0->c[3] + w1 * p1->c[3] + w2 * p2->c[3]) * f->alpha;
+        float py = y + 0.5f, b0 = l0 * py + m0, b1 = l1 * py + m1;
+#define INSIDE(X) (k0 * ((X) + 0.5f) + b0 >= -1e-5f && k1 * ((X) + 0.5f) + b1 >= -1e-5f && \
+                   1 - (k0 * ((X) + 0.5f) + b0) - (k1 * ((X) + 0.5f) + b1) >= -1e-5f)
+        /* the span from the three edges, then made exact against the per-pixel test at its ends */
+        float lo = (float)bx0, hi = (float)bx1 - 1;
+        float kk[3] = { k0, k1, -k0 - k1 }, bb[3] = { b0, b1, 1 - b0 - b1 };
+        bool empty = false;
+        for (int e = 0; e < 3 && !empty; e++) {
+            if (kk[e] > 1e-12f) lo = fmaxf(lo, (-1e-5f - bb[e]) / kk[e] - 0.5f);
+            else if (kk[e] < -1e-12f) hi = fminf(hi, (-1e-5f - bb[e]) / kk[e] - 0.5f);
+            else if (bb[e] < -1e-5f) empty = true;
+        }
+        if (empty || lo > hi + 1) continue;
+        int xs = (int)ceilf(lo) - 1, xe = (int)floorf(hi) + 1;
+        if (xs < bx0) xs = bx0;
+        if (xe > bx1 - 1) xe = bx1 - 1;
+        while (xs <= xe && !INSIDE(xs)) xs++;
+        while (xe >= xs && !INSIDE(xe)) xe--;
+        if (xs > xe) continue;
+#undef INSIDE
+        float px = xs + 0.5f, w0 = k0 * px + b0, w1 = k1 * px + b1, w2 = 1 - w0 - w1;
+        float u = w0 * p0->u + w1 * p1->u + w2 * p2->u, v = w0 * p0->v + w1 * p1->v + w2 * p2->v, cc[4];
+        for (int c = 0; c < 4; c++) cc[c] = w0 * p0->c[c] + w1 * p1->c[c] + w2 * p2->c[c];
+        uint8_t *d = cv->rgb + ((size_t)y * cv->w + xs) * 3;
+        if (fixed && uniform) {             /* the common case: no float per pixel */
+            int32_t X = (int32_t)((u * fu - 0.5f) * 65536), Y = (int32_t)((v * fv - 0.5f) * 65536);
+            for (int x = xs; x <= xe; x++, d += 3, X += dX, Y += dY) {
+                int s[4];
+                if (!texel_fixed(&tf, X, Y, s)) continue;
+                int a8 = s[3] * ua >> 8;
+                if (a8 <= 0) continue;
+                if (a8 > 256) a8 = 256;
+                for (int c = 0; c < 3; c++) {
+                    int col = s[c] * ucol[c] >> 8;
+                    if (col > 255) col = 255;
+                    d[c] = (uint8_t)(d[c] + (((col - d[c]) * a8 + 128) >> 8));
+                }
+            }
+            continue;
+        }
+        for (int x = xs, i = 0; x <= xe; x++, i++, d += 3) {
+            int s[4];
+            if (tf.t) {
+                if (!texel(&tf, u + du * i, v + dv * i, s)) continue;
+            } else if (flat) {
+                memcpy(s, flat_s, sizeof(s));
+            } else {
+                float fs[4];
+                sample(f, u + du * i, v + dv * i, fs);
+                for (int c = 0; c < 4; c++) s[c] = (int)(fs[c] * 255 + 0.5f);
+            }
+            float a = s[3] * (1 / 255.f) * (cc[3] + dc[3] * i) * f->alpha;
             if (a <= 0.002f) continue;
-            if (a > 1) a = 1;
-            uint8_t *d = cv->rgb + ((size_t)y * cv->w + x) * 3;
+            int a8 = a >= 1 ? 256 : (int)(a * 256 + 0.5f);
             for (int c = 0; c < 3; c++) {
-                float col = s[c] * (w0 * p0->c[c] + w1 * p1->c[c] + w2 * p2->c[c]) * 255;
+                int col = (int)(s[c] * (cc[c] + dc[c] * i) + 0.5f);
                 if (col > 255) col = 255;
-                d[c] = (uint8_t)(d[c] + (col - d[c]) * a + 0.5f);
+                d[c] = (uint8_t)(d[c] + (((col - d[c]) * a8 + 128) >> 8));
             }
         }
     }

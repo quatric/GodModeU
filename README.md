@@ -89,6 +89,7 @@ colour; the bar keeps your theme's.
 
 * SD card, USB drives, the Wii U storage (MLC), the vWii NAND and the Wii U NAND in one text interface, with free space
   and a usage bar for each drive
+* Widescreen: the whole 16:9 screen on the TV and the GamePad, with room for long file names
 * WFS (Wii U), FAT32, exFAT and NTFS USB drives read / write; ext2, ext3 and ext4 read-only
 * Copy, cut, paste and delete with progress (**hold B to cancel**)
 * Multi-select, select all, deselect all and invert selection
@@ -171,8 +172,11 @@ formats (more in [docs/FORMATS.md](docs/FORMATS.md)):
 * **Mail:** a MIME message (Wii Message Board mail, an `.eml` / `.msg`, or any file that starts with mail headers) opens
   in the text viewer as its From / To / Date / Subject and its decoded text (base64 or quoted-printable; UTF-8, UTF-16
   or Latin-1; HTML without its tags), with its attachments listed.
-* **Visualizers:** Up / Down in the audio player switches between a spectrum, an oscilloscope, a scrolling spectrogram
-  and a stereo goniometer with level meters, drawn from whatever is playing.
+* **Visualizers:** Up / Down in the audio player switches between a spectrum, an oscilloscope, a scrolling spectrogram,
+  a stereo goniometer with level meters and MilkDrop, drawn from whatever is playing. MilkDrop plays
+  [projectM](https://github.com/projectM-visualizer/projectm) presets: the 547 that WiiJukebox ships are built in,
+  and any `.milk` files you copy to `sd:/wiiu/apps/GodModeU/presets/` are added to them. It starts on a random one,
+  moves on every 30 seconds, and **2** skips to the next. projectM is drawn on the CPU, on a core of its own (`libpmsoft/`).
 
 ### Audio CDs
 
@@ -199,6 +203,8 @@ drive*. Plug the drive in, then *Remount drives*. A bus-powered drive may need a
 
 * Install Wii U titles from WUP folders and WUD / WUX disc images. See [Installing Wii U
   titles](#installing-wii-u-titles).
+* **Wii U game discs**: the disc in the console's drive shows up as *Wii U Disc* (`disc:/`) to browse and copy from,
+  and *Dump the Wii U disc* writes it out as wudump does. See [Wii U game discs](#wii-u-game-discs).
 * Back up installed titles as WADs, the way YABDM does
 * **Split a DLC WAD** into small WADs the way [dlc-wad-splitter](https://github.com/DarkMatterCore/dlc-wad-splitter)
   does (Actions on a DLC `.wad`, or mark several). Each one holds the TMD as it is (still signed), content 0 and the
@@ -213,7 +219,7 @@ drive*. Plug the drive in, then *Remount drives*. A bus-powered drive may need a
 
 ### Network
 
-* **FTP server**, read-only or read / write, with a random password, and an FTP install server that unpacks `.zip`,
+* **FTP server**, read / write or read-only, and an FTP install server that unpacks `.zip`,
   `.7z` and `.rar` uploads. See [FTP server](#ftp-server).
 * **Wiiload:** `.rpx` / `.wuhb` homebrew sent over the network is installed to `wiiu/apps/` on the SD card or a USB
   drive. See [Installing with Wiiload](#installing-with-wiiload).
@@ -245,7 +251,10 @@ The HOME menu has the FTP server, Wiiload and Remount drives up top, then the gr
 Miis, tools, settings, and exit and power.
 
 * Miis: the vWii's Mii Channel plaza and its Mii Parade (the Miis it has met), with name, creator, gender, birthday,
-  favourite colour, height and weight; **-** shows a Mii as a QR code of its 74 bytes, or saves the QR code as a PNG
+  favourite colour, height and weight, and each Mii's face and shoulders, drawn on the CPU (**2** changes the
+  expression). The face models come from the Wii Menu on the vWii NAND and the bodies from the Mii Channel; without
+  them, copy `RFL_Res.dat`, `maleBody.brres` and `femaleBody.brres` to `sd:/mii/`. **-** shows a Mii as a QR code of
+  its 74 bytes, or saves the QR code as a PNG
 * Sketchpad
 * Voice memos
 * IR remote: TV, receiver and set-top box codes from the GamePad's IR window, on any controller's buttons, in named
@@ -288,12 +297,30 @@ in `sd:/install/<disc name>/` the way FIX94's [wud2app](https://github.com/FIX94
 folder and offers to delete it. *Show the partitions* lists what is on the disc. You need:
 
 * the **disc key**: wudump's `game.key` next to the image, or `<image name>.key`
-* the **Wii U common key**: `common.key` (16 bytes, or 32 hex digits) or the `otp.bin` from a NAND backup. Put it in
-  `sd:/wiiu/apps/GodModeU/`, at the root of the SD card, or next to the image. Every key found is tried until the game's
-  file table decrypts, so a wrong key is reported, never used.
+* the **Wii U common key**: under Aroma with Mocha it is read from the console itself. Otherwise `common.key` (16
+  bytes, or 32 hex digits) or the `otp.bin` from a NAND backup, in `sd:/wiiu/apps/GodModeU/`, at the root of the SD
+  card, or next to the image. Every key found is tried until the game's file table decrypts, so a wrong key is
+  reported, never used.
 * room on the SD card for the whole game (no file in a game is over 4 GB, so FAT32 is fine)
 
 Hold **B** to cancel. The HOME menu's *Install Wii U titles (WUP / WUD help)* shows these steps on the console.
+
+### Wii U game discs
+
+Both of these need Aroma with Mocha, which reads the drive raw and gives the disc key, as
+[wudump](https://github.com/wiiu-env/wudd) does.
+
+* **Browse**: put the disc in, wait for the drive to stop, then *Remount drives*. *Wii U Disc* (`disc:/`) lists the
+  game partition's files, read-only, to open or copy to the SD card or a USB drive. A disc that can't be read is still
+  listed, with why (not a Wii U disc, no disc key).
+* **Dump**: HOME menu, *Titles and saves*, *Dump the Wii U disc in the drive*. Pick the SD card or a USB drive, and the
+  dump goes to `wudump/<disc ID>/` there with the disc's `game.key`:
+  * `game.wux`: the whole disc with every distinct sector stored once, so the empty space takes almost nothing
+  * `game.wud`: the whole disc, sector for sector (23.3 GB)
+  * on a FAT32 drive, which can't hold a file over 4 GB: `game_part1.wud`, `game_part2.wud` ... of 2 GB each
+
+  A sector the drive can't read is tried again, then filled with zeros and listed in `dump.log`. Hold **B** to stop.
+  Press **A** on the dump afterwards to install the game or browse it.
 
 ## Installing with Wiiload
 
@@ -319,8 +346,8 @@ Cafe OS doesn't let an app read the NAND chips raw, so GodModeU only copies file
 3. Press **A**.
 4. Copy `slc.bin`, `slccmpt.bin`, `otp.bin`, `seeprom.bin` and `mlc.bin.part*` off the card and keep them safe.
 
-The HOME menu's *Back up the NAND / MLC (how to)* has the same steps. The `otp.bin` is also what GodModeU needs for WUD
-images.
+The HOME menu's *Back up the NAND / MLC (how to)* has the same steps. The `otp.bin` also holds the Wii U common key
+for WUD images, which GodModeU otherwise reads from the console under Aroma with Mocha.
 
 ## IR remote
 
@@ -342,14 +369,13 @@ the one its TV remote uses.
 
 ## FTP server
 
-HOME menu → *FTP server* → *Read-only* or *Read/write* shows the address, the user name (`godmode`) and a random
-password. Connect with any FTP client. Every drive appears as a folder (`/sd`, `/usb1`, `/mlc`, `/nand`, `/slc`...).
+HOME menu → *FTP server* → *Read/write* or *Read-only* shows the address. Connect with any FTP client, with any user
+name and password (or none). Every drive appears as a folder (`/sd`, `/usb1`, `/mlc`, `/nand`, `/slc`...).
 
 * It listens on port 21, or **2121** if Aroma's ftpiiu already uses 21.
-* Login is required by default, with a new random password each run. The status screen can switch to open login for a
-  trusted network. Failed logins are slowed down, and a burst of them locks the server for a minute.
+* There is no login: any user name and password is accepted, so use it on a trusted network only.
 * Local network only: connections from outside private / link-local ranges are refused.
-* Read-only by default. Changing MLC or the NANDs still needs the Konami code on the console.
+* Changing MLC or the NANDs still needs the Konami code on the console, even in *Read/write*.
 * Uploads go to a temporary name and only replace the target when complete.
 * `RMD` only removes empty folders, so nothing is deleted recursively over the network.
 * FTP bounce is blocked: `PORT` must point back at the client, and passive connections must come from the client's
@@ -364,13 +390,21 @@ These couldn't be checked without a console:
 
 * exFAT USB drives, NTFS / ext SD cards, more than one non-WFS USB drive at once, and the WFS reader on a dump
   of a real Wii U drive
-* the screen: a 640x480 picture drawn 1.5x on the TV and 1:1 on the GamePad (`source/wiiu/screen.c`)
+* the screen: an 852x480 widescreen picture (102 columns of text) drawn 1.5x on the TV and 1:1 on the GamePad
+  (`source/wiiu/screen.c`), and the screens shared with GodModeWii, which was laid out for 640 pixels and 76 columns
 * sound: GodModeWii's sound voices mixed onto two AX voices (`source/wiiu/asnd.c`)
 * installing to the SD card through MCP's `/vol/app_sd/...` path (`source/wiiu_install.c`)
+* Wii U game discs (`source/wiiu_install.c`, `source/vfs.c`): reading the drive raw through Mocha and the disc key from
+  it were written from wudump's code, and the WUX writer was checked on a PC against GodModeU's own WUX reader, but no
+  disc has been browsed or dumped yet. How fast a dump runs, and whether a read error stops it, are unknown.
 * the IR remote: the GamePad's IR port is driven as IrDA at the code's carrier rate (see
   [libwiiuir](https://github.com/quatric/libwiiuir)), which still has to be tried on a GamePad
 * USB CD / DVD drives (`source/usbcd.c`): talking to the drive through nsysuhs, and whether Cafe OS lets an app take one
   at all. If it doesn't, *Look up an audio CD's names on MusicBrainz again* says what failed.
+* the MilkDrop visualizer: projectM renders all 547 built-in presets on a PC, but how many pictures a second the Wii
+  U's CPU manages is unknown
+* Mii faces: drawn on a PC from a sample model only, since the console's face models (`RFL_Res.dat`) and the Mii
+  Channel's bodies aren't files that come with GodModeU
 * Wii U texture tiling: checked against sample files on a PC, but BFFNT sheets after the first use a guessed swizzle,
   and NUT files from the Wii U use tile mode 4
 * the ISO 9660 / UDF readers on a real disc or USB drive (`source/arc_iso9660.c`, `source/arc_udf.c`), and the safe zone and
@@ -380,8 +414,8 @@ These couldn't be checked without a console:
 
 These need the Wii's IOS or hardware, or GX, and have no equivalent in a native Cafe OS app:
 
-* the GX 3D viewer for Wii formats (BRRES, BMD...), the drawn BRLYT viewer and Mii faces. Wii U BFRES models and BFLYT
-  layouts have their own software viewers. Wii BRLYT layouts fall back to text.
+* the GX 3D viewer for Wii formats (BRRES, BMD...) and the drawn BRLYT viewer. Wii U BFRES models, BFLYT layouts and
+  vWii Mii faces have their own software viewers. Wii BRLYT layouts fall back to text.
 * installing WADs to the NAND, wad2bin, WAD backups and Wii Menu themes
 * the Wii NAND through IOS, raw NAND dumping, the SEEPROM / OTP readers and the `keys:/` drive
 * the Wii disc drive, TinyLoad, SD Gecko, GameCube memory cards and the disc slot light
@@ -401,14 +435,18 @@ export DEVKITPRO=/opt/devkitpro DEVKITPPC=/opt/devkitpro/devkitPPC
 make
 ```
 
-`make` builds the `libwiiuinput` and `libwiiuupdate` submodules first (and compiles `libwiiuir`'s sources in), then
+`make` builds the `libwiiuinput` and `libwiiuupdate` submodules and `libpmsoft` (projectM, with its own C++ flags)
+first (and compiles `libwiiuir`'s sources in), then
 `GodModeU.rpx` and `GodModeU.wuhb`. CI builds every push (download the `GodModeU` artifact), and pushing a tag like
 `v0.5.0` publishes a GitHub Release with the zip.
 
 ## License
 
 GodModeU is released under the **GNU General Public License v3.0 or later** (see `LICENSE`), which also covers the
-LGPL-3.0 / GPL-3.0 / Apache-2.0 code it is built with (libmocha, unarr, libwiiuinput, libwiiuupdate, libwiiuir).
+LGPL-3.0 / GPL-3.0 / Apache-2.0 code it is built with (libmocha, unarr, libwiiuinput, libwiiuupdate, libwiiuir), and
+projectM's LGPL-2.1-or-later code in `libpmsoft/projectm` (its changes are listed in `libpmsoft/CHANGES.md`). The
+MilkDrop presets in `libpmsoft/presets` keep their authors' names; `libpmsoft/presets/README.md` says where they come
+from.
 
 ## Credits
 
@@ -467,13 +505,18 @@ people's work. Thank you!
 * [MII-FLOOD-2](https://github.com/fartbumpoopturd-bit/MII-FLOOD-2): the Mii Parade's layout in `RFL_DB.dat`; mii-qr:
   the idea of carrying a Mii as a QR code
 * [MiiKit](https://github.com/cmyksoda/MiiKit) (cmyksoda; public domain, CC0): the Mii database and Mii Parade reader
-  (`source/rfl/rflkit.c`)
+  (`source/rfl/rflkit.c`), and the Mii face and body models (`rfldraw.c`, `rflbody.c`), drawn here by a software
+  renderer after its GX setup (`rflsoft.c`)
 * [mobipeg](https://github.com/quatric/mobipeg) (quatric): the audio and texture formats, and the AJPG / ODH codec
 * [nanddumper](https://github.com/GaryOderNichts/nanddumper) (GaryOderNichts) and
   [wiiu.hacks.guide](https://wiiu.hacks.guide/): the NAND backup steps
 * [nintoolbox](https://github.com/quatric/nintoolbox) (quatric): file type detection and the Wii U format readers
   * GX2 tiling after aboood40091's addrlib.py, and decaf-emu's AddrLib
   * BFRES, GTX, BFLIM, BFFNT, SARC, BFSAR, BARS, NUS3AUDIO, BYML, XMB, AAMP, BFLYT
+* [projectM](https://github.com/projectM-visualizer/projectm) 2.0.1 (the projectM Team, LGPL 2.1): MilkDrop presets
+  in the audio player, drawn through softgl, a small software OpenGL written for it (`libpmsoft/`)
+  * the MilkDrop presets are the set [WiiJukebox](https://github.com/cmyksoda/wiijukebox) (cmyksoda) bundles: presets from Scanff's
+    [WiiRadio](https://github.com/scanff/wiiradio) and from projectM's own releases, by their many authors
 * [QR Code generator library](https://www.nayuki.io/page/qr-code-generator-library) (Project Nayuki, MIT): the Mii QR
   codes
 * [RiftWii](https://github.com/KakarottoCake/RiftWii) (KakarottoCake) and Dolphin's format description: the RVZ / WIA
@@ -486,6 +529,8 @@ people's work. Thank you!
 * [wfslib / wfs-tools](https://github.com/koolkdev/wfs-tools) (koolkdev): the WFS layout
 * [wud2app](https://github.com/FIX94/wud2app) (FIX94, MIT) and JWUDTool (Maschell): the WUD layout and how it becomes a
   WUP folder
+* [wudump / wudd](https://github.com/wiiu-env/wudd) (Maschell): reading the Wii U disc drive raw, its disc key, and the
+  wudump folder, WUX and dump log layout
 * [WUP Installer GX2](https://github.com/xhp-creations/WUP-Installer-GX2) (Dimok, Crediar, FIX94, xhp-creations; the
   [WUHB fork](https://github.com/Fangal-Airbag/wup-installer-gx2) by Fangal-Airbag) and [WUP Installer Y
   Mod](https://github.com/Yardape8000/wupinstaller) (Yardape8000): the MCP install sequence and its error messages

@@ -189,6 +189,8 @@ bool arc_gfa_probe(const src_t *file, const char *name);
 archive_t *arc_gfa_open(const src_t *file, const char *name);
 bool arc_wud_probe(const src_t *file, const char *name);       /* Wii U WUD / WUX disc image */
 archive_t *arc_wud_open(const src_t *file, const char *name);
+/* The game disc in the Wii U's drive (Aroma with Mocha). label gets the disc's ID, or why it couldn't be opened. */
+archive_t *arc_wud_open_drive(char *label, size_t n);
 bool arc_wad_probe(const src_t *file, const char *name);
 archive_t *arc_wad_open(const src_t *file, const char *name);
 bool arc_contentbin_probe(const src_t *file, const char *name);

@@ -1,7 +1,7 @@
 /*
- * A text console in the 640 x 480 YUY2 framebuffer that behaves like libogc's: the same 8 x 16 font,
- * the same 16 pixel margin (76 x 28 cells), the same ANSI escapes and the same 24-entry colour table
- * (normal, bright and dim sets of the eight ANSI colours, as YUY2 pixel pairs), so GodModeWii's
+ * A text console in the YUY2 framebuffer that behaves like libogc's: the same 8 x 16 font,
+ * the same 16 pixel margin (102 x 28 cells, where GodModeWii's 640 pixels have 76 x 28), the same ANSI escapes and the
+ * same 24-entry colour table (normal, bright and dim sets of the eight ANSI colours, as YUY2 pixel pairs), so GodModeWii's
  * interface code (and its colour themes, which rewrite that table) prints to it unchanged through
  * stdout.
  */
@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/iosupport.h>
+#include <coreinit/thread.h>
 
 #include "console.h"
 #include "screen.h"
@@ -20,7 +21,7 @@ extern const uint8_t console_font_8x16[4096];
 #define CW 8
 #define CH 16
 
-static int cols = (SCREEN_W - 2 * X0) / CW, rows = (SCREEN_H - 2 * Y0) / CH;
+static int cols, rows;                      /* set by con_init() from the framebuffer's size */
 static int cx, cy, saved_x, saved_y;
 static int fg = 7, bg = 0;
 static bool bold, dim;
@@ -114,7 +115,8 @@ static void newline(void)
 
 void con_clear(void)
 {
-    for (int r = 0; r < rows; r++) clear_cells(r, 0, cols);
+    /* out to the edges, past the margins: a viewer that drew there would leave strips beside the text */
+    screen_clear(bg_word());
     cx = cy = 0;
 }
 
@@ -224,13 +226,15 @@ void con_write(const char *s, size_t len)
 /* ---------------------------------------------------------------- stdout */
 
 static bool muted;
+static OSThread *owner;
 void con_mute(bool on) { muted = on; }
 
 static ssize_t con_write_r(struct _reent *r, void *fd, const char *ptr, size_t len)
 {
     (void)r;
     (void)fd;
-    if (!muted)
+    /* only the app's own thread: projectM's thread prints its log, which landed mid-screen and moved the cursor */
+    if (!muted && OSGetCurrentThread() == owner)
         con_write(ptr, len);
     return (ssize_t)len;
 }
@@ -248,7 +252,10 @@ static const devoptab_t discard_tab = { .name = "stderr", .write_r = discard_wri
 
 void con_init(void)
 {
+    cols = (SCREEN_W - 2 * X0) / CW;            /* 102 x 28 cells */
+    rows = (SCREEN_H - 2 * Y0) / CH;
     con_reset_colors();
+    owner = OSGetCurrentThread();
     devoptab_list[STD_OUT] = &con_tab;
     /* libraries (unarr, libpng, libjpeg) print warnings to stderr, which would land on the screen */
     devoptab_list[STD_ERR] = &discard_tab;

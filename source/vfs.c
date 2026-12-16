@@ -40,7 +40,7 @@ vfs_dev g_devs[DEV_COUNT] = {
     [DEV_GCA]     = { "gca:",     "gca:/",     "SD Gecko A",     "GCA" },
     [DEV_GCB]     = { "gcb:",     "gcb:/",     "SD Gecko B",     "GCB" },
     [DEV_SEEPROM] = { "seeprom:", "seeprom:/", "SEEPROM",        "SEEP" },
-    [DEV_DISC]    = { "disc:",    "disc:/",    "Disc",           "DISC" },
+    [DEV_DISC]    = { "disc:",    "disc:/",    "Wii U Disc",     "DISC" },
     [DEV_MCA]     = { "mca:",     "mca:/",     "Memory Card A",  "MCA" },
     [DEV_MCB]     = { "mcb:",     "mcb:/",     "Memory Card B",  "MCB" },
     [DEV_KEYS]    = { "keys:",    "keys:/",    "Console keys",   "KEYS" },
@@ -320,6 +320,42 @@ bool vfs_drive_write(void *slot, u64 lba, u32 n, const void *buf)
     return true;
 }
 
+/* The Wii U's own disc drive, read raw through Mocha as wudump does: 0x8000 byte sectors, the disc key from the
+ * drive (ODM). Cafe OS only mounts a game disc for the game itself, so its files are read through the WUD
+ * reader (wiiu_install.c) and shown as disc:/. */
+static int32_t odd_h;
+static bool odd_on;
+
+bool vfs_odd_open(void)
+{
+    if (odd_on) return true;
+    if (!fsa_ready || !mocha_ready) return false;
+    if (FSAEx_RawOpenEx(fsa_client, "/dev/odd01", &odd_h) < 0) return false;
+    odd_on = true;
+    return true;
+}
+
+void vfs_odd_close(void)
+{
+    if (odd_on) FSAEx_RawCloseEx(fsa_client, odd_h);
+    odd_on = false;
+}
+
+/* buf 64-byte aligned, n sectors of VFS_ODD_SECTOR */
+bool vfs_odd_read(u32 sector, u32 n, void *buf)
+{
+    return odd_on && FSAEx_RawReadEx(fsa_client, buf, VFS_ODD_SECTOR, n, sector, odd_h) >= 0;
+}
+
+bool vfs_odd_disc_key(u8 key[16])
+{
+    WUDDiscKey k;
+    if (!mocha_ready || Mocha_ODMGetDiscKey(&k) != MOCHA_RESULT_SUCCESS) return false;
+    memcpy(key, k.key, 16);
+    memset(&k, 0, sizeof(k));
+    return true;
+}
+
 static bool sdfat_on, sdntfs_on;
 
 /* Cafe OS only mounts FAT32 cards: an exFAT, NTFS or ext card is read through Mocha's raw sector access by the
@@ -382,6 +418,7 @@ static void detach_all(void)
     arcfs_unpin_all();
     usbcd_close();
     raw_close_all();
+    vfs_odd_close();
     for (int i = 0; i < DEV_COUNT; i++) {
         if (mocha_name[i][0])
             Mocha_UnmountFS(mocha_name[i]);
@@ -477,6 +514,28 @@ static void mount_cd(void)
         d->always_show = true;                      /* the drive is there: say why it shows nothing */
         snprintf(d->note, sizeof(d->note), "%.30s: no audio CD", usbcd_name());
     }
+}
+
+/* The game disc in the Wii U's own drive, read through Mocha as disc:/ (wiiu_install.c reads it like a WUD image).
+ * With no disc in, the drive doesn't open and disc:/ isn't listed; a disc that can't be read is listed with why. */
+static void mount_disc(void)
+{
+    vfs_dev *d = &g_devs[DEV_DISC];
+    d->mounted = d->always_show = false;
+    d->readonly = true;
+    d->note[0] = '\0';
+    if (!fsa_ready || !mocha_ready || !vfs_odd_open()) return;
+    char label[40];
+    archive_t *a = arc_wud_open_drive(label, sizeof(label));
+    if (a && arcfs_pin(DEV_DISC, a)) {
+        d->mounted = true;
+        snprintf(d->note, sizeof(d->note), "%.24s  read-only", label);
+        return;
+    }
+    if (a) archive_close(a);
+    vfs_odd_close();
+    d->always_show = true;
+    snprintf(d->note, sizeof(d->note), "%.46s", label);
 }
 
 /* The first partition of a drive is the drive itself; every further FAT32 / exFAT / NTFS partition takes
@@ -704,6 +763,7 @@ static void mount_all(void)
     mount_usb();
     mount_usb_extras();
     mount_cd();
+    mount_disc();
     mount_internal();
     /* Counted when a drive is opened, not for every drive at startup. */
     for (int i = 0; i < DEV_COUNT; i++)

@@ -11,6 +11,7 @@
 #include <string.h>
 #include <strings.h>
 #include <coreinit/dynload.h>
+#include <mocha/mocha.h>
 #include <nn/cmpt/cmpt.h>
 
 #include "app.h"
@@ -20,11 +21,22 @@
 
 #define HBL2HBC_TXT   "sd:/hbl2hbc.txt"
 #define HBL2HBC_SAVED GMW_DIR "/hbl2hbc.txt.saved"   /* the user's own, put back at the next start */
+/* fopen and remove go through the SD card's system mount (vfs.h): wut's own sd: device isn't there under
+ * Tiramisu, where writing the vWii note failed with "Is the SD card writable?" */
+#define HBL2HBC_REAL  GMW_SD_REAL "/hbl2hbc.txt"
+/* Started from the Homebrew Launcher (Tiramisu), the app runs inside Mii Maker, and CMPT from there drops to the
+ * Wii U Menu with the TV picture off instead of starting the vWii. So the vWii launch is written here, the app starts
+ * itself again in the Health & Safety title through Tiramisu's Mocha (where CMPT works, as it does under Aroma), and
+ * that start does the launch straight away. */
+#define VWII_PENDING  GMW_DIR "/vwii_launch.txt"
+#define VWII_PENDING_REAL GMW_REAL "/vwii_launch.txt"
 
-enum { L_NONE, L_RPX, L_VWII_MENU, L_VWII_TITLE };
+enum { L_NONE, L_RPX, L_VWII_MENU, L_VWII_TITLE, L_SELF };
 static int kind = L_NONE;
 static char rpx[VFS_PATH_MAX];          /* relative to the SD card's top, as RPXLoader takes it */
 static uint32_t vwii_low;               /* 00010001-xxxxxxxx */
+static char self_rpx[256];              /* this .rpx, relative to the SD card's top (Homebrew Launcher only) */
+static bool pending_menu;               /* L_SELF: the Wii Menu, else vwii_low */
 
 static bool first_file(const char *const *list, int n, char *out, size_t sz)
 {
@@ -117,17 +129,77 @@ static bool priiloader_there(void)
 static bool hbl2hbc_target(uint32_t low, const char *name)
 {
     if (vfs_exists(HBL2HBC_TXT) && !vfs_exists(HBL2HBC_SAVED)) vfs_rename(HBL2HBC_TXT, HBL2HBC_SAVED);
-    FILE *f = fopen(HBL2HBC_TXT, "wb");
+    FILE *f = fopen(HBL2HBC_REAL, "wb");
     if (!f) return false;
     char id[5] = { (char)(low >> 24), (char)(low >> 16), (char)(low >> 8), (char)low, 0 };
     fprintf(f, "%s=%s\n", id, name);
     return fclose(f) == 0;
 }
 
+void launch_set_self(int argc, char **argv)
+{
+    self_rpx[0] = 0;
+    if (argc < 1 || !argv || !argv[0]) return;
+    const char *a = argv[0];
+    if (!strncasecmp(a, "sd:/", 4)) a += 4;
+    else if (!strncasecmp(a, "fs:/vol/external01/", 19)) a += 19;
+    else if (!strncasecmp(a, "/vol/external01/", 16)) a += 16;
+    else return;
+    size_t n = strlen(a);
+    if (n > 4 && n < sizeof(self_rpx) && !strcasecmp(a + n - 4, ".rpx")) snprintf(self_rpx, sizeof(self_rpx), "%s", a);
+}
+
+/* The .rpx to start again in Health & Safety: the one running, else where the release zip puts it. */
+static bool self_path(void)
+{
+    char p[VFS_PATH_MAX];
+    bool dir;
+    if (self_rpx[0]) {
+        snprintf(p, sizeof(p), "sd:/%s", self_rpx);
+        if (vfs_stat(p, &dir, NULL) && !dir) return true;
+    }
+    static const char *const at[] = { "wiiu/apps/GodModeU/GodModeU.rpx", "wiiu/apps/GodModeU.rpx" };
+    return first_file(at, 2, self_rpx, sizeof(self_rpx));
+}
+
+static bool write_pending(bool menu, uint32_t low)
+{
+    gmw_mkdir(GMW_REAL);
+    FILE *f = fopen(VWII_PENDING_REAL, "wb");
+    if (!f) return false;
+    if (menu) fprintf(f, "menu\n");
+    else fprintf(f, "title %08X\n", (unsigned)low);
+    return fclose(f) == 0;
+}
+
+bool launch_pending(void)
+{
+    if (!vfs_exists(VWII_PENDING)) return false;
+    char line[64] = "";
+    FILE *f = fopen(VWII_PENDING_REAL, "rb");
+    if (f) {
+        if (!fgets(line, sizeof(line), f)) line[0] = 0;
+        fclose(f);
+    }
+    remove(VWII_PENDING_REAL);          /* once only, whatever happens next */
+    if (launched_from_hbl()) return false;   /* left over from a start that didn't get here */
+    unsigned low = 0;
+    if (!strncmp(line, "menu", 4)) {
+        kind = L_VWII_MENU;
+        return true;
+    }
+    if (sscanf(line, "title %8X", &low) == 1 && low) {
+        kind = L_VWII_TITLE;
+        vwii_low = low;
+        return true;
+    }
+    return false;
+}
+
 void launch_restore(void)
 {
     if (!vfs_exists(HBL2HBC_SAVED)) return;
-    remove(HBL2HBC_TXT);
+    remove(HBL2HBC_REAL);
     vfs_rename(HBL2HBC_SAVED, HBL2HBC_TXT);
 }
 
@@ -171,13 +243,29 @@ int launch_menu(void)
         snprintf(rpx, sizeof(rpx), "%s", hbl);
         return LAUNCH_PICKED;
     case I_WIIMENU:
-        kind = L_VWII_MENU;
-        return LAUNCH_PICKED;
     case I_HBC:
-    case I_GMW:
-        kind = L_VWII_TITLE;
-        vwii_low = code[r] == I_HBC ? hbc : gmw;
+    case I_GMW: {
+        bool menu = code[r] == I_WIIMENU;
+        uint32_t low = code[r] == I_HBC ? hbc : code[r] == I_GMW ? gmw : 0;
+        if (launched_from_hbl()) {
+            if (!self_path()) {
+                ui_message("LAUNCH", C_RED, "Started from the Homebrew Launcher, the vWii is started through GodModeU.rpx, "
+                                            "and it isn't in sd:/wiiu/apps/GodModeU/.");
+                return LAUNCH_CLOSE;
+            }
+            if (!write_pending(menu, low)) {
+                ui_message("LAUNCH", C_RED, "Couldn't write to sd:/wiiu/apps/GodModeU/. Is the SD card writable?");
+                return LAUNCH_CLOSE;
+            }
+            kind = L_SELF;
+            vwii_low = low;
+            pending_menu = menu;
+            return LAUNCH_PICKED;
+        }
+        kind = menu ? L_VWII_MENU : L_VWII_TITLE;
+        vwii_low = low;
         return LAUNCH_PICKED;
+    }
     default:
         if (!hbl2hbc_target(code[r] == I_HBC_H ? hbc : gmw, code[r] == I_HBC_H ? "Homebrew Channel" : "GodModeWii")) {
             ui_message("LAUNCH", C_RED, "Couldn't write sd:/hbl2hbc.txt for hbl2hbc.");
@@ -200,13 +288,31 @@ static bool rpx_launch(const char *path)
     return ok;
 }
 
+/* Tiramisu's Mocha: start an .rpx on the SD card in the Health & Safety title. */
+static bool mocha_launch(const char *path)
+{
+    if (Mocha_InitLibrary() != MOCHA_RESULT_SUCCESS) return false;
+    MochaRPXLoadInfo li;
+    memset(&li, 0, sizeof(li));
+    li.target = LOAD_RPX_TARGET_SD_CARD;
+    snprintf(li.path, sizeof(li.path), "%s", path);
+    if (Mocha_LaunchRPX(&li) == MOCHA_RESULT_SUCCESS) return true;
+    Mocha_DeInitLibrary();
+    return false;
+}
+
 static bool cmpt_launch(bool menu, uint64_t tid)
 {
     uint32_t size = 0;
     if (CMPTGetDataSize(&size) < 0 || !size) return false;
     void *buf = memalign(0x40, size);
     if (!buf) return false;
+    /* Both screens, else whichever one the console says is ready (as hbl2hbc does). */
     CMPTAcctSetScreenType(CMPT_SCREEN_TYPE_BOTH);
+    if (CMPTCheckScreenState() < 0) {
+        CMPTAcctSetScreenType(CMPT_SCREEN_TYPE_DRC);
+        if (CMPTCheckScreenState() < 0) CMPTAcctSetScreenType(CMPT_SCREEN_TYPE_TV);
+    }
     int32_t r = menu ? CMPTLaunchMenu(buf, size) : CMPTLaunchTitle(buf, size, tid);
     if (r < 0) free(buf);                       /* on success it is the vWii's now */
     return r >= 0;
@@ -215,7 +321,15 @@ static bool cmpt_launch(bool menu, uint64_t tid)
 bool launch_now(void)
 {
     switch (kind) {
-    case L_RPX:       return rpx_launch(rpx);
+    case L_RPX: {
+        if (rpx_launch(rpx)) return true;
+        size_t n = strlen(rpx);             /* no RPXLoader (Tiramisu): Mocha starts an .rpx, not a .wuhb */
+        return n > 4 && !strcasecmp(rpx + n - 4, ".rpx") && mocha_launch(rpx);
+    }
+    case L_SELF:
+        if (mocha_launch(self_rpx)) return true;
+        /* Mocha couldn't: try CMPT from here after all (the vwii_launch.txt left behind is removed at the next start) */
+        return cmpt_launch(pending_menu, 0x0001000100000000ULL | vwii_low);
     case L_VWII_MENU: return cmpt_launch(true, 0);
     case L_VWII_TITLE: return cmpt_launch(false, 0x0001000100000000ULL | vwii_low);
     default:          return false;

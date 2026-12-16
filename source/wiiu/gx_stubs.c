@@ -1,7 +1,7 @@
 /*
- * GodModeWii draws 3D models, NW4R layouts and Mii faces with the Wii's GX. Those viewers aren't part
+ * GodModeWii draws 3D models and NW4R layouts with the Wii's GX. Those viewers aren't part
  * of the Wii U port: the file falls back to its text / archive view. (BFRES models have a software
- * viewer of their own: model_view.c.)
+ * viewer of their own: model_view.c, and Mii faces are drawn on the CPU: miiface_wiiu.c.)
  */
 #include <stdbool.h>
 #include "media.h"
@@ -52,10 +52,3 @@ u64 virt_disc_error_bytes(void) { return 0; }
 bool virt_disc_error_overflow(void) { return false; }
 bool virt_disc_error_get(u32 i, u64 *file_off, u64 *disc_off, u64 *len) { (void)i; (void)file_off; (void)disc_off; (void)len; return false; }
 
-/* Mii faces are drawn with GX on the Wii (MiiKit); the Wii U lists the Miis without them. */
-#include "miiface.h"
-bool miiface_open(char *err, size_t errsz) { if (err && errsz) snprintf(err, errsz, "Mii faces are only drawn on the Wii."); return false; }
-void miiface_close(void) {}
-bool miiface_draw(const u8 *rec, int expression, int x, int y) { (void)rec; (void)expression; (void)x; (void)y; return false; }
-const char *miiface_expression_name(int expression) { (void)expression; return "normal"; }
-bool miiface_dolphin_blank(void) { return false; }

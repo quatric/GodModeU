@@ -1,9 +1,10 @@
 /*
  * Controller test, in the style of the Visual Controller Test on WiiBrew. One panel for the controller that was used last
- * (the list above it shows all of them): its buttons light up while held, its sticks show as a dot in a box, the analog
- * triggers as bars, and a Wii Remote's pointer and battery as numbers. The folded button mask libwiiuinput gives is what the
- * rest of GodModeU sees, so a button that lights here is one the menus can use; the controller's own raw bits are printed
- * under it for any button that has no label here (a Classic Controller's X or ZL, say).
+ * (the list above it shows all of them): its buttons light up while held, its sticks show as a dot in a box (a stick's
+ * name lights up while it's pressed in), the analog triggers as bars, and a Wii Remote's pointer and battery as numbers.
+ * The buttons go by the controller's own names (the GamePad's X, Y, L, ZL...), and the line under them shows what the
+ * menus make of them from the folded mask libwiiuinput gives (X is 2, L and ZL are -); the raw bits are printed at the
+ * bottom.
  */
 #include <stdio.h>
 #include <string.h>
@@ -11,6 +12,7 @@
 #include <ogc/lwp_watchdog.h>
 #include <wiiuse/wpad.h>
 #include <input_wii.h>
+#include <vpad/input.h>
 
 #include "padtest.h"
 #include "input.h"
@@ -23,14 +25,63 @@
 #define BOXW 11
 #define BOXH 5
 
-static const struct { u32 bit; const char *name; } BTN[] = {
+typedef struct { u32 bit; const char *name; bool ext; } btn_t;   /* ext: a bit of the Wii Remote's extension */
+
+/* The mask the menus read (libwiiuinput folds every controller into it) */
+static const btn_t MENU[] = {
     { WPAD_BUTTON_A, "A" }, { WPAD_BUTTON_B, "B" }, { WPAD_BUTTON_1, "1" }, { WPAD_BUTTON_2, "2" },
     { WPAD_BUTTON_PLUS, "+" }, { WPAD_BUTTON_MINUS, "-" }, { WPAD_BUTTON_HOME, "HOME" },
     { WPAD_BUTTON_UP, "Up" }, { WPAD_BUTTON_DOWN, "Down" }, { WPAD_BUTTON_LEFT, "Left" }, { WPAD_BUTTON_RIGHT, "Right" },
-    { INPUT_BUTTON_Z, "Z" }, { INPUT_BUTTON_C, "C" },
+    { INPUT_BUTTON_Z, "Z" }, { INPUT_BUTTON_C, "C" }, { 0 },
 };
-#define NBTN ((int)(sizeof(BTN) / sizeof(BTN[0])))
+
+/* Each controller's own buttons, by their own names, from its raw bits */
+static const btn_t GAMEPAD[] = {
+    { VPAD_BUTTON_A, "A" }, { VPAD_BUTTON_B, "B" }, { VPAD_BUTTON_X, "X" }, { VPAD_BUTTON_Y, "Y" },
+    { VPAD_BUTTON_L, "L" }, { VPAD_BUTTON_R, "R" }, { VPAD_BUTTON_ZL, "ZL" }, { VPAD_BUTTON_ZR, "ZR" },
+    { VPAD_BUTTON_PLUS, "+" }, { VPAD_BUTTON_MINUS, "-" }, { VPAD_BUTTON_HOME, "HOME" },
+    { VPAD_BUTTON_UP, "Up" }, { VPAD_BUTTON_DOWN, "Down" }, { VPAD_BUTTON_LEFT, "Left" }, { VPAD_BUTTON_RIGHT, "Right" },
+    { VPAD_BUTTON_TV, "TV" }, { 0 },
+};
+static const btn_t PRO[] = {
+    { WPAD_PRO_BUTTON_A, "A" }, { WPAD_PRO_BUTTON_B, "B" }, { WPAD_PRO_BUTTON_X, "X" }, { WPAD_PRO_BUTTON_Y, "Y" },
+    { WPAD_PRO_BUTTON_L, "L" }, { WPAD_PRO_BUTTON_R, "R" }, { WPAD_PRO_BUTTON_ZL, "ZL" }, { WPAD_PRO_BUTTON_ZR, "ZR" },
+    { WPAD_PRO_BUTTON_PLUS, "+" }, { WPAD_PRO_BUTTON_MINUS, "-" }, { WPAD_PRO_BUTTON_HOME, "HOME" },
+    { WPAD_PRO_BUTTON_UP, "Up" }, { WPAD_PRO_BUTTON_DOWN, "Down" }, { WPAD_PRO_BUTTON_LEFT, "Left" },
+    { WPAD_PRO_BUTTON_RIGHT, "Right" }, { 0 },
+};
+static const btn_t CLASSIC[] = {
+    { WPAD_CLASSIC_BUTTON_A, "A", true }, { WPAD_CLASSIC_BUTTON_B, "B", true }, { WPAD_CLASSIC_BUTTON_X, "X", true },
+    { WPAD_CLASSIC_BUTTON_Y, "Y", true }, { WPAD_CLASSIC_BUTTON_L, "L", true }, { WPAD_CLASSIC_BUTTON_R, "R", true },
+    { WPAD_CLASSIC_BUTTON_ZL, "ZL", true }, { WPAD_CLASSIC_BUTTON_ZR, "ZR", true }, { WPAD_CLASSIC_BUTTON_PLUS, "+", true },
+    { WPAD_CLASSIC_BUTTON_MINUS, "-", true }, { WPAD_CLASSIC_BUTTON_HOME, "HOME", true },
+    { WPAD_CLASSIC_BUTTON_UP, "Up", true }, { WPAD_CLASSIC_BUTTON_DOWN, "Down", true },
+    { WPAD_CLASSIC_BUTTON_LEFT, "Left", true }, { WPAD_CLASSIC_BUTTON_RIGHT, "Right", true }, { 0 },
+};
+static const btn_t REMOTE[] = {
+    { WPAD_BUTTON_A, "A" }, { WPAD_BUTTON_B, "B" }, { WPAD_BUTTON_1, "1" }, { WPAD_BUTTON_2, "2" },
+    { WPAD_BUTTON_PLUS, "+" }, { WPAD_BUTTON_MINUS, "-" }, { WPAD_BUTTON_HOME, "HOME" },
+    { WPAD_BUTTON_UP, "Up" }, { WPAD_BUTTON_DOWN, "Down" }, { WPAD_BUTTON_LEFT, "Left" }, { WPAD_BUTTON_RIGHT, "Right" },
+    { WPAD_NUNCHUK_BUTTON_Z, "Z", true }, { WPAD_NUNCHUK_BUTTON_C, "C", true }, { 0 },
+};
+static const btn_t GCPAD[] = {
+    { INPUT_GC_A, "A" }, { INPUT_GC_B, "B" }, { INPUT_GC_X, "X" }, { INPUT_GC_Y, "Y" }, { INPUT_GC_Z, "Z" },
+    { INPUT_GC_L, "L" }, { INPUT_GC_R, "R" }, { INPUT_GC_START, "Start" }, { INPUT_GC_UP, "Up" },
+    { INPUT_GC_DOWN, "Down" }, { INPUT_GC_LEFT, "Left" }, { INPUT_GC_RIGHT, "Right" }, { 0 },
+};
 #define CELL 7                                       /* columns a button cell takes */
+#define PER_ROW 9
+
+static const btn_t *own_buttons(const input_device *d)
+{
+    switch (d->kind) {
+    case INPUT_DEV_GAMEPAD: return GAMEPAD;
+    case INPUT_DEV_PRO: return PRO;
+    case INPUT_DEV_WIIMOTE: return strcmp(d->name, "Classic") ? REMOTE : CLASSIC;
+    case INPUT_DEV_GCADAPTER: case INPUT_DEV_USBPAD: return GCPAD;
+    default: return MENU;
+    }
+}
 
 static float clampf(float v, float lo, float hi) { return v < lo ? lo : v > hi ? hi : v; }
 
@@ -41,13 +92,15 @@ static void centred(char *dst, size_t n, const char *s, int w)
     snprintf(dst, n, "%*s%s%*s", left, "", s, w - left - l > 0 ? w - left - l : 0, "");
 }
 
-static void draw_buttons(int row, int col, u32 held)
+static void draw_buttons(int row, int col, const input_device *d)
 {
-    for (int i = 0; i < NBTN; i++) {
-        int r = row + (i >= 7 ? 1 : 0), c = col + (i >= 7 ? i - 7 : i) * CELL;
+    const btn_t *b = own_buttons(d);
+    for (int i = 0; b[i].bit; i++) {
+        int r = row + i / PER_ROW, c = col + i % PER_ROW * CELL;
         char t[CELL + 1];
-        centred(t, sizeof(t), BTN[i].name, CELL - 1);
-        if (held & BTN[i].bit) {
+        centred(t, sizeof(t), b[i].name, CELL - 1);
+        bool on = b == MENU ? (d->held & b[i].bit) : ((b[i].ext ? d->raw_ext : d->raw) & b[i].bit);
+        if (on) {
             ui_bg(C_GREEN);
             ui_color(C_BLACK, true);
         } else {
@@ -58,11 +111,17 @@ static void draw_buttons(int row, int col, u32 held)
     }
 }
 
-/* A stick as a dot in a box: the centre is marked, and x/y are printed beside it. */
-static void draw_stick(int row, int col, const char *name, float x, float y)
+/* A stick as a dot in a box: the centre is marked, and x/y are printed beside it. Its name lights up while the
+ * stick is pressed in. */
+static void draw_stick(int row, int col, const char *name, float x, float y, bool pressed)
 {
-    ui_color(C_CYAN, true);
-    ui_field(row, col, 22, "%s", name);
+    if (pressed) {
+        ui_bg(C_GREEN);
+        ui_color(C_BLACK, true);
+    } else {
+        ui_color(C_CYAN, true);
+    }
+    ui_field(row, col, 22, "%s%s", name, pressed ? " (pressed)" : "");
     ui_reset();
     int dx = (int)((clampf(x, -1, 1) + 1) * (BOXW - 1) / 2 + 0.5f);
     int dy = (int)((1 - clampf(y, -1, 1)) * (BOXH - 1) / 2 + 0.5f);
@@ -121,11 +180,22 @@ static void draw_panel(const input_device *d, int n, int focus, const char *leav
         ui_color(C_WHITE, true);
         ui_field(top, 1, cols - 2, "%s (port %d)", x->name, x->port + 1);
         ui_reset();
-        draw_buttons(top + 2, 1, x->held);
-        draw_stick(top + 5, 1, "Left stick", x->lx, x->ly);
-        draw_stick(top + 5, 26, "Right stick", x->rx, x->ry);
-        draw_trigger(top + 5 + BOXH + 3, 1, "L", x->lt);
-        draw_trigger(top + 5 + BOXH + 3, 36, "R", x->rt);
+        draw_buttons(top + 2, 1, x);
+        /* what the menus make of it: the GamePad's X is 2, its L and ZL are - */
+        char menus[80] = "";
+        for (int i = 0; MENU[i].bit; i++)
+            if (x->held & MENU[i].bit)
+                snprintf(menus + strlen(menus), sizeof(menus) - strlen(menus), " %s", MENU[i].name);
+        ui_field(top + 4, 1, cols - 2, "In menus:%s", menus[0] ? menus : " -");
+        bool pad = x->kind == INPUT_DEV_GAMEPAD, pro = x->kind == INPUT_DEV_PRO;
+        draw_stick(top + 5, 1, "Left stick", x->lx, x->ly,
+                   (pad && (x->raw & VPAD_BUTTON_STICK_L)) || (pro && (x->raw & WPAD_PRO_BUTTON_STICK_L)));
+        draw_stick(top + 5, 26, "Right stick", x->rx, x->ry,
+                   (pad && (x->raw & VPAD_BUTTON_STICK_R)) || (pro && (x->raw & WPAD_PRO_BUTTON_STICK_R)));
+        /* the GamePad's and Pro Controller's triggers are ZL and ZR, on / off */
+        bool z = x->kind == INPUT_DEV_GAMEPAD || x->kind == INPUT_DEV_PRO;
+        draw_trigger(top + 5 + BOXH + 3, 1, z ? "ZL" : "L", x->lt);
+        draw_trigger(top + 5 + BOXH + 3, 36, z ? "ZR" : "R", x->rt);
         if (x->pointer) ui_field(top + 5 + BOXH + 4, 1, cols - 2, "Pointer x %4d  y %4d", (int)x->px, (int)x->py);
         else ui_field(top + 5 + BOXH + 4, 1, cols - 2, "Pointer: not pointing at the screen");
         ui_field(top + 5 + BOXH + 5, 1, cols - 2, "Raw buttons %08X   extension %08X", (unsigned)x->raw, (unsigned)x->raw_ext);

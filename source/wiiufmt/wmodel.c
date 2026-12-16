@@ -1067,7 +1067,8 @@ static void tri(target_t *t, const cv_t *a, const cv_t *b, const cv_t *c, const 
     for (int i = 1; i + 1 < n; i++) raster(t, &out[0], &out[i], &out[i + 1], tx);
 }
 
-void wmodel_render(const wmodel_t *m, uint8_t *rgb, int w, int h, float yaw, float pitch, float dist, int shade)
+void wmodel_render(const wmodel_t *m, uint8_t *rgb, int w, int h, float yaw, float pitch, float dist, float pan_x,
+                   float pan_y, int shade)
 {
     static const uint8_t bg_top[3] = { 40, 44, 60 }, bg_bot[3] = { 12, 12, 18 };
     for (int y = 0; y < h; y++) {
@@ -1100,8 +1101,8 @@ void wmodel_render(const wmodel_t *m, uint8_t *rgb, int w, int h, float yaw, flo
         float l = nx1 * light[0] + ny2 * light[1] + nz2 * light[2];
         cv_t *o = &cv[i];
         float vz = back - z2;                                         /* distance in front of the camera */
-        o->x = x1 * f / aspect * s;
-        o->y = y2 * f * s;
+        o->x = (x1 - pan_x * m->radius) * f / aspect * s;
+        o->y = (y2 - pan_y * m->radius) * f * s;
         o->w = vz;
         o->z = vz;
         o->u = v->uv[0];

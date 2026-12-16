@@ -15,6 +15,7 @@
 #include "input.h"
 #include "pointer.h"
 #include "vfs.h"
+#include "screen.h"
 #include "wiiufmt.h"
 #include "wiiufmt/wlayout.h"
 
@@ -74,8 +75,9 @@ static u8 *fetch(void *ctx, const char *name, uint32_t *len)
 
 #define MAX_ANIMS 64
 
-/* The layout's animations: the .bflan files of the anim/ folder beside blyt/ that move something in it. */
-static int find_anims(const where_t *w, const wlayout_t *l, wlanim_t **out, int max)
+/* The layout's animations: the .bflan files of the anim/ folder beside blyt/ that move something in it, and
+ * their file names. */
+static int find_anims(const where_t *w, const wlayout_t *l, wlanim_t **out, char (*names)[64], int max)
 {
     if (!w->up[0]) return 0;
     char dir[600];
@@ -99,6 +101,7 @@ static int find_anims(const where_t *w, const wlayout_t *l, wlanim_t **out, int 
             wlanim_free(a);
             continue;
         }
+        snprintf(names[n], sizeof(names[n]), "%s", e[i].name);
         out[n++] = a;
     }
     free(e);
@@ -116,7 +119,8 @@ static u32 yuy2_pair(const u8 *a, const u8 *b)
     return (u32)y0 << 24 | (u32)u << 16 | (u32)y1 << 8 | (u32)v;
 }
 
-static void show(const u8 *rgb, int w, int h)
+/* w x h on screen; half: rgb holds it at half the size, each pixel shown 2 x 2 */
+static void show(const u8 *rgb, int w, int h, bool half)
 {
     int fw, fh;
     u8 *fb = ui_framebuffer(&fw, &fh);
@@ -124,6 +128,11 @@ static void show(const u8 *rgb, int w, int h)
     for (int y = 0; y < h && TOP + y < fh; y++) {
         /* uncached: whole words only (see image.c) */
         u32 *row = (u32 *)(fb + (TOP + y) * fw * 2);
+        if (half) {
+            const u8 *s = rgb + (size_t)(y / 2) * (w / 2) * 3;
+            for (int x = 0; x + 1 < w && x + 1 < fw; x += 2) row[x / 2] = yuy2_pair(s + x / 2 * 3, s + x / 2 * 3);
+            continue;
+        }
         const u8 *s = rgb + (size_t)y * w * 3;
         for (int x = 0; x + 1 < w && x + 1 < fw; x += 2) row[x / 2] = yuy2_pair(s + x * 3, s + x * 3 + 3);
     }
@@ -140,7 +149,75 @@ static int next_flags(int f)
     }
 }
 
+/* A .bflan on its own: the layout it moves, from the blyt/ folder beside its anim/ folder. By name first
+ * ("lyt_00_In.bflan" moves "lyt_00.bflyt"), else the one it moves the most panes of. */
+static bool layout_of_anim(const char *anim_path, const u8 *b, u32 len, char *out, size_t cap)
+{
+    const char *err;
+    wlanim_t *a = wlanim_load(b, len, &err);
+    if (!a) return false;
+    char dir[512];
+    snprintf(dir, sizeof(dir), "%s", anim_path);
+    char *slash = strrchr(dir, '/');
+    if (slash) *slash = 0;
+    slash = strrchr(dir, '/');
+    if (!slash || strcmp(slash, "/anim")) {
+        wlanim_free(a);
+        return false;
+    }
+    strcpy(slash, "/blyt");
+    const char *aname = vfs_basename(anim_path);
+    vfs_entry *e = NULL;
+    int cnt = 0, best = 0;
+    bool found = false;
+    if (vfs_list(dir, &e, &cnt)) {
+        for (int i = 0; i < cnt; i++) {
+            size_t nl = strlen(e[i].name);
+            if (e[i].is_dir || nl < 7 || strcasecmp(e[i].name + nl - 6, ".bflyt")) continue;
+            char p[1024];
+            snprintf(p, sizeof(p), "%s/%s", dir, e[i].name);
+            u32 ll;
+            u8 *lb = load_all(p, &ll, 0x14);
+            wlayout_t *l = lb ? wlayout_load(lb, ll, NULL, NULL, &err) : NULL;   /* no textures: only its panes */
+            free(lb);
+            if (!l) continue;
+            int m = wlayout_anim_matches(l, a);
+            wlayout_free(l);
+            /* a name match beats any count, the longest name first */
+            bool named = !strncasecmp(aname, e[i].name, nl - 6) && aname[nl - 6] == '_';
+            int score = named ? (1 << 20) + (int)nl : m;
+            if (m > 0 && score > best) {
+                best = score;
+                snprintf(out, cap, "%s", p);
+                found = true;
+            }
+        }
+        free(e);
+    }
+    wlanim_free(a);
+    return found;
+}
+
+static bool view(const char *path, const char *play);
+
 bool flyt_view(const char *path)
+{
+    u32 len;
+    u8 *b = load_all(path, &len, 0x14);
+    if (!b) return false;
+    if (!memcmp(b, "FLAN", 4)) {
+        char layout[1024];
+        ui_splash("Looking for its layout...");
+        bool ok = layout_of_anim(path, b, len, layout, sizeof(layout));
+        free(b);
+        return ok && view(layout, vfs_basename(path));
+    }
+    free(b);
+    return view(path, NULL);
+}
+
+/* The layout at path; play: the file name of one of its animations to start with, or NULL. */
+static bool view(const char *path, const char *play)
 {
     u32 len;
     u8 *b = load_all(path, &len, 0x14);
@@ -176,11 +253,17 @@ bool flyt_view(const char *path)
     }
 
     wlanim_t *anims[MAX_ANIMS];
+    static char anim_names[MAX_ANIMS][64];
     int nanim = 0, anim = -1;               /* the animation playing, or none */
     {
         ui_splash("Looking for animations...");
-        nanim = find_anims(&w, l, anims, MAX_ANIMS);
+        nanim = find_anims(&w, l, anims, anim_names, MAX_ANIMS);
     }
+    for (int i = 0; play && i < nanim; i++)
+        if (!strcasecmp(anim_names[i], play)) {
+            anim = i;
+            wlayout_set_anim(l, anims[anim], fetch, &w);
+        }
     OSTime t0 = OSGetSystemTime();
     float frame = 0;
     wlayout_info_t in;
@@ -188,6 +271,8 @@ bool flyt_view(const char *path)
     float zoom = 1, px = 0, py = 0;
     int flags = 0;
     bool redraw = true;
+    /* slow: a whole frame took long enough to lag, so while it moves it is drawn at half size, then whole */
+    bool slow = false, last_half = false, active = false;
     ptr_drag drag = { 0 };
     ptr_begin();
     ui_clear();
@@ -198,10 +283,24 @@ bool flyt_view(const char *path)
             wlayout_pose(l, frame);
             redraw = true;
         }
+        if (!redraw && last_half && !active) redraw = true;
         if (redraw) {
             ptr_hide();
-            wlayout_render(l, rgb, vw, vh, zoom, px, py, flags, console_font_8x16);
-            show(rgb, vw, vh);
+            bool half = slow && (anim >= 0 || active);
+            OSTime t = OSGetSystemTime();
+            wlayout_render(l, rgb, half ? vw / 2 : vw, half ? vh / 2 : vh, zoom, px, py, flags, console_font_8x16);
+            if (!half) slow = OSTicksToMilliseconds(OSGetSystemTime() - t) > 50;
+            last_half = half;
+            screen_hold(true);              /* shown half copied, a moving picture tears */
+            show(rgb, vw, vh, half);
+            if (!(in.pictures + in.texts + in.windows + in.parts) && !(flags & WL_BOXES)) {
+                /* over the picture, which ui_field's cache doesn't know it covered */
+                static const char none[] = "Nothing to draw: this layout has only empty panes. A shows their outlines.";
+                ui_color(C_WHITE, true);
+                ui_goto(ui_rows() / 2, (ui_cols() - (int)strlen(none)) / 2);
+                fputs(none, stdout);
+                ui_reset();
+            }
             ui_color(C_WHITE, true);
             ui_field(0, 0, ui_cols() - 1, " LAYOUT  %s  %gx%g  x%.2g%s%s", vfs_basename(path), (double)in.w,
                      (double)in.h, (double)zoom, flags & WL_HIDDEN ? "  +hidden" : "", flags & WL_BOXES ? "  +boxes" : "");
@@ -216,9 +315,10 @@ bool flyt_view(const char *path)
             }
             ui_color(C_CYAN, true);
             ui_field(ui_rows() - 1, 0, ui_cols() - 1,
-                     nanim ? " D-Pad/Point+A drag Move  +/- Zoom  A Outlines / hidden  1 Animation  2 Pane list  B Close"
-                           : " D-Pad/Point+A drag Move  +/- Zoom  A Outlines  1 Hidden panes  2 Pane list  B Close");
+                     nanim ? " D-Pad/L stick/drag Move  +/- Zoom  A Outlines / hidden  1 Animation  2 Pane list  B Close"
+                           : " D-Pad/L stick/drag Move  +/- Zoom  A Outlines  1 Hidden panes  2 Pane list  B Close");
             ui_reset();
+            screen_hold(false);
             redraw = false;
         }
 
@@ -228,6 +328,16 @@ bool flyt_view(const char *path)
 
         float fit = (vw / in.w < vh / in.h ? vw / in.w : vh / in.h) * zoom;
         int pdx, pdy, pev = ptr_drag_update(&drag, held, &pdx, &pdy);
+        float sx, sy;
+        bool stick = input_stick(INPUT_STICK_LEFT, &sx, &sy);
+        active = pev == PD_MOVE || stick ||
+                 (held & (WPAD_BUTTON_LEFT | WPAD_BUTTON_RIGHT | WPAD_BUTTON_UP | WPAD_BUTTON_DOWN | WPAD_BUTTON_PLUS |
+                          WPAD_BUTTON_MINUS));
+        if (stick) {                        /* moves the view as the D-Pad does */
+            px += sx * 12 / fit;
+            py += sy * 12 / fit;
+            redraw = true;
+        }
         if (pev == PD_MOVE) {
             px -= pdx / fit;
             py += pdy / fit;

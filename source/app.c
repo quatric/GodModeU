@@ -374,12 +374,13 @@ static void draw_browser(void)
         ui_field(rows - 4, 0, cols - 1, "");
         ui_color(C_CYAN, true);
         bool wfs = arcfs_dev_pinned(dev);
-        bool wiiu = wfs && !strcmp(arcfs_pin_kind(dev), "WFS");
-        ui_field(rows - 4, 1, 6, "%s", wiiu ? "WFS" : wfs ? "DISK" : "ARC");
+        bool wiiu = wfs && !strcmp(arcfs_pin_kind(dev), "WFS"), disc = wfs && dev == DEV_DISC;
+        ui_field(rows - 4, 1, 6, "%s", disc ? "DISC" : wiiu ? "WFS" : wfs ? "DISK" : "ARC");
         ui_color(C_WHITE, false);
-        ui_field(rows - 4, 8, cols - 10, wiiu ? "Wii U WFS volume (read-only) - copy files out to SD/USB"
-                                              : wfs ? "drive read as a disk (read-only) - copy files out to SD/USB"
-                                                    : "inside an archive (read-only) - copy files out to SD/USB");
+        ui_field(rows - 4, 8, cols - 10, disc ? "Wii U game disc (read-only) - copy files out to SD/USB"
+                                         : wiiu ? "Wii U WFS volume (read-only) - copy files out to SD/USB"
+                                         : wfs ? "drive read as a disk (read-only) - copy files out to SD/USB"
+                                               : "inside an archive (read-only) - copy files out to SD/USB");
         ui_reset();
     } else if (dev >= 0 && vfs_is_virtual(dev)) {
         ui_reset();
@@ -1778,6 +1779,7 @@ static bool system_menu(void)
         M_SAVES,
         M_NAND,
         M_WUPHELP,
+        M_WUDUMP,
         M_ABOUT,
         M_LAUNCH,
         M_LOADER,
@@ -1826,6 +1828,7 @@ static bool system_menu(void)
             break;
         case G_TITLES:
             ITEM("Install Wii U titles (WUP / WUD help)", M_WUPHELP);
+            ITEM("Dump the Wii U disc in the drive (wudump)", M_WUDUMP);
             ITEM("Export all vWii saves", M_SAVES);
             ITEM("Back up the NAND / MLC (how to)", M_NAND);
             break;
@@ -1949,8 +1952,8 @@ static bool system_menu(void)
             return false;
         case M_FTP: {
             const char *modes[] = {
-                "Read-only (browse and download)",
                 "Read/write (upload, rename, delete)",
+                "Read-only (browse and download)",
                 "Install server: archives unpacked onto the SD card",
                 "Install server: archives unpacked onto a USB drive",
             };
@@ -1958,7 +1961,7 @@ static bool system_menu(void)
             if (m < 0)
                 break;                  /* back to this menu */
             sfx_cancel();               /* the click comes once the network is up */
-            ftp_run(m == 1, m == 2 ? FTP_INSTALL_SD : m == 3 ? FTP_INSTALL_USB : FTP_INSTALL_OFF);
+            ftp_run(m == 0, m == 2 ? FTP_INSTALL_SD : m == 3 ? FTP_INSTALL_USB : FTP_INSTALL_OFF);
             reload_keep_safe();
             return false;
         }
@@ -2017,6 +2020,9 @@ static bool system_menu(void)
             return false;
         case M_NAND: nand_backup_help(); break;
         case M_WUPHELP: wup_help(); break;
+        case M_WUDUMP:
+            wud_dump_drive();
+            return false;
         /* Only shows a box, so B comes back to the SYSTEM menu, redrawn over the browser. */
         case M_ABOUT: show_credits(); break;
         case M_ALARM:
@@ -2126,10 +2132,12 @@ int app_run(void)
             }
             if ((p & WPAD_BUTTON_A) && hit >= 0 && base + hit < count)
                 *cur = base + hit;
+            else if ((p & WPAD_BUTTON_A) && input_pointer_click())
+                p &= ~WPAD_BUTTON_A;
         }
         {
             int up = update_poll();
-            if (up == 2) return EXIT_MENU;
+            if (up == 2) return launched_from_hbl() ? EXIT_LOADER : EXIT_MENU;   /* back where it was started from */
             if (up) {
                 dirty = true;
                 continue;

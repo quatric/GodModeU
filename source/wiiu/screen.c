@@ -1,5 +1,5 @@
 /*
- * The 640 x 480 YUY2 framebuffer on the TV and the GamePad. See screen.h.
+ * The 852 x 480 YUY2 framebuffer on the TV and the GamePad. See screen.h.
  *
  * Each screen has a linear RGBA staging surface the CPU writes, only the rows that changed since the last
  * frame. The GPU copies it into an ordinary colour buffer and from there to the scan buffer every frame,
@@ -33,7 +33,8 @@
 
 #define TV_W 1280
 #define TV_H 720
-#define TV_X0 160                   /* 960 x 720 picture centered on the TV */
+#define TV_PW (SCREEN_W * 3 / 2)     /* the picture's width on the TV */
+#define TV_X0 ((TV_W - TV_PW) / 2)  /* centered */
 #define DRC_W 854
 #define DRC_H 480
 #define HEAP_TAG 0x474D5553
@@ -92,7 +93,7 @@ static inline uint32_t avg(uint32_t a, uint32_t b)
     return ((a >> 1) & 0x7f7f7f7f) + ((b >> 1) & 0x7f7f7f7f) + (a & b & 0x01010101);
 }
 
-/* One framebuffer row to 640 RGBA pixels. */
+/* One framebuffer row to SCREEN_W RGBA pixels. */
 static void row_rgba(const uint8_t *s, uint32_t *out)
 {
     for (int x = 0; x < SCREEN_W; x += 2, s += 4) {
@@ -216,7 +217,7 @@ static void draw_tv(scr_t *s, const uint8_t *src)
     GX2Surface *st = &s->stage;
     uint32_t *buf = st->image;
     if (border_dirty[0]) {
-        fill_border(st, TV_W, TV_H, TV_X0, 960);
+        fill_border(st, TV_W, TV_H, TV_X0, TV_PW);
         border_dirty[0] = false;
         s->copy = true;
     }
@@ -272,13 +273,9 @@ static void present(void)
         OSUnlockMutex(&lock);
         return;
     }
-    memcpy(snap, src_buf ? src_buf : xfb, sizeof(snap));
-    for (int r = 0; r < SCREEN_H; r++)
-        cur_hash[r] = row_hash(snap + r * SCREEN_W * 2);
-    draw_tv(&scr[0], snap);
-    draw_drc(&scr[1], snap);
     /* A flip still pending skips this frame rather than waiting: flips stop while the system takes the
-     * foreground away, and released() needs the lock. */
+     * foreground away, and released() needs the lock. Checked before the staging surfaces are written, since
+     * the GPU may still be copying from them, which showed as tearing. */
     uint32_t swaps, flips;
     OSTime last_flip, last_vsync;
     GX2GetSwapStatus(&swaps, &flips, &last_flip, &last_vsync);
@@ -286,6 +283,11 @@ static void present(void)
         OSUnlockMutex(&lock);
         return;
     }
+    memcpy(snap, src_buf ? src_buf : xfb, (size_t)SCREEN_W * SCREEN_H * 2);
+    for (int r = 0; r < SCREEN_H; r++)
+        cur_hash[r] = row_hash(snap + r * SCREEN_W * 2);
+    draw_tv(&scr[0], snap);
+    draw_drc(&scr[1], snap);
     for (int i = 0; i < 2; i++) {
         GX2SetContextState(tgt[i].ctx);
         if (scr[i].copy) {
@@ -471,7 +473,13 @@ uint8_t *screen_xfb(void) { return xfb; }
 
 void screen_show(const uint8_t *yuy2) { src_buf = yuy2; }
 
-void screen_hold(bool on) { hold += on ? 1 : -1; }
+void screen_hold(bool on)
+{
+    /* a frame already being taken finishes first, so a redraw that starts now is never shown half done */
+    OSLockMutex(&lock);
+    hold += on ? 1 : -1;
+    OSUnlockMutex(&lock);
+}
 
 void screen_set_border(uint32_t yuy2_pair)
 {

@@ -4,15 +4,16 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-/* The picture GodModeU draws is a 640 x 480 YUY2 framebuffer, the Wii's own layout, so the text
- * console and the viewers shared with GodModeWii draw into it unchanged. A thread on its own core
- * shows it on both screens about 60 times a second: on the TV scaled by 1.5 (960 x 720, centered),
- * on the GamePad 1:1 (centered in 854 x 480). Only the rows that changed are converted again. */
+/* The picture GodModeU draws is an 852 x 480 YUY2 framebuffer, 16:9 (the Wii U always puts out 16:9). The
+ * text console and the viewers shared with GodModeWii take its size from SCREEN_W (GodModeWii's is 640). A
+ * thread on its own core shows it on both screens about 60 times a second: on the TV scaled by 1.5 (1278 x
+ * 720, centered), on the GamePad 1:1 (centered in 854 x 480). Only the rows that changed are converted
+ * again. 852 rather than 854 keeps whole YUY2 pixel pairs and an even 1.5 scale. */
 
-#define SCREEN_W 640
+#define SCREEN_W 852
 #define SCREEN_H 480
-/* where the 640 x 480 picture sits on the GamePad's 854 x 480 screen */
-#define SCREEN_DRC_X0 107
+/* where the picture sits on the GamePad's 854 x 480 screen */
+#define SCREEN_DRC_X0 ((854 - SCREEN_W) / 2)
 
 /* GX2 scan and colour buffers (taken back by the system while the app is in the background), the present
  * thread. False if the screen memory could not be had. */
@@ -25,7 +26,8 @@ uint8_t *screen_xfb(void);
 void screen_show(const uint8_t *yuy2);
 /* The colour around the picture (the theme's background, as a YUY2 pixel pair). */
 void screen_set_border(uint32_t yuy2_pair);
-/* Around a redraw of the whole frame (clear, then draw): the screens keep the last picture until it is done. */
+/* Around a redraw of the whole frame (clear, then draw), or a picture copied in: the screens keep the last
+ * picture until it is done. */
 void screen_hold(bool on);
 /* Fills the whole framebuffer with one YUY2 pixel pair. */
 void screen_clear(uint32_t yuy2_pair);

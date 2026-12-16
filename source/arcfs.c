@@ -28,7 +28,13 @@ struct entry {
 
 static entry cache[CACHE_N];
 /* USB drives read through the WFS reader, one archive per drive */
-static entry pins[USB_SLOTS];
+static entry pins[USB_SLOTS + 1];                /* the USB slots, then disc:/ (the Wii U's own drive) */
+
+static int pin_slot(int dev)
+{
+    if (dev >= DEV_USB0 && dev < DEV_USB0 + USB_SLOTS) return dev - DEV_USB0;
+    return dev == DEV_DISC ? USB_SLOTS : -1;
+}
 static u32 clock_tick;
 static bool provider_set;
 
@@ -478,7 +484,7 @@ static bool resolve(const char *path, entry **e, int *node)
     if (!bar) {                                     /* a path on a WFS volume: "usb1:/usr/title" */
         int dev = vfs_dev_of(path);
         if (!arcfs_dev_pinned(dev)) return false;
-        *e = &pins[dev - DEV_USB0];
+        *e = &pins[pin_slot(dev)];
         const char *rest = path + strlen(g_devs[dev].prefix);
         char rel[KEY_MAX];
         snprintf(rel, sizeof(rel), "%s", rest);
@@ -513,7 +519,8 @@ static bool resolve(const char *path, entry **e, int *node)
 
 bool arcfs_dev_pinned(int dev)
 {
-    return dev >= DEV_USB0 && dev < DEV_USB0 + USB_SLOTS && pins[dev - DEV_USB0].a != NULL;
+    int k = pin_slot(dev);
+    return k >= 0 && pins[k].a != NULL;
 }
 
 bool arcfs_is_path(const char *path)
@@ -564,12 +571,14 @@ bool arcfs_mount_wfs(int dev, int usb_slot)
     return true;
 }
 
-/* Shows an archive as a USB drive slot (the audio CD in a USB CD drive). The pin owns it from now on. */
+/* Shows an archive as a USB drive slot (the audio CD in a USB CD drive), or as disc:/ (the game disc in the Wii U's
+ * drive). The pin owns it from now on. */
 bool arcfs_pin(int dev, archive_t *a)
 {
-    if (dev < DEV_USB0 || dev >= DEV_USB0 + USB_SLOTS || pins[dev - DEV_USB0].a || !a)
+    int k = pin_slot(dev);
+    if (k < 0 || pins[k].a || !a)
         return false;
-    entry *e = &pins[dev - DEV_USB0];
+    entry *e = &pins[k];
     snprintf(e->key, sizeof(e->key), "%s", g_devs[dev].prefix);
     e->a = a;
     e->refs = 0;
@@ -578,18 +587,18 @@ bool arcfs_pin(int dev, archive_t *a)
 
 archive_t *arcfs_pin_archive(int dev)
 {
-    return arcfs_dev_pinned(dev) ? pins[dev - DEV_USB0].a : NULL;
+    return arcfs_dev_pinned(dev) ? pins[pin_slot(dev)].a : NULL;
 }
 
 const char *arcfs_pin_kind(int dev)
 {
-    return arcfs_dev_pinned(dev) ? pins[dev - DEV_USB0].a->kind : "";
+    return arcfs_dev_pinned(dev) ? pins[pin_slot(dev)].a->kind : "";
 }
 
 void arcfs_unpin_all(void)
 {
     arcfs_flush();
-    for (int i = 0; i < USB_SLOTS; i++)
+    for (int i = 0; i <= USB_SLOTS; i++)
         entry_free(&pins[i]);
     memset(wfs_keys, 0, sizeof(wfs_keys));
     wfs_key_count = 0;
