@@ -1449,6 +1449,12 @@ void wud_dump_drive(void)
         msg(C_RED, T, "Out of memory.");
         goto out;
     }
+    /* the drive opens with no disc in it too: only reading the disc tells */
+    if (!vfs_odd_read(0, 1, buf)) {
+        msg(C_YELLOW, T, "There's no disc in the drive, or it can't be read yet.\n\n"
+            "Put the game disc in, wait for the drive to stop, then try again.");
+        goto out;
+    }
     if (!odd_disc_id(buf, id)) {
         msg(C_YELLOW, T, "The disc in the drive isn't a Wii U disc. Wii and GameCube discs can be dumped with "
             "GodModeWii in vWii.");
