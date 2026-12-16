@@ -29,15 +29,14 @@ bool ufaces_open(char *err, size_t errsz)
     err[0] = '\0';
     if (res) return true;
     ui_splash("Loading the Wii U's Mii face library...");
-    bool dir;
-    u64 size = 0;
     vfs_file f;
-    if (!vfs_stat(FFL_RES_PATH, &dir, &size) || dir || !size || size > MAX_RES || !vfs_open_read(&f, FFL_RES_PATH)) {
+    if (!vfs_open_read(&f, FFL_RES_PATH)) {
         snprintf(err, errsz, "Couldn't open the Wii U's Mii face library (%s), so the Miis are shown without "
                  "pictures.", FFL_RES_PATH);
         return false;
     }
-    res_data = malloc(size);
+    u64 size = f.size;
+    res_data = size && size <= MAX_RES ? malloc(size) : NULL;
     u64 got = 0;
     while (res_data && got < size) {
         s32 r = vfs_read(&f, res_data + got, size - got > 0x100000 ? 0x100000 : (u32)(size - got));
