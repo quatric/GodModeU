@@ -26,6 +26,9 @@ int pmsoft_open(const char *preset_dir, int w, int h, char *err, size_t errsz);
  * 0 = default). */
 int pmsoft_open_ex(const char *preset_dir, int w, int h, int mesh_x, int mesh_y,
                    int texsize, char *err, size_t errsz);
+/* A new picture size for the running engine, keeping its preset and its picture's history (projectM's resetGL).
+ * -1 when it needs a bigger framebuffer than pmsoft_open made: close and open again then. */
+int pmsoft_resize(int w, int h);
 
 /* 16-bit interleaved stereo, any number of frames per call. Only the most
  * recent 2048 frames are kept until the next pmsoft_render(). */

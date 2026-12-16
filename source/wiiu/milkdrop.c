@@ -45,13 +45,25 @@ static void set_status(const char *s)
     OSUnlockMutex(&mtx);
 }
 
+/* projectM stays loaded for the session: freeing it when the player closed leaked about 100 KB each time */
+static int open_w, open_h;
+static bool failed;
+
+static void random_preset(void)
+{
+    if (pmsoft_preset_count() > 1)
+        pmsoft_select((int)((u32)OSGetSystemTick() % (u32)pmsoft_preset_count()));
+}
+
 static int worker(int argc, void *argv)
 {
     (void)argc;
     (void)argv;
     static s16 pcm[PCM_MAX * 2];
-    int open_w = 0, open_h = 0;
-    bool failed = false;
+    bool fresh = true;                  /* a different preset each time the player opens */
+    if (failed)                         /* it couldn't start last time: try again */
+        open_w = open_h = 0;
+    failed = false;
     for (;;) {
         OSLockMutex(&mtx);
         while (!job && !quit)
@@ -67,7 +79,12 @@ static int worker(int argc, void *argv)
         job = false;
         OSUnlockMutex(&mtx);
 
-        if (w != open_w || h != open_h) {   /* a new size (full screen): projectM starts again at it */
+        /* a new size (full screen): projectM goes on at it; opening it afresh each time ran the Wii out of memory */
+        if ((w != open_w || h != open_h) && open_w && !failed && pmsoft_resize(w, h) == 0) {
+            open_w = w;
+            open_h = h;
+        }
+        if (w != open_w || h != open_h) {   /* the first time, or too big for the engine as it is */
             char err[128] = "";
             int keep = open_w && !failed ? pmsoft_preset_index() : -1;
             pmsoft_close();
@@ -78,16 +95,21 @@ static int worker(int argc, void *argv)
                 char msg[160];
                 snprintf(msg, sizeof(msg), "MilkDrop could not start (%s)", err);
                 set_status(msg);
-            } else {                    /* a different preset each time the player opens, the same one at a new size */
+            } else {                    /* the same preset at a new size */
                 pmsoft_set_auto(AUTO_SECONDS);
-                if (keep >= 0)
+                if (keep >= 0 && !fresh)
                     pmsoft_select(keep);
-                else if (pmsoft_preset_count() > 1)
-                    pmsoft_select((int)((u32)OSGetSystemTick() % (u32)pmsoft_preset_count()));
+                else
+                    random_preset();
+                fresh = false;
             }
         }
         if (failed)
             continue;
+        if (fresh) {
+            random_preset();
+            fresh = false;
+        }
         for (; sk > 0; sk--) pmsoft_next();
         for (; sk < 0; sk++) pmsoft_prev();
         pmsoft_pcm(pcm, n);
@@ -111,7 +133,6 @@ static int worker(int argc, void *argv)
         snprintf(status, sizeof(status), "%s", pmsoft_preset_name());
         OSUnlockMutex(&mtx);
     }
-    pmsoft_close();
     return 0;
 }
 
