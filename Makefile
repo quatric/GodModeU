@@ -19,7 +19,7 @@ include $(WUT_ROOT)/share/wut_rules
 TARGET		:=	GodModeU
 BUILD		:=	build
 UNARR		:=	source/unarr source/unarr/common source/unarr/zip source/unarr/rar source/unarr/_7z source/unarr/lzmasdk
-SOURCES		:=	source source/rfl source/wiiu source/wiiufmt source/mobiclip source/zstd source/ajpg libwiiuir/source $(UNARR)
+SOURCES		:=	source source/rfl source/miikit/ffl source/wiiu source/wiiufmt source/mobiclip source/zstd source/ajpg libwiiuir/source $(UNARR)
 DATA		:=	res
 # source/compat holds the few libogc header names the shared GodModeWii code includes, mapped onto
 # Cafe OS (source/wiiu does the work behind them).
