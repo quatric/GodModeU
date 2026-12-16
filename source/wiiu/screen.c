@@ -273,13 +273,9 @@ static void present(void)
         OSUnlockMutex(&lock);
         return;
     }
-    memcpy(snap, src_buf ? src_buf : xfb, (size_t)SCREEN_W * SCREEN_H * 2);
-    for (int r = 0; r < SCREEN_H; r++)
-        cur_hash[r] = row_hash(snap + r * SCREEN_W * 2);
-    draw_tv(&scr[0], snap);
-    draw_drc(&scr[1], snap);
     /* A flip still pending skips this frame rather than waiting: flips stop while the system takes the
-     * foreground away, and released() needs the lock. */
+     * foreground away, and released() needs the lock. Checked before the staging surfaces are written, since
+     * the GPU may still be copying from them, which showed as tearing. */
     uint32_t swaps, flips;
     OSTime last_flip, last_vsync;
     GX2GetSwapStatus(&swaps, &flips, &last_flip, &last_vsync);
@@ -287,6 +283,11 @@ static void present(void)
         OSUnlockMutex(&lock);
         return;
     }
+    memcpy(snap, src_buf ? src_buf : xfb, (size_t)SCREEN_W * SCREEN_H * 2);
+    for (int r = 0; r < SCREEN_H; r++)
+        cur_hash[r] = row_hash(snap + r * SCREEN_W * 2);
+    draw_tv(&scr[0], snap);
+    draw_drc(&scr[1], snap);
     for (int i = 0; i < 2; i++) {
         GX2SetContextState(tgt[i].ctx);
         if (scr[i].copy) {
@@ -472,7 +473,13 @@ uint8_t *screen_xfb(void) { return xfb; }
 
 void screen_show(const uint8_t *yuy2) { src_buf = yuy2; }
 
-void screen_hold(bool on) { hold += on ? 1 : -1; }
+void screen_hold(bool on)
+{
+    /* a frame already being taken finishes first, so a redraw that starts now is never shown half done */
+    OSLockMutex(&lock);
+    hold += on ? 1 : -1;
+    OSUnlockMutex(&lock);
+}
 
 void screen_set_border(uint32_t yuy2_pair)
 {

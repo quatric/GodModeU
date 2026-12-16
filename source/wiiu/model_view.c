@@ -15,6 +15,7 @@
 #include "input.h"
 #include "pointer.h"
 #include "vfs.h"
+#include "screen.h"
 #include "wiiufmt/wmodel.h"
 
 #define TOP    48                           /* the two text lines above */
@@ -120,6 +121,7 @@ bool model_view(const char *path)
         if (redraw) {
             ptr_hide();
             wmodel_render(m, rgb, w, h, yaw, pitch, dist, shade);
+            screen_hold(true);              /* shown half copied, a moving picture tears */
             show(rgb, w, h);
             wmodel_info_t in;
             wmodel_info(m, &in);
@@ -141,6 +143,7 @@ bool model_view(const char *path)
                      : count > 1          ? " D-Pad/Point+A drag Rotate  +/- Zoom  A Shading  1 Next  2 Textures  B Close"
                                           : " D-Pad/Point+A drag Rotate  +/- Zoom  A Shading  2 Textures  B Close");
             ui_reset();
+            screen_hold(false);
             redraw = false;
         }
 

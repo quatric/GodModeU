@@ -15,6 +15,7 @@
 #include "input.h"
 #include "pointer.h"
 #include "vfs.h"
+#include "screen.h"
 #include "wiiufmt.h"
 #include "wiiufmt/wlayout.h"
 
@@ -201,6 +202,7 @@ bool flyt_view(const char *path)
         if (redraw) {
             ptr_hide();
             wlayout_render(l, rgb, vw, vh, zoom, px, py, flags, console_font_8x16);
+            screen_hold(true);              /* shown half copied, a moving picture tears */
             show(rgb, vw, vh);
             ui_color(C_WHITE, true);
             ui_field(0, 0, ui_cols() - 1, " LAYOUT  %s  %gx%g  x%.2g%s%s", vfs_basename(path), (double)in.w,
@@ -219,6 +221,7 @@ bool flyt_view(const char *path)
                      nanim ? " D-Pad/Point+A drag Move  +/- Zoom  A Outlines / hidden  1 Animation  2 Pane list  B Close"
                            : " D-Pad/Point+A drag Move  +/- Zoom  A Outlines  1 Hidden panes  2 Pane list  B Close");
             ui_reset();
+            screen_hold(false);
             redraw = false;
         }
 

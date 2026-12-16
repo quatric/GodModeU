@@ -37,6 +37,7 @@ void ui_blit_rgba(int x, int y, const u8 *rgba, int w, int h, int scale)
     u8 *fb = ui_framebuffer(&fw, &fh);
     if (!fb || !rgba || scale < 1) return;
     x &= ~1;
+    screen_hold(true);                          /* shown half copied, a moving picture tears */
     for (int dy = 0; dy < h * scale; dy++) {
         int sy = y + dy;
         if (sy < 0 || sy >= fh) continue;
@@ -45,6 +46,15 @@ void ui_blit_rgba(int x, int y, const u8 *rgba, int w, int h, int scale)
         for (int dx = 0; dx < w * scale; dx += 2) {
             int px = x + dx;
             if (px < 0 || px + 1 >= fw) continue;
+            const u8 *p0 = src + (dx / scale) * 4, *p1 = src + ((dx + 1) / scale) * 4;
+            if ((p0[3] & p1[3]) == 255) {       /* opaque (MilkDrop's whole picture): nothing to blend */
+                int r = (p0[0] + p1[0]) / 2, g = (p0[1] + p1[1]) / 2, b = (p0[2] + p1[2]) / 2;
+                int y0 = 16 + ((66 * p0[0] + 129 * p0[1] + 25 * p0[2] + 128) >> 8);
+                int y1 = 16 + ((66 * p1[0] + 129 * p1[1] + 25 * p1[2] + 128) >> 8);
+                int u = 128 + ((-38 * r - 74 * g + 112 * b + 128) >> 8), v = 128 + ((112 * r - 94 * g - 18 * b + 128) >> 8);
+                row[px / 2] = (u32)y0 << 24 | (u32)u << 16 | (u32)y1 << 8 | (u32)v;
+                continue;
+            }
             u32 old = row[px / 2];
             int oy[2] = { (int)(old >> 24), (int)(old >> 8 & 255) }, ou = (int)(old >> 16 & 255) - 128,
                 ov = (int)(old & 255) - 128, yy[2], uu = 0, vv = 0;
@@ -64,6 +74,7 @@ void ui_blit_rgba(int x, int y, const u8 *rgba, int w, int h, int scale)
             row[px / 2] = (u32)yy[0] << 24 | (u32)(uu / 2) << 16 | (u32)yy[1] << 8 | (u32)(vv / 2);
         }
     }
+    screen_hold(false);
 }
 
 #ifdef GMW_AUTOTEST
