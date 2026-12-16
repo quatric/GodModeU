@@ -16,6 +16,8 @@ enum { VIZ_OFF, VIZ_BARS, VIZ_SCOPE, VIZ_SPECTROGRAM, VIZ_STEREO, VIZ_MODES };
 void viz_feed(const s16 *stereo, u32 frames, u64 start);
 /* Draws over text cells [row0, row1) x [col0, col1); `at` is the frame being heard, in viz_feed's count. */
 void viz_draw(int mode, int row0, int row1, int col0, int col1, u64 at, u32 rate);
+/* The same over the whole screen, out to its edges (full screen: no text). */
+void viz_draw_full(int mode, u64 at, u32 rate);
 const char *viz_name(int mode);
 #ifdef GMU
 void viz_next_preset(void);             /* MilkDrop: the next preset now */

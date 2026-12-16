@@ -51,7 +51,12 @@ static bool start(void)
     if (!fs) return false;
     if (FSAddClient(fs, FS_ERROR_FLAG_NONE) < 0) { MEMFreeToDefaultHeap(fs); fs = nullptr; return false; }
     work = MEMAllocFromDefaultHeap(nn::swkbd::GetWorkMemorySize(0));
-    if (!work) return false;
+    if (!work) {
+        FSDelClient(fs, FS_ERROR_FLAG_NONE);
+        MEMFreeToDefaultHeap(fs);
+        fs = nullptr;
+        return false;
+    }
     nn::swkbd::CreateArg arg;
     arg.workMemory = work;
     arg.regionType = region();
@@ -59,6 +64,9 @@ static bool start(void)
     if (!nn::swkbd::Create(arg)) {
         MEMFreeToDefaultHeap(work);
         work = nullptr;
+        FSDelClient(fs, FS_ERROR_FLAG_NONE);
+        MEMFreeToDefaultHeap(fs);
+        fs = nullptr;
         return false;
     }
     created = true;

@@ -15,6 +15,7 @@
 #include "input.h"
 #include "pointer.h"
 #include "vfs.h"
+#include "screen.h"
 #include "wiiufmt/wmodel.h"
 
 #define TOP    48                           /* the two text lines above */
@@ -101,7 +102,7 @@ bool model_view(const char *path)
         return true;
     }
 
-    float yaw = 30, pitch = 15, dist = 2.6f;
+    float yaw = 30, pitch = 15, dist = 2.6f, pan_x = 0, pan_y = 0;
     int shade = WM_LIT;
     int anim = -1;                          /* the bind pose, or the animation playing (30 frames a second) */
     OSTime t0 = OSGetSystemTime();
@@ -119,7 +120,8 @@ bool model_view(const char *path)
         }
         if (redraw) {
             ptr_hide();
-            wmodel_render(m, rgb, w, h, yaw, pitch, dist, shade);
+            wmodel_render(m, rgb, w, h, yaw, pitch, dist, pan_x, pan_y, shade);
+            screen_hold(true);              /* shown half copied, a moving picture tears */
             show(rgb, w, h);
             wmodel_info_t in;
             wmodel_info(m, &in);
@@ -137,10 +139,11 @@ bool model_view(const char *path)
                          wmodel_anim_count(m) ? "  (bind pose)" : "");
             ui_color(C_CYAN, true);
             ui_field(ui_rows() - 1, 0, ui_cols() - 1,
-                     wmodel_anim_count(m) ? " D-Pad/Point+A drag Rotate  +/- Zoom  A Shading  1 Animation  2 Textures  B Close"
-                     : count > 1          ? " D-Pad/Point+A drag Rotate  +/- Zoom  A Shading  1 Next  2 Textures  B Close"
-                                          : " D-Pad/Point+A drag Rotate  +/- Zoom  A Shading  2 Textures  B Close");
+                     wmodel_anim_count(m) ? " D-Pad/R stick/drag Rotate  L stick Move  +/- Zoom  A Shading  1 Animation  2 Textures  B Close"
+                     : count > 1          ? " D-Pad/R stick/drag Rotate  L stick Move  +/- Zoom  A Shading  1 Next  2 Textures  B Close"
+                                          : " D-Pad/R stick/drag Rotate  L stick Move  +/- Zoom  A Shading  2 Textures  B Close");
             ui_reset();
+            screen_hold(false);
             redraw = false;
         }
 
@@ -173,6 +176,17 @@ bool model_view(const char *path)
             if (held & WPAD_BUTTON_MINUS) dist *= 1.04f;
             redraw = true;
         }
+        float sx, sy;
+        if (input_stick(INPUT_STICK_RIGHT, &sx, &sy)) {     /* turns it as the D-Pad does */
+            yaw += sx * 4;
+            pitch -= sy * 4;
+            redraw = true;
+        }
+        if (input_stick(INPUT_STICK_LEFT, &sx, &sy)) {      /* moves the view, further when zoomed out */
+            pan_x += sx * 0.03f * dist;
+            pan_y += sy * 0.03f * dist;
+            redraw = true;
+        }
         if (dist < 0.3f) dist = 0.3f;
         if (dist > 40) dist = 40;
 
@@ -200,7 +214,7 @@ bool model_view(const char *path)
                             break;
                         }
                     }
-                    yaw = 30, pitch = 15, dist = 2.6f;
+                    yaw = 30, pitch = 15, dist = 2.6f, pan_x = pan_y = 0;
                     ui_clear();
                 }
             }

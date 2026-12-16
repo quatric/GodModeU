@@ -26,18 +26,19 @@ static u32 brres_find(const u8 *f, u32 flen, const char *folder, const char *nam
     u32 root = be16(f + 0x0C);
     if (root + 16 > flen || memcmp(f + root, "root", 4)) return 0;
     u32 g = root + 8, n = be32(f + g + 4);
-    for (u32 i = 1; i <= n && g + 8 + (i + 1) * 16 <= flen; i++) {
+    for (u32 i = 1; i <= n && (u64)g + 8 + (u64)(i + 1) * 16 <= flen; i++) {
         const u8 *e = f + g + 8 + i * 16;
-        u32 fn = g + be32(e + 8), sub = g + be32(e + 12);
-        if (fn >= flen || sub + 8 > flen || strncmp((const char *)f + fn, folder, flen - fn))
+        u64 fn = (u64)g + be32(e + 8), sub64 = (u64)g + be32(e + 12);
+        if (fn >= flen || sub64 + 8 > flen || strncmp((const char *)f + fn, folder, flen - fn))
             continue;
+        u32 sub = (u32)sub64;
         u32 sn = be32(f + sub + 4);
-        for (u32 k = 1; k <= sn && sub + 8 + (k + 1) * 16 <= flen; k++) {
+        for (u32 k = 1; k <= sn && (u64)sub + 8 + (u64)(k + 1) * 16 <= flen; k++) {
             const u8 *se = f + sub + 8 + k * 16;
-            u32 no = sub + be32(se + 8), at = sub + be32(se + 12);
+            u64 no = (u64)sub + be32(se + 8), at = (u64)sub + be32(se + 12);
             if (no + nlen < flen && !memcmp(f + no, name, nlen) && !f[no + nlen] &&
                 at + 0x40 <= flen)
-                return at;
+                return (u32)at;
         }
     }
     return 0;
@@ -79,17 +80,18 @@ u32 model_brres_texture_palette(const u8 *b, u32 len, const char *tex)
     u32 root = be16(b + 0x0C);
     if (root + 16 > len || memcmp(b + root, "root", 4)) return 0;
     u32 g = root + 8, n = be32(b + g + 4), pals = 0, models = 0;
-    for (u32 i = 1; i <= n && g + 8 + (i + 1) * 16 <= len; i++) {
+    for (u32 i = 1; i <= n && (u64)g + 8 + (u64)(i + 1) * 16 <= len; i++) {
         const u8 *e = b + g + 8 + i * 16;
-        u32 fn = g + be32(e + 8), sub = g + be32(e + 12);
+        u64 fn = (u64)g + be32(e + 8), sub = (u64)g + be32(e + 12);
         if (fn >= len || sub + 8 > len) continue;
-        if (!strncmp((const char *)b + fn, "Palettes(NW4R)", len - fn)) pals = sub;
-        if (!strncmp((const char *)b + fn, "3DModels(NW4R)", len - fn)) models = sub;
+        if (!strncmp((const char *)b + fn, "Palettes(NW4R)", len - fn)) pals = (u32)sub;
+        if (!strncmp((const char *)b + fn, "3DModels(NW4R)", len - fn)) models = (u32)sub;
     }
     if (!pals) return 0;
-    for (u32 k = 1; models && k <= be32(b + models + 4) && models + 8 + (k + 1) * 16 <= len; k++) {
-        u32 mo = models + be32(b + models + 8 + k * 16 + 12);
-        if (mo + 0x40 > len || memcmp(b + mo, "MDL0", 4)) continue;
+    for (u32 k = 1; models && k <= be32(b + models + 4) && (u64)models + 8 + (u64)(k + 1) * 16 <= len; k++) {
+        u64 mo64 = (u64)models + be32(b + models + 8 + k * 16 + 12);
+        if (mo64 + 0x40 > len || memcmp(b + mo64, "MDL0", 4)) continue;
+        u32 mo = (u32)mo64;
         u32 ver = be32(b + mo + 8), msize = be32(b + mo + 4);
         if (msize > len - mo) msize = len - mo;
         int si = ver >= 10 ? 8 : 6;
@@ -101,13 +103,14 @@ u32 model_brres_texture_palette(const u8 *b, u32 len, const char *tex)
         d.file = b;
         d.flen = len;
         u32 grp = (u32)mg, cnt = be32(d.b + grp + 4);
-        for (u32 j = 1; j <= cnt && grp + 8 + (j + 1) * 16 <= msize; j++) {
-            u32 mat = grp + be32(d.b + grp + 8 + j * 16 + 12);
-            if (mat + 0x34 > msize) continue;
+        for (u32 j = 1; j <= cnt && (u64)grp + 8 + (u64)(j + 1) * 16 <= msize; j++) {
+            u64 mat64 = (u64)grp + be32(d.b + grp + 8 + j * 16 + 12);
+            if (mat64 + 0x34 > msize) continue;
+            u32 mat = (u32)mat64;
             u32 nl = be32(d.b + mat + 0x2C);
             s32 refs = (s32)be32(d.b + mat + 0x30);
             if (nl > 8 || refs <= 0) continue;
-            for (u32 l = 0; l < nl && mat + refs + (l + 1) * 0x34 <= msize; l++) {
+            for (u32 l = 0; l < nl && (u64)mat + refs + (u64)(l + 1) * 0x34 <= msize; l++) {
                 const u8 *ref = d.b + mat + refs + l * 0x34;
                 u32 a, pl;
                 const char *tn = mdl_ref_name(&d, ref, 0, &a);

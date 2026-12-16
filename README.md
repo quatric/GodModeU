@@ -102,6 +102,7 @@ colour; the bar keeps your theme's.
 * Title info for Wii U and Wii TMDs and tickets, WADs and NAND titles: title ID, version, region, contents and
   signatures
 * Development console (RVT) WADs and discs open with the dev common key
+* ISO 9660 and Joliet data discs and `.iso` files, and UDF discs (DVD-Video, UDF bridge discs), open as folders, read-only
 * WBFS drives and images open as folders of games, and a USB drive that isn't FAT can be formatted as FAT32 from the
   HOME menu
 * Protected drives locked behind a Konami code, each with its own code
@@ -218,7 +219,7 @@ drive*. Plug the drive in, then *Remount drives*. A bus-powered drive may need a
 
 ### Network
 
-* **FTP server**, read-only or read / write, with a random password, and an FTP install server that unpacks `.zip`,
+* **FTP server**, read / write or read-only, and an FTP install server that unpacks `.zip`,
   `.7z` and `.rar` uploads. See [FTP server](#ftp-server).
 * **Wiiload:** `.rpx` / `.wuhb` homebrew sent over the network is installed to `wiiu/apps/` on the SD card or a USB
   drive. See [Installing with Wiiload](#installing-with-wiiload).
@@ -260,6 +261,10 @@ Miis, tools, settings, and exit and power.
   presets. See [IR remote](#ir-remote).
 * Alarm clock
 * Calculator
+* Safe zone test (Tools): full-screen patterns that show where the corners and edges of the picture land on the TV
+  (overscan), in red, yellow and green
+* Controller test (Tools): every controller's buttons, sticks, triggers and pointer, lit while held, with the raw
+  button bits
 * Clock and calendar
 * Colour themes
 * Sound effects (off until you turn them on in Settings)
@@ -364,14 +369,13 @@ the one its TV remote uses.
 
 ## FTP server
 
-HOME menu → *FTP server* → *Read-only* or *Read/write* shows the address, the user name (`godmode`) and a random
-password. Connect with any FTP client. Every drive appears as a folder (`/sd`, `/usb1`, `/mlc`, `/nand`, `/slc`...).
+HOME menu → *FTP server* → *Read/write* or *Read-only* shows the address. Connect with any FTP client, with any user
+name and password (or none). Every drive appears as a folder (`/sd`, `/usb1`, `/mlc`, `/nand`, `/slc`...).
 
 * It listens on port 21, or **2121** if Aroma's ftpiiu already uses 21.
-* Login is required by default, with a new random password each run. The status screen can switch to open login for a
-  trusted network. Failed logins are slowed down, and a burst of them locks the server for a minute.
+* There is no login: any user name and password is accepted, so use it on a trusted network only.
 * Local network only: connections from outside private / link-local ranges are refused.
-* Read-only by default. Changing MLC or the NANDs still needs the Konami code on the console.
+* Changing MLC or the NANDs still needs the Konami code on the console, even in *Read/write*.
 * Uploads go to a temporary name and only replace the target when complete.
 * `RMD` only removes empty folders, so nothing is deleted recursively over the network.
 * FTP bounce is blocked: `PORT` must point back at the client, and passive connections must come from the client's
@@ -403,6 +407,8 @@ These couldn't be checked without a console:
   Channel's bodies aren't files that come with GodModeU
 * Wii U texture tiling: checked against sample files on a PC, but BFFNT sheets after the first use a guessed swizzle,
   and NUT files from the Wii U use tile mode 4
+* the ISO 9660 / UDF readers on a real disc or USB drive (`source/arc_iso9660.c`, `source/arc_udf.c`), and the safe zone and
+  controller test screens (`source/safezone.c`, `source/padtest.c`). They were checked on images and by compiling, not on a console
 
 ## What GodModeWii has that this doesn't
 

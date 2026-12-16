@@ -29,7 +29,9 @@ int wmodel_anim_count(const wmodel_t *m);
 const char *wmodel_anim_name(const wmodel_t *m, int i);
 int wmodel_anim_frames(const wmodel_t *m, int i);
 void wmodel_pose(wmodel_t *m, int anim, float frame);
-/* Draws it into rgb (w * h * 3 bytes), turned by yaw / pitch (degrees), dist model radii away. */
-void wmodel_render(const wmodel_t *m, uint8_t *rgb, int w, int h, float yaw, float pitch, float dist, int shade);
+/* Draws it into rgb (w * h * 3 bytes), turned by yaw / pitch (degrees), dist model radii away, the view moved
+ * pan_x / pan_y model radii right and up. */
+void wmodel_render(const wmodel_t *m, uint8_t *rgb, int w, int h, float yaw, float pitch, float dist, float pan_x,
+                   float pan_y, int shade);
 
 #endif

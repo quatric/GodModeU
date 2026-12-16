@@ -24,6 +24,7 @@
 #define MAX_TABLE (256u * 1024)
 #define MAX_PART (8u * 1024 * 1024)
 #define MENU_CONTENT "nand:/title/00000001/00000002/content"
+#define SHARED "nand:/shared1"
 #define MII_CHANNEL "nand:/title/00010002/484143"   /* "HAC" and a region letter */
 
 typedef struct {
@@ -52,6 +53,7 @@ bool miiface_dolphin_blank(void) { return false; }
 /* ---- Reading the console's files --------------------------------------------------------- */
 
 static u32 be32(const u8 *p) { return (u32)p[0] << 24 | (u32)p[1] << 16 | (u32)p[2] << 8 | p[3]; }
+static u32 be16(const u8 *p) { return (u32)p[0] << 8 | p[1]; }
 
 static bool read_at(vfs_file *f, u64 off, void *buf, u32 len)
 {
@@ -137,6 +139,32 @@ static u8 *content_file(const char *dir, const char *name, u32 *len)
         if (vfs_join(path, sizeof(path), dir, e[i].name)) out = u8_file(path, name, len);
     }
     free(e);
+    return out;
+}
+
+/* `name` from one of the Wii Menu's shared contents (RFL_Res.dat is in one): those live in /shared1 under the
+ * name content.map gives their hash, as MiiKit's miinand.c finds them on the Wii. */
+static u8 *menu_shared_file(const char *name, u32 *len)
+{
+    u32 tmd_len = 0, map_len = 0;
+    u8 *tmd = read_whole(MENU_CONTENT "/title.tmd", 64 * 1024, &tmd_len);
+    u8 *map = read_whole(SHARED "/content.map", 64 * 1024, &map_len), *out = NULL;
+    /* an RSA-2048 signed TMD: the content count at 0x1DE, then 36-byte records from 0x1E4 */
+    if (tmd && map && tmd_len >= 0x1E4 && be32(tmd) == 0x10001) {
+        u32 n = be16(tmd + 0x1DE);
+        for (u32 i = 0; i < n && !out && 0x1E4 + (i + 1) * 36 <= tmd_len; i++) {
+            const u8 *c = tmd + 0x1E4 + i * 36;
+            if (!(be16(c + 6) & 0x8000)) continue;
+            for (u32 e = 0; e + 28 <= map_len && !out; e += 28) {
+                if (memcmp(map + e + 8, c + 16, 20)) continue;
+                char path[64];
+                snprintf(path, sizeof(path), SHARED "/%.8s.app", (const char *)map + e);
+                out = u8_file(path, name, len);
+            }
+        }
+    }
+    free(tmd);
+    free(map);
     return out;
 }
 
@@ -232,7 +260,13 @@ static bool body_from_sd(mii_body *body, const char *path)
 static int load_res(const char *where)
 {
     u32 len = 0;
-    u8 *b = !strcmp(where, "nand") ? content_file(MENU_CONTENT, "RFL_Res.dat", &len) : read_whole(MII_RES_PATH, MAX_PART, &len);
+    u8 *b;
+    if (!strcmp(where, "nand")) {
+        b = menu_shared_file("RFL_Res.dat", &len);
+        if (!b) b = content_file(MENU_CONTENT, "RFL_Res.dat", &len);
+    } else {
+        b = read_whole(MII_RES_PATH, MAX_PART, &len);
+    }
     if (!b) return MII_E_NO_FILE;
     int r = mii_res_attach(&res, b, len);
     if (r < 0) free(b);
@@ -256,9 +290,8 @@ bool miiface_open(char *err, size_t errsz)
         if (!have_bodies) mii_body_free(&male);
     }
     if (!have_res)
-        snprintf(err, errsz, "Couldn't read the Mii face models (RFL_Res.dat) from the Wii Menu on the vWii NAND "
-                 "(error %d; it needs Aroma) or from " MII_RES_PATH " (error %d), so the Miis are shown without "
-                 "pictures.", nand, sd);
+        snprintf(err, errsz, "Couldn't read the Mii face models (RFL_Res.dat) from the vWii's Wii Menu "
+                 "(error %d) or from " MII_RES_PATH " (error %d), so the Miis are shown without pictures.", nand, sd);
     return have_res;
 }
 

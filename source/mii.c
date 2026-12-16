@@ -36,7 +36,7 @@
 
 typedef struct {
     u8 data[MII_SIZE];
-    char name[32];       /* for the screen: ASCII */
+    char name[32];       /* for the screen: folded to the font's characters, one per column */
     char file[64];       /* for the file name: UTF-8, with unsafe characters replaced */
     char creator[32];
     int slot;            /* where it is: the plaza or Remote slot, or the parade's index */
@@ -129,8 +129,8 @@ static void draw_details(const u8 *r, const char *name, const char *creator, int
     ui_reset();
 }
 
-/* 10 UTF-16BE characters. Nintendo's private-use glyphs (hearts, symbols) and anything a FAT
- * name can't hold become '_'; the screen gets '?' for whatever its font can't draw. */
+/* 10 UTF-16BE characters, as UTF-8. Nintendo's private-use glyphs (hearts, symbols) and anything a FAT
+ * name can't hold become '_' in a file name and '?' on the screen, which folds the rest to its font. */
 static void utf16_name(const u8 *be, char *out, size_t sz, bool for_file)
 {
     size_t o = 0;
@@ -144,8 +144,6 @@ static void utf16_name(const u8 *be, char *out, size_t sz, bool for_file)
             buf[n++] = for_file ? '_' : '?';
         else if (c < 0x80)
             buf[n++] = (char)c;
-        else if (!for_file)
-            buf[n++] = '?';
         else if (c < 0x800) {
             buf[n++] = (char)(0xC0 | c >> 6);
             buf[n++] = (char)(0x80 | (c & 0x3F));
@@ -175,6 +173,8 @@ static void add(const u8 *r, int slot)
     utf16_name(r + 0x02, m->name, sizeof(m->name), false);
     utf16_name(r + 0x02, m->file, sizeof(m->file), true);
     utf16_name(r + 0x36, m->creator, sizeof(m->creator), false);
+    ui_ascii(m->name, sizeof(m->name), m->name);
+    ui_ascii(m->creator, sizeof(m->creator), m->creator);
     if (!m->file[0])
         snprintf(m->file, sizeof(m->file), "Mii %03d", slot + 1);
     if (!m->name[0])
@@ -674,8 +674,12 @@ static void mii_list(int src, const char *path, int chan, const char *title)
     if (!nmiis) {
         free(miis);
         miis = NULL;
+        /* the vWii's own: its Mii Channel has no Parade or Mingle (they came through WiiConnect24) */
+        bool vwii = path && !strcmp(path, RFL_PATH);
         ui_message(title, C_YELLOW, src == SRC_REMOTE ? "There are no Miis on this Wii Remote."
-                                    : src == SRC_PARADE ? "The Mii Parade is empty."
+                                    : src == SRC_PARADE && vwii ? "No Miis in the Mii Parade. The Wii U's Mii Channel "
+                                                                  "doesn't have one unless it's restored with homebrew."
+                                    : src == SRC_PARADE ? "No Miis in the Mii Parade."
                                     : "There are no Miis in this database yet.");
         return;
     }
@@ -811,6 +815,8 @@ static bool mii_single(const char *path)
     char name[32], creator[32];
     utf16_name(rec + 0x02, name, sizeof(name), false);
     utf16_name(rec + 0x36, creator, sizeof(creator), false);
+    ui_ascii(name, sizeof(name), name);
+    ui_ascii(creator, sizeof(creator), creator);
     if (!name[0]) snprintf(name, sizeof(name), "(no name)");
 
     open_faces();

@@ -1,3 +1,4 @@
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -37,6 +38,7 @@ void ui_blit_rgba(int x, int y, const u8 *rgba, int w, int h, int scale)
     u8 *fb = ui_framebuffer(&fw, &fh);
     if (!fb || !rgba || scale < 1) return;
     x &= ~1;
+    screen_hold(true);                          /* shown half copied, a moving picture tears */
     for (int dy = 0; dy < h * scale; dy++) {
         int sy = y + dy;
         if (sy < 0 || sy >= fh) continue;
@@ -45,6 +47,15 @@ void ui_blit_rgba(int x, int y, const u8 *rgba, int w, int h, int scale)
         for (int dx = 0; dx < w * scale; dx += 2) {
             int px = x + dx;
             if (px < 0 || px + 1 >= fw) continue;
+            const u8 *p0 = src + (dx / scale) * 4, *p1 = src + ((dx + 1) / scale) * 4;
+            if ((p0[3] & p1[3]) == 255) {       /* opaque (MilkDrop's whole picture): nothing to blend */
+                int r = (p0[0] + p1[0]) / 2, g = (p0[1] + p1[1]) / 2, b = (p0[2] + p1[2]) / 2;
+                int y0 = 16 + ((66 * p0[0] + 129 * p0[1] + 25 * p0[2] + 128) >> 8);
+                int y1 = 16 + ((66 * p1[0] + 129 * p1[1] + 25 * p1[2] + 128) >> 8);
+                int u = 128 + ((-38 * r - 74 * g + 112 * b + 128) >> 8), v = 128 + ((112 * r - 94 * g - 18 * b + 128) >> 8);
+                row[px / 2] = (u32)y0 << 24 | (u32)u << 16 | (u32)y1 << 8 | (u32)v;
+                continue;
+            }
             u32 old = row[px / 2];
             int oy[2] = { (int)(old >> 24), (int)(old >> 8 & 255) }, ou = (int)(old >> 16 & 255) - 128,
                 ov = (int)(old & 255) - 128, yy[2], uu = 0, vv = 0;
@@ -64,6 +75,7 @@ void ui_blit_rgba(int x, int y, const u8 *rgba, int w, int h, int scale)
             row[px / 2] = (u32)yy[0] << 24 | (u32)(uu / 2) << 16 | (u32)yy[1] << 8 | (u32)(vv / 2);
         }
     }
+    screen_hold(false);
 }
 
 #ifdef GMW_AUTOTEST
@@ -212,8 +224,53 @@ static const char *fold(u32 cp, char *one)
                                 "SsTtTtTtUuUuUuUu"
                                 "UuUuWwYyYZzZzZzs";
 
+    /* Greek and the symbols the font (code page 437) has a glyph for: that byte */
+    static const struct { u16 cp; char b; } cp437[] = {
+        { 0x393, '\xE2' }, { 0x398, '\xE9' }, { 0x3A3, '\xE4' }, { 0x3A6, '\xE8' }, { 0x3A9, '\xEA' },
+        { 0x3B1, '\xE0' }, { 0x3B2, '\xE1' }, { 0x3B4, '\xEB' }, { 0x3B5, '\xEE' }, { 0x3BC, '\xE6' },
+        { 0x3C0, '\xE3' }, { 0x3C3, '\xE5' }, { 0x3C4, '\xE7' }, { 0x3C6, '\xED' }, { 0xB5, '\xE6' },
+        { 0xA1, '\xAD' }, { 0xA2, '\x9B' }, { 0xA3, '\x9C' }, { 0xA5, '\x9D' }, { 0xAA, '\xA6' },
+        { 0xAB, '\xAE' }, { 0xAC, '\xAA' }, { 0xB0, '\xF8' }, { 0xB1, '\xF1' }, { 0xB2, '\xFD' },
+        { 0xB7, '\xFA' }, { 0xBA, '\xA7' }, { 0xBB, '\xAF' }, { 0xBC, '\xAC' }, { 0xBD, '\xAB' },
+        { 0xBF, '\xA8' }, { 0x2219, '\xF9' }, { 0x221A, '\xFB' }, { 0x221E, '\xEC' }, { 0x2229, '\xEF' },
+        { 0x2261, '\xF0' }, { 0x2248, '\xF7' }, { 0x2264, '\xF3' }, { 0x2265, '\xF2' }, { 0x25A0, '\xFE' },
+        { 0x263A, '\x01' }, { 0x263B, '\x02' }, { 0x2665, '\x03' }, { 0x2666, '\x04' }, { 0x2663, '\x05' },
+        { 0x2660, '\x06' }, { 0x266A, '\x0E' }, { 0x266B, '\x0E' }, { 0x263C, '\x0F' },
+    };
+    for (size_t i = 0; i < sizeof(cp437) / sizeof(cp437[0]); i++)
+        if (cp437[i].cp == cp) {
+            one[0] = cp437[i].b;
+            one[1] = '\0';
+            return one;
+        }
+    /* the rest of Greek and Cyrillic in Latin letters, at most two (the text is folded in place) */
+    static const char *const greek[] = {
+        "A", "B", "G", "D", "E", "Z", "H", "Th", "I", "K", "L", "M", "N", "X", "O", "P", "R", "?", "S", "T", "Y",
+        "F", "Ch", "Ps", "O",
+    };
+    static const char *const cyrillic[] = {
+        "A", "B", "V", "G", "D", "E", "Zh", "Z", "I", "Y", "K", "L", "M", "N", "O", "P", "R", "S", "T", "U", "F",
+        "Kh", "Ts", "Ch", "Sh", "Sh", "\"", "Y", "'", "E", "Yu", "Ya",
+    };
+    static char low[3];
+    const char *t = NULL;
+    bool lower = false;
+    if (cp == 0x3C2) t = "s";                   /* the final sigma, where the capitals have none */
+    else if (cp >= 0x391 && cp <= 0x3A9) t = greek[cp - 0x391];
+    else if (cp >= 0x3B1 && cp <= 0x3C9) t = greek[cp - 0x3B1], lower = true;
+    else if (cp >= 0x410 && cp <= 0x42F) t = cyrillic[cp - 0x410];
+    else if (cp >= 0x430 && cp <= 0x44F) t = cyrillic[cp - 0x430], lower = true;
+    else if (cp == 0x401 || cp == 0x451) t = "E", lower = cp == 0x451;
+    if (t) {
+        if (!lower) return t;
+        snprintf(low, sizeof(low), "%s", t);
+        for (char *c = low; *c; c++) *c = (char)tolower((unsigned char)*c);
+        return low;
+    }
+
     switch (cp) {
     case 0xA0: return " ";
+    case 0x2605: case 0x2606: return "*";       /* the Mii keyboard's stars */
     case 0xC6: return "AE";
     case 0xDE: return "Th";
     case 0xDF: return "ss";
@@ -243,6 +300,7 @@ void ui_ascii(char *dst, size_t n, const char *src)
     while (*s && k + 1 < n) {
         char one[2] = { (char)*s, '\0' };
         const char *out = one;
+        const u8 *lead = s;
         u32 cp = *s++;
         if (cp >= 0x80) {
             int more = cp >= 0xF0 ? 3 : cp >= 0xE0 ? 2 : cp >= 0xC0 ? 1 : 0;
@@ -250,13 +308,42 @@ void ui_ascii(char *dst, size_t n, const char *src)
             cp &= 0x3F >> more;
             for (; more && (*s & 0xC0) == 0x80; more--)
                 cp = cp << 6 | (*s++ & 0x3F);
-            out = bad || more ? "?" : fold(cp, one);
+            /* not UTF-8: a font byte fold() already gave (folding twice keeps it), or a zip's code page 437 name */
+            if (bad || more) s = lead + 1;
+            else out = fold(cp, one);
         }
         for (; *out && k + 1 < n; out++)
             dst[k++] = *out;
     }
     if (n)
         dst[k] = '\0';
+}
+
+/* The GamePad and the Pro Controller have Y and X where the Wii Remote has 1 and 2, so a key strip's "1 Loop"
+ * reads "Y/1 Loop", as the file browser's own hints do, when the line still fits. */
+static void hint_keys(char *buf, size_t cap, int width)
+{
+    int len = (int)strlen(buf), n = 0;
+    bool at[256] = { false };
+    for (int i = 0; i < len && i < 255; i++) {
+        bool start = i == 0 || (buf[i - 1] == ' ' && (i == 1 || buf[i - 2] == ' '));
+        if (start && (buf[i] == '1' || buf[i] == '2') && buf[i + 1] == ' ') {
+            at[i] = true;
+            n++;
+        }
+    }
+    if (!n || len + 2 * n > width || len + 2 * n >= (int)cap) return;
+    char out[256];
+    int o = 0;
+    for (int i = 0; i < len; i++) {
+        if (at[i]) {
+            out[o++] = buf[i] == '1' ? 'Y' : 'X';
+            out[o++] = '/';
+        }
+        out[o++] = buf[i];
+    }
+    out[o] = 0;
+    memcpy(buf, out, (size_t)o + 1);
 }
 
 void ui_field(int row, int col, int width, const char *fmt, ...)
@@ -267,7 +354,10 @@ void ui_field(int row, int col, int width, const char *fmt, ...)
     vsnprintf(buf, sizeof(buf), fmt, ap);
     va_end(ap);
     ui_ascii(buf, sizeof(buf), buf);
+    if (row >= g_rows - 2 && col <= 1) hint_keys(buf, sizeof(buf), width);
 
+    if (width < 0)
+        width = 0;
     if (width >= (int)sizeof(buf))
         width = sizeof(buf) - 1;
     int len = strlen(buf);
@@ -711,6 +801,7 @@ int ui_menu_ex(const char *title, const char **items, const bool *enabled, int n
             if (!p) continue;
         }
         if ((p & WPAD_BUTTON_A) && hit >= 0) sel = scroll + hit;
+        else if ((p & WPAD_BUTTON_A) && input_pointer_click()) p &= ~WPAD_BUTTON_A;
         if (p & WPAD_BUTTON_UP)   sel = (sel + n - 1) % n;
         if (p & WPAD_BUTTON_DOWN) sel = (sel + 1) % n;
         /* page up / down, like the file browser */
@@ -1008,6 +1099,8 @@ static u32 key_button(const char *s, int n)
     if (n == 1 && s[0] == '+') return WPAD_BUTTON_PLUS;
     if (n == 1 && s[0] == '-') return WPAD_BUTTON_MINUS;
     if (n == 4 && !strncmp(s, "HOME", 4)) return WPAD_BUTTON_HOME;
+    /* "Y/1", "X/2", "R/+", "L/-"; not "+/- Zoom", which is two keys */
+    if (n == 3 && s[1] == '/' && s[0] >= 'A' && s[0] <= 'Z') return key_button(s + 2, 1);
     return 0;
 }
 

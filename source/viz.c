@@ -297,11 +297,11 @@ static void draw_milkdrop(u64 at, bool fresh)
 void viz_next_preset(void) { md_skip(1); }
 #endif
 
-void viz_draw(int mode, int row0, int row1, int col0, int col1, u64 at, u32 rate)
+/* The picture at framebuffer pixel (x, y), w x h of its own pixels (each SCALE x SCALE on screen). */
+static void draw_at(int mode, int x, int y, int w, int h, u64 at, u32 rate)
 {
-    if (mode <= 0 || mode >= VIZ_MODES || row1 <= row0 || col1 <= col0) return;
+    if (mode <= 0 || mode >= VIZ_MODES) return;
     if (rate < 60) rate = 44100;
-    int x = cell_x(col0), y = cell_y(row0), w = (cell_x(col1) - x) / SCALE, h = (cell_y(row1) - y) / SCALE;
     if (w < 16 || h < 8) return;
     bool fresh = mode != last_mode || w != pw || h != ph;
     if (w != pw || h != ph || !pix) {
@@ -325,6 +325,20 @@ void viz_draw(int mode, int row0, int row1, int col0, int col1, u64 at, u32 rate
 #endif
     else draw_stereo(at);
     ui_blit_rgba(x, y, pix, pw, ph, SCALE);
+}
+
+void viz_draw(int mode, int row0, int row1, int col0, int col1, u64 at, u32 rate)
+{
+    if (row1 <= row0 || col1 <= col0) return;
+    int x = cell_x(col0), y = cell_y(row0);
+    draw_at(mode, x, y, (cell_x(col1) - x) / SCALE, (cell_y(row1) - y) / SCALE, at, rate);
+}
+
+void viz_draw_full(int mode, u64 at, u32 rate)
+{
+    int fw, fh;
+    ui_framebuffer(&fw, &fh);
+    draw_at(mode, 0, 0, fw / SCALE, fh / SCALE, at, rate);
 }
 
 void viz_free(void)
