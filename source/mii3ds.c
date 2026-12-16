@@ -65,8 +65,14 @@ void mii_to_ver3(const mii *m, uint8_t out[MII3DS_SIZE])
     put16le(out + 0x44, m->glass_type | m->glass_color << 4 | m->glass_scale << 7 | m->glass_y << 11);
     put16le(out + 0x46, (m->mole & 1) | m->mole_scale << 1 | m->mole_x << 5 | m->mole_y << 10);
     for (int i = 0; i < MII_NAME_MAX; i++) put16le(out + 0x48 + 2 * i, m->creator[i]);
-    unsigned c = crc16(out, 0x5E);
-    out[0x5E] = c >> 8; out[0x5F] = c;
+    mii_ver3_crc(out);
+}
+
+void mii_ver3_crc(uint8_t v3[MII3DS_SIZE])
+{
+    unsigned c = crc16(v3, 0x5E);
+    v3[0x5E] = c >> 8;
+    v3[0x5F] = c;
 }
 
 /* AES-128-CCM (RFC 3610), a 12-byte nonce, a 16-byte tag, no associated data. */
@@ -97,10 +103,16 @@ static void ccm_encrypt(const uint8_t key[16], const uint8_t nonce[12], const ui
 
 void mii_qr_payload(const mii *m, uint8_t out[MII3DS_QR_SIZE])
 {
+    uint8_t v3[MII3DS_SIZE];
+    mii_to_ver3(m, v3);
+    mii_qr_payload_ver3(v3, out);
+}
+
+void mii_qr_payload_ver3(const uint8_t v3[MII3DS_SIZE], uint8_t out[MII3DS_QR_SIZE])
+{
     static const uint8_t key[16] = { 0x59, 0xFC, 0x81, 0x7E, 0x64, 0x46, 0xEA, 0x61,
                                      0x90, 0x34, 0x7B, 0x20, 0xE9, 0xBD, 0xCE, 0x52 };
-    uint8_t v3[MII3DS_SIZE], plain[0x58], nonce[12] = { 0 };
-    mii_to_ver3(m, v3);
+    uint8_t plain[0x58], nonce[12] = { 0 };
     memcpy(nonce, v3 + 12, 8);                              /* the Mii ID and the MAC's first half */
     memcpy(plain, v3, 12);
     memcpy(plain + 12, v3 + 20, 0x58 - 12);

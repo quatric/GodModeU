@@ -24,9 +24,11 @@ void miiface_close(void);
  * black. */
 bool miiface_draw(const u8 *rec, int expression, int x, int y);
 
-/* Draws that picture ahead into the kept ones without showing it (the Wii U draws them on the CPU, which takes a
- * moment): true when it had to be drawn, false when it was there already or can't be. */
-bool miiface_prepare(const u8 *rec, int expression);
+#ifdef GMU
+/* The Wii U draws them on core 2, so miiface_draw shows black until one is ready: the lists use this instead
+ * (facework.h), NULL without face models. */
+struct facework *miiface_work(void);
+#endif
 
 /* "Normal", "Smile", ... */
 const char *miiface_expression_name(int expression);

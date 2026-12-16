@@ -35,7 +35,6 @@
 #include "risk.h"
 #include "irremote.h"
 #include "mii.h"
-#include "miiu.h"
 #include "wfskeys.h"
 #include "ftp.h"
 #include "mii.h"
@@ -1762,6 +1761,7 @@ static bool system_menu(void)
         M_FTP,
         M_WIILOAD,
         M_MIIS,
+        M_PARADE,
         M_MIIU,
         M_KEYS,
         M_DRAW,
@@ -1833,8 +1833,9 @@ static bool system_menu(void)
             ITEM("Back up the NAND / MLC (how to)", M_NAND);
             break;
         case G_CONSOLE:
-            ITEM("Miis", M_MIIS);
-            ITEM("Export Wii U Miis (.ffsd)", M_MIIU);
+            ITEM("vWii Miis (Mii Plaza)", M_MIIS);
+            ITEM("vWii Mii Parade", M_PARADE);
+            ITEM("Wii U Miis", M_MIIU);
             ITEM("Save Wii U keys for GodModeWii", M_KEYS);
             break;
         case G_TOOLS:
@@ -1973,10 +1974,13 @@ static bool system_menu(void)
             return false;
         }
         case M_MIIS:
-            if (mii_export()) break;
+            if (mii_show(MIIS_VWII)) break;
+            return false;
+        case M_PARADE:
+            if (mii_show(MIIS_VWII_PARADE)) break;
             return false;
         case M_MIIU:
-            miiu_export();
+            if (mii_show(MIIS_WIIU)) break;
             return false;
         /* Only shows a box, so B comes back to the SYSTEM menu. */
         case M_KEYS: wfskeys_save(); break;

@@ -13,10 +13,7 @@
 bool ufaces_open(char *err, size_t errsz);
 void ufaces_close(void);
 
-/* A Mii (its FFL_ODB.dat record) in an expression (0 to MIIFACE_EXPRESSIONS - 1), head and hair, MIIFACE_WIDTH x
- * MIIFACE_HEIGHT at framebuffer pixel (x, y) on black. Kept until ufaces_close. False when there's nothing to show. */
-bool ufaces_draw(const u8 *rec, int expression, int x, int y);
-/* Draws one ahead into the kept ones without showing it: true when it had to be drawn. */
-bool ufaces_prepare(const u8 *rec, int expression);
+/* Draws on core 2 (facework.h); NULL until ufaces_open has worked. */
+struct facework *ufaces_work(void);
 
 #endif
