@@ -15,6 +15,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -25,7 +27,9 @@
 #include <gx2/mem.h>
 #include <gx2/registers.h>
 #include <gx2/surface.h>
+#include <gx2/texture.h>
 
+#include <gl/gl.h>
 #include <gx2gl/present.h>
 #include <gx2gl/proc.h>
 
@@ -33,6 +37,7 @@
 
 extern "C" void pm4_whb_set_target(GX2ContextState *ctx, GX2ColorBuffer *color, GX2DepthBuffer *depth);
 extern "C" const unsigned char pm4_presets_bin[], pm4_presets_bin_end[];
+extern "C" GX2Texture *gl_get_gx2_texture(GLuint id);   /* gx2gl's own, for reading textures back */
 
 namespace {
 
@@ -61,6 +66,13 @@ struct state_t {
     std::string log_path;
     std::string note;                   /* gx2gl's or projectM's last message, for a start that fails */
     int since_open;                     /* frames drawn since pm4_open, for the orientation test */
+    GLuint up_prog, up_vao, up_vbo;
+    bool up_tried;
+    /* diagnostics */
+    std::map<GLuint, std::string> shader_src;   /* until the shader compiles */
+    std::map<GLuint, int> tex_fbo;              /* texture -> framebuffer * 16 + attachment it was last put on */
+    int shader_failures;
+    GLenum gl_err[4];                           /* the different GL errors seen during this preset */
     /* timings */
     double load_ms;
     double frame_ms_sum, frame_ms_max, read_ms_sum;
@@ -193,8 +205,6 @@ void on_failed(const char *file, const char *message, void *)
     S.failed = message && *message ? message : "could not load";
 }
 
-void *load_proc(const char *name, void *) { return GX2GL_GetProcAddress(name); }
-
 void log_line(const char *line)
 {
     if (S.log_path.empty()) return;
@@ -229,42 +239,261 @@ int fail(char *err, size_t errsz, int w, int h, const char *why)
 
 const preset_t *current() { return S.order.empty() ? nullptr : &S.presets[S.order[S.pos]]; }
 
-#define UP_TEST_FRAMES 150              /* about five seconds at 30 a second */
+/* Diagnostics, through projectM's own GL calls: CafeGLSL can refuse a shader Mesa takes, and projectM's message
+ * doesn't say why, so each failure goes to pm4.log with its first error line and its source to pm4-shaders/. */
+void shader_failed(const char *what, const char *info, const std::string &src)
+{
+    const preset_t *p = current();
+    std::string first(info, strcspn(info, "\r\n"));
+    char line[600];
+    snprintf(line, sizeof(line), "%s\t%s failed: %.450s", p ? p->name.c_str() : "(start)", what, first.c_str());
+    log_line(line);
+    if (++S.shader_failures > 20 || S.log_path.empty()) return;
+    std::string dir = S.log_path.substr(0, S.log_path.rfind('/') + 1) + "pm4-shaders";
+    mkdir(dir.c_str(), 0777);
+    snprintf(line, sizeof(line), "%s/%02d.txt", dir.c_str(), S.shader_failures);
+    FILE *f = fopen(line, "w");
+    if (!f) return;
+    fprintf(f, "%s\n%s\n\n%s\n\n%s\n", p ? p->name.c_str() : "(start)", what, info, src.c_str());
+    fclose(f);
+}
 
-/* For the first seconds, a red bar across the bottom quarter, drawn through OpenGL as projectM draws: on the screen
- * it should sit at the bottom too, or the picture is upside down (GX2 and OpenGL count rows from opposite ends). */
+void shader_source_kept(GLuint shader, GLsizei count, const GLchar *const *str, const GLint *len)
+{
+    std::string &src = S.shader_src[shader];
+    src.clear();
+    for (GLsizei i = 0; i < count; i++) src.append(str[i], len && len[i] >= 0 ? (size_t)len[i] : strlen(str[i]));
+    glShaderSource(shader, count, str, len);
+}
+
+void compile_logged(GLuint shader)
+{
+    glCompileShader(shader);
+    GLint ok = GL_FALSE, type = 0;
+    glGetShaderiv(shader, GL_COMPILE_STATUS, &ok);
+    if (!ok) {
+        char info[1024] = "";
+        glGetShaderiv(shader, GL_SHADER_TYPE, &type);
+        glGetShaderInfoLog(shader, sizeof(info), nullptr, info);
+        shader_failed(type == GL_VERTEX_SHADER ? "vertex shader" : "fragment shader", info, S.shader_src[shader]);
+    }
+    S.shader_src.erase(shader);
+}
+
+void link_logged(GLuint program)
+{
+    glLinkProgram(program);
+    GLint ok = GL_FALSE;
+    glGetProgramiv(program, GL_LINK_STATUS, &ok);
+    if (!ok) {
+        char info[1024] = "";
+        glGetProgramInfoLog(program, sizeof(info), nullptr, info);
+        shader_failed("program link", info, "");
+    }
+}
+
+void attach_noted(GLenum target, GLenum attachment, GLenum textarget, GLuint texture, GLint level)
+{
+    GLint fbo = 0;
+    glGetIntegerv(target == GL_READ_FRAMEBUFFER ? GL_READ_FRAMEBUFFER_BINDING : GL_DRAW_FRAMEBUFFER_BINDING, &fbo);
+    if (texture) S.tex_fbo[texture] = fbo * 16 + (int)(attachment - GL_COLOR_ATTACHMENT0);
+    glFramebufferTexture2D(target, attachment, textarget, texture, level);
+}
+
+void *load_proc(const char *name, void *)
+{
+    if (!strcmp(name, "glShaderSource")) return (void *)shader_source_kept;
+    if (!strcmp(name, "glCompileShader")) return (void *)compile_logged;
+    if (!strcmp(name, "glLinkProgram")) return (void *)link_logged;
+    if (!strcmp(name, "glFramebufferTexture2D")) return (void *)attach_noted;
+    return GX2GL_GetProcAddress(name);
+}
+
+void note_gl_errors()
+{
+    for (int n = 0; n < 8; n++) {
+        GLenum e = glGetError();
+        if (e == GL_NO_ERROR) return;
+        for (GLenum &slot : S.gl_err) {
+            if (slot == e) break;
+            if (!slot) {
+                slot = e;
+                break;
+            }
+        }
+    }
+}
+
+/* the mean of each channel, read through a linear copy as the picture is; false for formats not decoded here */
+bool surface_mean(const GX2Surface *src, float mean[4])
+{
+    GX2Surface lin = *src;
+    lin.use = GX2_SURFACE_USE_TEXTURE;
+    lin.aa = GX2_AA_MODE1X;
+    lin.depth = 1;
+    lin.mipLevels = 1;
+    lin.tileMode = GX2_TILE_MODE_LINEAR_ALIGNED;
+    lin.swizzle = 0;
+    lin.image = lin.mipmaps = nullptr;
+    GX2CalcSurfaceSizeAndAlignment(&lin);
+    uint32_t bpp = src->format == GX2_SURFACE_FORMAT_FLOAT_R16_G16_B16_A16 ? 8
+                 : src->format == GX2_SURFACE_FORMAT_UNORM_R8 ? 1 : 4;
+    switch (src->format) {
+    case GX2_SURFACE_FORMAT_UNORM_R8_G8_B8_A8: case GX2_SURFACE_FORMAT_SRGB_R8_G8_B8_A8:
+    case GX2_SURFACE_FORMAT_UNORM_R10_G10_B10_A2: case GX2_SURFACE_FORMAT_FLOAT_R16_G16:
+    case GX2_SURFACE_FORMAT_FLOAT_R16_G16_B16_A16: case GX2_SURFACE_FORMAT_UNORM_R8: break;
+    default: return false;
+    }
+    lin.image = mem2(lin.imageSize, lin.alignment);
+    if (!lin.image) return false;
+    GX2Invalidate((GX2InvalidateMode)(GX2_INVALIDATE_MODE_COLOR_BUFFER | GX2_INVALIDATE_MODE_TEXTURE), src->image,
+                  src->imageSize);
+    GX2CopySurface(src, 0, 0, &lin, 0, 0);
+    GX2DrawDone();
+    GX2Invalidate(GX2_INVALIDATE_MODE_CPU_TEXTURE, lin.image, lin.imageSize);
+    DCInvalidateRange(lin.image, lin.imageSize);
+    auto half = [](const uint8_t *b) {
+        uint16_t h = b[0] | (b[1] << 8);    /* the GPU's byte order */
+        int e = (h >> 10) & 31, m = h & 1023;
+        float v = e == 0 ? m / 16777216.0f : e == 31 ? 65504.0f : (1024 + m) * (float)(1 << e) / 33554432.0f;
+        return h & 0x8000 ? -v : v;
+    };
+    double sum[4] = {0, 0, 0, 0};
+    for (uint32_t y = 0; y < src->height; y++) {
+        const uint8_t *row = (const uint8_t *)lin.image + (size_t)y * lin.pitch * bpp;
+        for (uint32_t x = 0; x < src->width; x++) {
+            const uint8_t *px = row + x * bpp;
+            switch (src->format) {
+            case GX2_SURFACE_FORMAT_UNORM_R10_G10_B10_A2: {
+                uint32_t v = px[0] | (px[1] << 8) | (px[2] << 16) | ((uint32_t)px[3] << 24);
+                sum[0] += (v & 1023) / 1023.0;
+                sum[1] += ((v >> 10) & 1023) / 1023.0;
+                sum[2] += ((v >> 20) & 1023) / 1023.0;
+                sum[3] += (v >> 30) / 3.0;
+                break;
+            }
+            case GX2_SURFACE_FORMAT_FLOAT_R16_G16: sum[0] += half(px); sum[1] += half(px + 2); break;
+            case GX2_SURFACE_FORMAT_FLOAT_R16_G16_B16_A16:
+                for (int c = 0; c < 4; c++) sum[c] += half(px + c * 2);
+                break;
+            case GX2_SURFACE_FORMAT_UNORM_R8: sum[0] += px[0] / 255.0; break;
+            default:
+                for (int c = 0; c < 4; c++) sum[c] += px[c] / 255.0;
+            }
+        }
+    }
+    free(lin.image);
+    for (int c = 0; c < 4; c++) mean[c] = (float)(sum[c] / ((double)src->width * src->height));
+    return true;
+}
+
+/* Once per preset, every 2D texture's mean colour, read straight from GX2. projectM's two main images and its
+ * flip copy should look like the picture; black ones under a picture with waves mean the feedback chain broke. */
+void probe_textures()
+{
+    const preset_t *p = current();
+    char line[300];
+    snprintf(line, sizeof(line), "  textures after %d frames of %s (id size format [fbo.attachment]: mean r g b a)",
+             S.frames, p ? p->name.c_str() : "");
+    std::string all = line;     /* one write: a line at a time to the SD card would stall the music */
+    for (GLuint id = 1; id < 2048; id++) {
+        if (!glIsTexture(id)) continue;
+        GX2Texture *t = gl_get_gx2_texture(id);
+        if (!t || !t->surface.image || t->surface.dim != GX2_SURFACE_DIM_TEXTURE_2D) continue;
+        char where[24] = "";
+        auto it = S.tex_fbo.find(id);
+        if (it != S.tex_fbo.end()) snprintf(where, sizeof(where), " [%d.%d]", it->second / 16, it->second % 16);
+        float m[4];
+        if (surface_mean(&t->surface, m))
+            snprintf(line, sizeof(line), "  tex %u %ux%u %x%s: %.3f %.3f %.3f %.3f", id, t->surface.width,
+                     t->surface.height, (unsigned)t->surface.format, where, m[0], m[1], m[2], m[3]);
+        else
+            snprintf(line, sizeof(line), "  tex %u %ux%u %x%s: format not read", id, t->surface.width,
+                     t->surface.height, (unsigned)t->surface.format, where);
+        all += '\n';
+        all += line;
+    }
+    log_line(all.c_str());
+}
+
+#define UP_TEST_FRAMES 150              /* about five seconds at 30 a second */
+#define PROBE_FRAME 30                  /* frames into each preset when its textures are read */
+
+/* For the first seconds, a red quad over the bottom quarter in OpenGL's coordinates (y = -1 is the bottom), drawn
+ * into the picture as projectM draws: on the screen it should sit at the bottom too, or the picture is upside down.
+ * A scissored glClear can't do this on gx2gl, whose clears fill the whole buffer. */
 void up_test()
 {
-    typedef void (*enable_fn)(unsigned);
-    typedef void (*scissor_fn)(int, int, int, int);
-    typedef void (*clear_color_fn)(float, float, float, float);
-    typedef void (*clear_fn)(unsigned);
-    typedef void (*get_floats_fn)(unsigned, float *);
-    typedef void (*get_ints_fn)(unsigned, int *);
-    typedef unsigned char (*is_enabled_fn)(unsigned);
-    static get_floats_fn get_floats = (get_floats_fn)GX2GL_GetProcAddress("glGetFloatv");
-    static get_ints_fn get_ints = (get_ints_fn)GX2GL_GetProcAddress("glGetIntegerv");
-    static is_enabled_fn is_enabled = (is_enabled_fn)GX2GL_GetProcAddress("glIsEnabled");
-    static enable_fn enable = (enable_fn)GX2GL_GetProcAddress("glEnable");
-    static enable_fn disable = (enable_fn)GX2GL_GetProcAddress("glDisable");
-    static scissor_fn scissor = (scissor_fn)GX2GL_GetProcAddress("glScissor");
-    static clear_color_fn clear_color = (clear_color_fn)GX2GL_GetProcAddress("glClearColor");
-    static clear_fn clear = (clear_fn)GX2GL_GetProcAddress("glClear");
-    if (!enable || !disable || !scissor || !clear_color || !clear || !get_floats || !get_ints || !is_enabled) return;
-    const unsigned scissor_test = 0x0C11, scissor_box = 0x0C10, clear_value = 0x0C22, color_buffer_bit = 0x4000;
-    /* projectM's own state put back after: a red clear colour left behind turned the whole picture red */
-    float old_color[4];
-    int old_box[4];
-    get_floats(clear_value, old_color);
-    get_ints(scissor_box, old_box);
-    bool was_on = is_enabled(scissor_test);
-    enable(scissor_test);
-    scissor(0, 0, S.w, S.h / 4);        /* OpenGL's y = 0 is the bottom row */
-    clear_color(1, 0, 0, 1);
-    clear(color_buffer_bit);
-    clear_color(old_color[0], old_color[1], old_color[2], old_color[3]);
-    scissor(old_box[0], old_box[1], old_box[2], old_box[3]);
-    if (!was_on) disable(scissor_test);
+    if (!S.up_tried) {
+        S.up_tried = true;
+        static const char *vs = "#version 330\nlayout(location = 0) in vec2 pos;\n"
+                                "void main() { gl_Position = vec4(pos, 0.0, 1.0); }\n";
+        static const char *fs = "#version 330\nout vec4 color;\nvoid main() { color = vec4(1.0, 0.0, 0.0, 1.0); }\n";
+        static const float quad[8] = {-1, -1, 1, -1, -1, -0.5f, 1, -0.5f};
+        GLuint v = glCreateShader(GL_VERTEX_SHADER), f = glCreateShader(GL_FRAGMENT_SHADER);
+        glShaderSource(v, 1, &vs, nullptr);
+        glShaderSource(f, 1, &fs, nullptr);
+        glCompileShader(v);
+        glCompileShader(f);
+        GLuint prog = glCreateProgram();
+        glAttachShader(prog, v);
+        glAttachShader(prog, f);
+        glLinkProgram(prog);
+        glDeleteShader(v);
+        glDeleteShader(f);
+        GLint ok = GL_FALSE, old_vao = 0, old_buf = 0;
+        glGetProgramiv(prog, GL_LINK_STATUS, &ok);
+        if (!ok) {
+            glDeleteProgram(prog);
+            log_line("--- the up test's shader didn't build, so there's no red bar");
+            return;
+        }
+        glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &old_vao);
+        glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &old_buf);
+        glGenVertexArrays(1, &S.up_vao);
+        glGenBuffers(1, &S.up_vbo);
+        glBindVertexArray(S.up_vao);
+        glBindBuffer(GL_ARRAY_BUFFER, S.up_vbo);
+        glBufferData(GL_ARRAY_BUFFER, sizeof(quad), quad, GL_STATIC_DRAW);
+        glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
+        glEnableVertexAttribArray(0);
+        glBindVertexArray((GLuint)old_vao);
+        glBindBuffer(GL_ARRAY_BUFFER, (GLuint)old_buf);
+        S.up_prog = prog;
+    }
+    if (!S.up_prog) return;
+    /* projectM's state goes back as it was: what it leaves set, it counts on */
+    GLint old_prog = 0, old_vao = 0, old_fb = 0, vp[4];
+    glGetIntegerv(GL_CURRENT_PROGRAM, &old_prog);
+    glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &old_vao);
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &old_fb);
+    glGetIntegerv(GL_VIEWPORT, vp);
+    const GLenum caps[] = {GL_BLEND, GL_DEPTH_TEST, GL_SCISSOR_TEST, GL_CULL_FACE, GL_STENCIL_TEST};
+    GLboolean was[5];
+    for (int i = 0; i < 5; i++) {
+        was[i] = glIsEnabled(caps[i]);
+        glDisable(caps[i]);
+    }
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    glViewport(0, 0, S.w, S.h);
+    glUseProgram(S.up_prog);
+    glBindVertexArray(S.up_vao);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    glBindVertexArray((GLuint)old_vao);
+    glUseProgram((GLuint)old_prog);
+    glViewport(vp[0], vp[1], vp[2], vp[3]);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)old_fb);
+    for (int i = 0; i < 5; i++)
+        if (was[i]) glEnable(caps[i]);
+}
+
+void up_test_free()
+{
+    if (S.up_prog) glDeleteProgram(S.up_prog);
+    if (S.up_vao) glDeleteVertexArrays(1, &S.up_vao);
+    if (S.up_vbo) glDeleteBuffers(1, &S.up_vbo);
+    S.up_prog = S.up_vao = S.up_vbo = 0;
+    S.up_tried = false;
 }
 
 /* the timings of the preset that is leaving, one line in the log */
@@ -272,10 +501,13 @@ void log_preset()
 {
     const preset_t *p = current();
     if (!p || !S.frames) return;
-    char line[400];
-    snprintf(line, sizeof(line), "%s\t%dx%d\tload %.0f ms\t%d frames\tavg %.1f ms\tmax %.1f ms\treadback %.1f ms",
+    char line[400], errs[80] = "";
+    for (int i = 0; i < 4 && S.gl_err[i]; i++)
+        snprintf(errs + strlen(errs), sizeof(errs) - strlen(errs), "%sGL error %#x", i ? ", " : "\t",
+                 (unsigned)S.gl_err[i]);
+    snprintf(line, sizeof(line), "%s\t%dx%d\tload %.0f ms\t%d frames\tavg %.1f ms\tmax %.1f ms\treadback %.1f ms%s",
              p->name.c_str(), S.w, S.h, S.load_ms, S.frames, S.frame_ms_sum / S.frames, S.frame_ms_max,
-             S.read_ms_sum / S.frames);
+             S.read_ms_sum / S.frames, errs);
     log_line(line);
 }
 
@@ -293,6 +525,7 @@ void load_at(int pos)
         S.load_ms = ms_since(t0);
         S.frames = 0;
         S.frame_ms_sum = S.frame_ms_max = S.read_ms_sum = 0;
+        memset(S.gl_err, 0, sizeof(S.gl_err));
         S.switch_at = S.auto_seconds > 0 ? OSGetSystemTime() + OSSecondsToTicks(S.auto_seconds) : 0;
         if (S.failed.empty()) return;
         S.bad++;
@@ -318,6 +551,11 @@ extern "C" int pm4_open(int w, int h, int auto_seconds, const char *log_path, ch
     S.log_path = log_path ? log_path : "";
     S.note.clear();
     S.since_open = 0;
+    S.up_prog = S.up_vao = S.up_vbo = 0;
+    S.up_tried = false;
+    S.shader_src.clear();
+    S.tex_fbo.clear();
+    S.shader_failures = 0;
     /* projectM takes an app's own GL loader for an EGL context, and then, finding no EGL on the Wii U, refuses
      * to use it: this check off, it asks gx2gl's loader first. Read once, before projectM's first GL call. */
     setenv("PROJECTM_GLRESOLVER_STRICT_CONTEXT_GATE", "0", 1);
@@ -401,6 +639,7 @@ extern "C" int pm4_frame(const int16_t *stereo, int frames, uint8_t *rgba)
     if (frames > 0) projectm_pcm_add_int16(S.pm, stereo, (unsigned)frames, PROJECTM_STEREO);
     OSTime t0 = OSGetSystemTime();
     projectm_opengl_render_frame(S.pm);
+    note_gl_errors();
     if (S.since_open++ < UP_TEST_FRAMES) up_test();
     GX2GL_EndFrame();
 
@@ -423,6 +662,7 @@ extern "C" int pm4_frame(const int16_t *stereo, int frames, uint8_t *rgba)
     double ms = ms_since(t0);
 
     S.frames++;
+    if (S.frames == PROBE_FRAME) probe_textures();
     S.frame_ms_sum += ms;
     S.read_ms_sum += read_ms;
     if (ms > S.frame_ms_max) S.frame_ms_max = ms;
@@ -468,6 +708,7 @@ extern "C" void pm4_close(void)
     pm4_whb_set_target(S.ctx, &S.color, &S.depth);
     GX2GL_BeginFrame();
     log_preset();
+    up_test_free();
     projectm_destroy(S.pm);
     S.pm = nullptr;
     GX2GL_EndFrame();

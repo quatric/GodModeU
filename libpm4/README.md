@@ -28,7 +28,7 @@ Changes to gx2gl (`src/core/gl_shader.cpp`):
 
 GX2 calls have to come from the thread that started GX2, so projectM draws in the music player's own loop, with the screen's present thread held for that long (`screen_gx2_lock()`). Each frame: the newest samples go in, projectM draws into a colour buffer, the GPU copies it to a linear surface and the CPU copies that into the visualizer's RGBA picture.
 
-A new preset comes every 30 seconds, or with button 2. The status line shows the milliseconds per frame, how long the preset took to load (its shaders compile then), and its name. Every preset's numbers go to `sd:/wiiu/apps/GodModeU/pm4.log`: load time, frame count, average and slowest frame, readback time, or why it failed.
+A new preset comes every 30 seconds, or with button 2. The status line shows the milliseconds per frame, how long the preset took to load (its shaders compile then), and its name. Every preset's numbers go to `sd:/wiiu/apps/GodModeU/pm4.log`: load time, frame count, average and slowest frame, readback time, or why it failed. For the GPU tests the log also has, per preset, the different GL errors seen (0x502 every time is harmless: projectM unbinds an index buffer with no vertex array bound) and, 30 frames in, the mean colour of every texture projectM draws with, read straight from GX2; any shader CafeGLSL refuses is logged with its first error line, and its source goes to `pm4-shaders/` beside the log. For the first five seconds a red bar is drawn over the bottom quarter in OpenGL's coordinates: on the screen it should be at the bottom too.
 
 ## What to expect
 
