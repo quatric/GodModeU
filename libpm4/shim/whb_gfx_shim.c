@@ -60,8 +60,5 @@ BOOL WHBGfxLoadGFDShaderGroup(WHBGfxShaderGroup *group, uint32_t index, const vo
 }
 BOOL WHBGfxFreeShaderGroup(WHBGfxShaderGroup *group) { (void)group; return TRUE; }
 
-/* GodModeU runs ProcUI itself */
-void WHBProcInit(void) {}
-void WHBProcShutdown(void) {}
-void WHBProcStopRunning(void) {}
-BOOL WHBProcIsRunning(void) { return TRUE; }
+/* No WHBProc* here: these would replace libwut's for GodModeU's own main loop too (ProcUI never started, and
+ * the exit loop on WHBProcIsRunning() never ended). gx2gl leaves ProcUI to GodModeU (gx2gl_sdl.cpp). */

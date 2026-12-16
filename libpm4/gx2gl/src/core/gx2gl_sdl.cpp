@@ -87,12 +87,7 @@ static GX2GLRenderTarget gx2gl_default_render_target(void)
 
 static int gx2gl_ensure_proc_ready(void)
 {
-    if (g_gx2gl_sdl.proc_ready) return 0;
-
-    if (!ProcUIIsRunning()) {
-        WHBProcInit();
-        g_gx2gl_sdl.proc_owned = 1;
-    }
+    /* GodModeU: the app runs ProcUI itself; a second WHBProcInit would take it over behind the app's back */
     g_gx2gl_sdl.proc_ready = 1;
     return 0;
 }

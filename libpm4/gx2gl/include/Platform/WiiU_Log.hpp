@@ -5,6 +5,9 @@
 #include <stdarg.h>
 #include <stdio.h>
 
+/* GodModeU: gx2gl's messages also go to pm4.log (pm4.cpp), where a failed start can be read afterwards */
+extern "C" void pm4_note(const char *line);
+
 static inline void WiiU_Log(const char *format, ...) {
     va_list args;
     char buffer[1024];
@@ -14,6 +17,7 @@ static inline void WiiU_Log(const char *format, ...) {
     va_end(args);
 
     OSReport("%s\n", buffer);
+    pm4_note(buffer);
 }
 
 static inline const char *WiiU_GetGX2GLInitLogPath(void) {

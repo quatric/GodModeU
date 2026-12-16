@@ -59,6 +59,7 @@ struct state_t {
     OSTime switch_at;
     std::string failed;                 /* set by projectM when a preset can't load */
     std::string log_path;
+    std::string note;                   /* gx2gl's or projectM's last message, for a start that fails */
     /* timings */
     double load_ms;
     double frame_ms_sum, frame_ms_max, read_ms_sum;
@@ -201,6 +202,28 @@ void log_line(const char *line)
     fclose(f);
 }
 
+/* a message from gx2gl or projectM, on one line (projectM's can hold line breaks) */
+void log_tagged(const char *tag, const char *msg)
+{
+    S.note = msg ? msg : "";
+    for (char &c : S.note)
+        if (c == '\n' || c == '\r') c = ' ';
+    log_line((std::string(tag) + S.note).c_str());
+}
+
+void on_log(const char *message, projectm_log_level, void *) { log_tagged("projectM: ", message); }
+
+/* why it couldn't start, on the screen in short and in the log with the last message before it */
+int fail(char *err, size_t errsz, int w, int h, const char *why)
+{
+    snprintf(err, errsz, "%s", why);
+    char line[600];
+    snprintf(line, sizeof(line), "--- could not start at %dx%d: %s%s%.400s", w, h, why,
+             S.note.empty() ? "" : "; the last message before it: ", S.note.c_str());
+    log_line(line);
+    return -1;
+}
+
 const preset_t *current() { return S.order.empty() ? nullptr : &S.presets[S.order[S.pos]]; }
 
 /* the timings of the preset that is leaving, one line in the log */
@@ -246,21 +269,20 @@ void step(int by)
 
 } // namespace
 
+extern "C" void pm4_note(const char *line) { log_tagged("gx2gl: ", line); }
+
 extern "C" int pm4_open(int w, int h, int auto_seconds, const char *log_path, char *err, size_t errsz)
 {
     if (S.open) pm4_close();
-    if (w < 16 || h < 16) {
-        snprintf(err, errsz, "the picture is too small");
-        return -1;
-    }
-    if (!parse_presets()) {
-        snprintf(err, errsz, "the built-in presets are damaged");
-        return -1;
-    }
+    S.log_path = log_path ? log_path : "";
+    S.note.clear();
+    projectm_set_log_callback(on_log, false, nullptr);
+    projectm_set_log_level(PROJECTM_LOG_LEVEL_WARN, false);
+    if (w < 16 || h < 16) return fail(err, errsz, w, h, "the picture is too small");
+    if (!parse_presets()) return fail(err, errsz, w, h, "the built-in presets are damaged");
     if (!targets_init(w, h)) {
         targets_free();
-        snprintf(err, errsz, "not enough memory for the picture");
-        return -1;
+        return fail(err, errsz, w, h, "not enough memory for the picture");
     }
     S.w = w;
     S.h = h;
@@ -269,8 +291,7 @@ extern "C" int pm4_open(int w, int h, int auto_seconds, const char *log_path, ch
     if (!S.gl) {
         pm4_whb_set_target(nullptr, nullptr, nullptr);
         targets_free();
-        snprintf(err, errsz, "gx2gl could not start");
-        return -1;
+        return fail(err, errsz, w, h, "gx2gl could not start");
     }
     OSTime t0 = OSGetSystemTime();
     S.pm = projectm_create_with_opengl_load_proc(load_proc, nullptr);
@@ -278,8 +299,7 @@ extern "C" int pm4_open(int w, int h, int auto_seconds, const char *log_path, ch
         GX2GL_DeleteContext(S.gl);
         pm4_whb_set_target(nullptr, nullptr, nullptr);
         targets_free();
-        snprintf(err, errsz, "projectM could not start on gx2gl");
-        return -1;
+        return fail(err, errsz, w, h, "projectM could not start on gx2gl");
     }
     double start_ms = ms_since(t0);
     projectm_set_window_size(S.pm, (size_t)w, (size_t)h);
@@ -300,7 +320,6 @@ extern "C" int pm4_open(int w, int h, int auto_seconds, const char *log_path, ch
         S.order[i] = S.order[j];
         S.order[j] = t;
     }
-    S.log_path = log_path ? log_path : "";
     S.auto_seconds = auto_seconds;
     S.skip = 0;
     S.bad = 0;

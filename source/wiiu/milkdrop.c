@@ -45,7 +45,7 @@ bool md_frame(const s16 *pcm, int frames, int w, int h, u8 *rgba)
     if (!open_) {
         char err[128] = "";
         if (pm4_open(w, h, AUTO_SECONDS, GMW_REAL "/pm4.log", err, sizeof(err)) != 0) {
-            snprintf(status, sizeof(status), "MilkDrop could not start (%s)", err);
+            snprintf(status, sizeof(status), "could not start: %s (more in pm4.log)", err);
             failed = true;
             screen_gx2_unlock();
             return false;
