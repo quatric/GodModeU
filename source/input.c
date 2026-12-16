@@ -76,6 +76,17 @@ static void stick_update(void)
 
 static u32 held_all(void) { return INPUT_ButtonsHeld() | stick_now; }
 
+bool input_stick(int which, float *x, float *y)
+{
+    float sx = 0, sy = 0, len = INPUT_Stick(which, &sx, &sy, NULL), dead = 0.15f;
+    *x = *y = 0;
+    if (len <= dead) return false;
+    float k = (len - dead) / (1 - dead) / len;          /* from the edge of the dead zone, so slow moves stay slow */
+    *x = sx * k;
+    *y = sy * k;
+    return true;
+}
+
 /* ---------------------------------------------------------------- Aroma's plugin menu combo */
 
 /* As WiiUPluginLoaderBackend's VPADRead / WPADRead hooks see it, per controller. */

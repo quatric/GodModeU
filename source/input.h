@@ -29,6 +29,8 @@ void input_flush(void);
 
 /* Non-blocking check used by long operations to allow cancelling. */
 bool input_cancel_held(void);
+/* A stick (INPUT_STICK_LEFT / RIGHT) with a dead zone: x and y from -1 to 1, both 0 when it rests. False at rest. */
+bool input_stick(int which, float *x, float *y);
 /* The Wii Remote channel (0-3, Pro Controllers too) that pressed a button last, or -1 when it was the GamePad or
  * another controller. */
 int input_last_remote(void);
