@@ -1,9 +1,10 @@
 /*
  * Controller test, in the style of the Visual Controller Test on WiiBrew. One panel for the controller that was used last
- * (the list above it shows all of them): its buttons light up while held, its sticks show as a dot in a box, the analog
- * triggers as bars, and a Wii Remote's pointer and battery as numbers. The buttons go by the controller's own names (the
- * GamePad's X, Y, L, ZL...; a stick pressed in lights its own name), and the line under them shows what the menus make of them from the folded mask libwiiuinput
- * gives (X is 2, L and ZL are -); the raw bits are printed at the bottom.
+ * (the list above it shows all of them): its buttons light up while held, its sticks show as a dot in a box (a stick's
+ * name lights up while it's pressed in), the analog triggers as bars, and a Wii Remote's pointer and battery as numbers.
+ * The buttons go by the controller's own names (the GamePad's X, Y, L, ZL...), and the line under them shows what the
+ * menus make of them from the folded mask libwiiuinput gives (X is 2, L and ZL are -); the raw bits are printed at the
+ * bottom.
  */
 #include <stdio.h>
 #include <string.h>
@@ -110,9 +111,8 @@ static void draw_buttons(int row, int col, const input_device *d)
     }
 }
 
-/* A stick as a dot in a square box, its centre marked and x/y printed under it. The dots inside it trace a round
- * gate, as on the GamePad, Pro and Classic sticks, whose diagonals stop near 0.7 on each axis; a stick that does
- * reach the corners (a GameCube pad's octagon) still shows there. Its name lights up while it's pressed in. */
+/* A stick as a dot in a box: the centre is marked, and x/y are printed beside it. Its name lights up while the
+ * stick is pressed in. */
 static void draw_stick(int row, int col, const char *name, float x, float y, bool pressed)
 {
     if (pressed) {
@@ -126,18 +126,14 @@ static void draw_stick(int row, int col, const char *name, float x, float y, boo
     int dx = (int)((clampf(x, -1, 1) + 1) * (BOXW - 1) / 2 + 0.5f);
     int dy = (int)((1 - clampf(y, -1, 1)) * (BOXH - 1) / 2 + 0.5f);
     for (int r = 0; r < BOXH; r++) {
-        char line[BOXW + 3];
-        line[0] = line[BOXW + 1] = '|';
-        for (int c = 0; c < BOXW; c++) {
-            float nx = (c - BOXW / 2) / (float)(BOXW / 2), ny = (r - BOXH / 2) / (float)(BOXH / 2);
-            line[1 + c] = r == BOXH / 2 && c == BOXW / 2 ? '+' : nx * nx + ny * ny <= 1.05f ? '.' : ' ';
-        }
-        line[BOXW + 2] = 0;
+        char line[BOXW + 1];
+        for (int c = 0; c < BOXW; c++) line[c] = r == BOXH / 2 && c == BOXW / 2 ? '+' : '.';
+        line[BOXW] = 0;
         ui_color(C_WHITE, false);
-        ui_field(row + 1 + r, col, BOXW + 2, "%s", line);
+        ui_field(row + 1 + r, col, BOXW, "%s", line);
         if (r == dy) {
             ui_color(C_GREEN, true);
-            ui_field(row + 1 + r, col + 1 + dx, 1, "O");
+            ui_field(row + 1 + r, col + dx, 1, "O");
         }
         ui_reset();
     }
