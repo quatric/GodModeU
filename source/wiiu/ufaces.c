@@ -1,78 +1,78 @@
 /*
- * Wii U Miis' faces (Mii Maker's), head and hair, drawn on the CPU by MiiKit's FFL renderer (source/miikit/ffl)
- * from the console's own FFLResHigh.dat, which is read in place, a part at a time, and never copied. Each picture
- * is kept as YUY2 like the vWii faces (miiface_wiiu.c), so drawing it again is a plain copy.
+ * Wii U Miis (Mii Maker's), head and shoulders, drawn on the CPU by MiiKit's FFL renderer (source/miikit/ffl) from
+ * the console's own FFLResHigh.dat, read into memory and never copied anywhere, on the Mii Channel's bodies as the
+ * vWii Miis are. They're drawn on core 2 and kept (facework.c), like the vWii faces.
  */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "ufaces.h"
+#include "facework.h"
 #include "miiface.h"
 #include "miikit/ffl/miiffl.h"
+#include "miikit/ffl/fflbust.h"
 #include "ui.h"
-#include "pointer.h"
 #include "vfs.h"
 
 #define FFL_RES_PATH "mlc:/sys/title/0005001b/10056000/content/FFLResHigh.dat"
-#define CACHE_MAX 48
+#define MAX_RES (16u * 1024 * 1024)
 #define TEX_RES 256                     /* the face texture: FFL's own size for a picture this big */
 
-typedef struct {
-    u8 rec[UFACES_REC];
-    int expression;
-    u32 *yuy2;                          /* a word per pixel pair; NULL: this Mii can't be drawn */
-} entry_t;
-
 static ffl_res *res;
-static vfs_file file;
-static entry_t *cache;
-static int ncache;
+static u8 *res_data;                    /* the whole file (about 4 MB): reading it part by part off the MLC was slow */
+static facework *work;
 
-static int read_part(void *user, uint32_t off, void *buf, uint32_t size)
-{
-    vfs_file *f = user;
-    if (!vfs_seek(f, off)) return -1;
-    for (uint32_t got = 0; got < size;) {
-        s32 r = vfs_read(f, (u8 *)buf + got, size - got);
-        if (r <= 0) return -1;
-        got += r;
-    }
-    return 0;
-}
+static u32 *render(const u8 *rec, int expression);
 
 bool ufaces_open(char *err, size_t errsz)
 {
     err[0] = '\0';
     if (res) return true;
     ui_splash("Loading the Wii U's Mii face library...");
-    if (!vfs_open_read(&file, FFL_RES_PATH)) {
+    vfs_file f;
+    if (!vfs_open_read(&f, FFL_RES_PATH)) {
         snprintf(err, errsz, "Couldn't open the Wii U's Mii face library (%s), so the Miis are shown without "
                  "pictures.", FFL_RES_PATH);
         return false;
     }
-    int r = ffl_res_open(&res, read_part, &file);
+    u64 size = f.size;
+    res_data = size && size <= MAX_RES ? malloc(size) : NULL;
+    u64 got = 0;
+    while (res_data && got < size) {
+        s32 r = vfs_read(&f, res_data + got, size - got > 0x100000 ? 0x100000 : (u32)(size - got));
+        if (r <= 0) break;
+        got += r;
+    }
+    vfs_close(&f);
+    int r = got != size ? FFL_E_IO : ffl_res_open_mem(&res, res_data, size);
     if (r != FFL_OK) {
-        vfs_close(&file);
-        res = NULL;
+        ufaces_close();
         snprintf(err, errsz, "Couldn't read the Wii U's Mii face library (%s), so the Miis are shown without "
                  "pictures.", ffl_strerror(r));
         return false;
     }
+    miiface_bodies_open();                          /* without them, heads only */
+    work = facework_new(UFACES_REC, render);
     return true;
+}
+
+facework *ufaces_work(void)
+{
+    return work;
 }
 
 void ufaces_close(void)
 {
-    for (int i = 0; i < ncache; i++) free(cache[i].yuy2);
-    free(cache);
-    cache = NULL;
-    ncache = 0;
+    facework_free(work);                            /* first: it may be drawing with the library */
+    work = NULL;
     if (res) {
         ffl_res_close(res);
-        vfs_close(&file);
-        res = NULL;
+        miiface_bodies_close();
     }
+    res = NULL;
+    free(res_data);
+    res_data = NULL;
 }
 
 /* The Mii on black, as YUY2, or NULL. FFL's first expressions are the vWii faces' seven, in the same order. */
@@ -86,8 +86,14 @@ static u32 *render(const u8 *rec, int expression)
         return NULL;
     u8 *rgba = calloc((size_t)w * h, 4);
     u32 *out = rgba ? malloc((size_t)w * h * 2) : NULL;
-    ffl_view view = { 0, 0, 0, 1, 0 };
-    if (out && ffl_render(&model, &view, w, h, rgba) == FFL_OK) {
+    const mii_body *body = miiface_body(ci.sex);
+    mii_pose pose = { 0 };
+    int wait = body ? mii_body_anim(body, "bodyWait") : -1;   /* standing as in the Mii Channel, arms down */
+    if (wait >= 0) pose.anim = 1 + wait;
+    ffl_view view = { 0, 0, 0, 1, 0, 0 };
+    int r = !out ? FFL_E_MEM : body ? ffl_render_bust(&model, body, &pose, 0, w, h, rgba)
+                                    : ffl_render(&model, &view, w, h, rgba);
+    if (r == FFL_OK) {
         for (int i = 0; i < w * h; i += 2) {
             int y[2], u = 0, v = 0;
             for (int k = 0; k < 2; k++) {
@@ -106,56 +112,4 @@ static u32 *render(const u8 *rec, int expression)
     free(rgba);
     ffl_model_free(&model);
     return out;
-}
-
-static entry_t *find(const u8 *rec, int expression)
-{
-    for (int i = 0; i < ncache; i++)
-        if (cache[i].expression == expression && !memcmp(cache[i].rec, rec, UFACES_REC)) return &cache[i];
-    return NULL;
-}
-
-static const entry_t *face(const u8 *rec, int expression)
-{
-    entry_t *e = find(rec, expression);
-    if (e) return e;
-    if (!cache && !(cache = calloc(CACHE_MAX, sizeof(*cache)))) return NULL;
-    if (ncache == CACHE_MAX) {                      /* full: the oldest goes */
-        free(cache[0].yuy2);
-        memmove(cache, cache + 1, (CACHE_MAX - 1) * sizeof(*cache));
-        ncache--;
-    }
-    e = &cache[ncache++];
-    memcpy(e->rec, rec, UFACES_REC);
-    e->expression = expression;
-    e->yuy2 = render(rec, expression);
-    return e;
-}
-
-bool ufaces_prepare(const u8 *rec, int expression)
-{
-    if (!res || find(rec, expression)) return false;
-    face(rec, expression);
-    return true;
-}
-
-bool ufaces_draw(const u8 *rec, int expression, int x, int y)
-{
-    int fw, fh;
-    u8 *fb = ui_framebuffer(&fw, &fh);
-    ptr_hide();
-    const entry_t *e = res ? face(rec, expression) : NULL;
-    const u32 *src = e ? e->yuy2 : NULL;
-    if (!fb) return false;
-    x &= ~1;                                        /* YUY2: pixels go out in pairs */
-    for (int dy = 0; dy < MIIFACE_HEIGHT; dy++) {
-        int sy = y + dy;
-        if (sy < 0 || sy >= fh) continue;
-        u32 *row = (u32 *)(fb + sy * fw * 2) + x / 2;
-        for (int i = 0; i < MIIFACE_WIDTH / 2; i++) {
-            if (x + i * 2 < 0 || x + i * 2 + 1 >= fw) continue;
-            row[i] = src ? src[dy * MIIFACE_WIDTH / 2 + i] : 0x10801080;
-        }
-    }
-    return src != NULL;
 }

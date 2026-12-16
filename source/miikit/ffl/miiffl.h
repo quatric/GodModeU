@@ -242,11 +242,14 @@ typedef struct {
 	float fovy;         /* degrees; 0 for 15 */
 	float zoom;         /* 1: the head and hair fill the picture; 0 is 1 */
 	int bust;           /* 1: frame the face (forehead to chin), not the hair */
+	int fast;           /* 1: one sample a pixel instead of 2x2, for a quick
+	                       draft with rougher edges */
 } ffl_view;
 
 /* Draws into rgba (w x h x 4, top row first, straight alpha; pixels the Mii
  * doesn't cover are left as they are, so clear it first). Supersampled
- * 2x2. Needs about w*h*24 bytes of scratch. */
+ * 2x2 unless view->fast. Needs about w*h*80 bytes of scratch, or w*h*20
+ * with view->fast. */
 int ffl_render(const ffl_model *model, const ffl_view *view, int w, int h, uint8_t *rgba);
 
 #ifdef __cplusplus

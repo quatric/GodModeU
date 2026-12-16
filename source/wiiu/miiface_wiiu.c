@@ -3,7 +3,7 @@
  * the whole model) and drawn on the CPU (rfl/rflsoft.c) the way GodModeWii's GX draws them, head and
  * shoulders. The face models (RFL_Res.dat) come from the Wii Menu on the vWii NAND, and the bodies
  * from the Mii Channel's Character.szs there; sd:/mii/ (where HBC's "Save Mii faces" puts them) when
- * the NAND can't be read. Each picture is kept as YUY2, so drawing it again is a plain copy.
+ * the NAND can't be read. They're drawn on core 2 and kept (facework.c).
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -12,13 +12,13 @@
 #include <malloc.h>
 
 #include "miiface.h"
+#include "facework.h"
 #include "miikit/miidraw.h"
 #include "miikit/miisoft.h"
 #include "ui.h"
 #include "pointer.h"
 #include "vfs.h"
 
-#define CACHE_MAX 64
 #define MASK_SIZE 256                   /* the face texture: sharp at this size */
 #define U8_MAGIC 0x55aa382du
 #define MAX_TABLE (256u * 1024)
@@ -27,17 +27,11 @@
 #define SHARED "nand:/shared1"
 #define MII_CHANNEL "nand:/title/00010002/484143"   /* "HAC" and a region letter */
 
-typedef struct {
-    u8 rec[MII_SIZE];
-    int expression;
-    u32 *yuy2;                          /* a word per pixel pair; NULL: this Mii can't be drawn */
-} entry_t;
-
 static mii_res res;
 static mii_body male, female;
 static bool have_res, have_bodies;
-static entry_t *cache;
-static int ncache;
+static int body_users;                  /* the vWii faces and the Wii U ones share the bodies */
+static facework *work;
 
 static const char *const EXPRESSIONS[MIIFACE_EXPRESSIONS] = {
     "Normal", "Smile", "Angry", "Sad", "Surprised", "Blink", "Open mouth"
@@ -284,29 +278,56 @@ bool miiface_open(char *err, size_t errsz)
     int sd = nand < 0 ? load_res("sd") : MII_OK;
     have_res = sd == MII_OK;
     /* without the Mii Channel's bodies, MiiKit builds a plainer one of its own */
-    have_bodies = bodies_from_nand();
-    if (!have_bodies && body_from_sd(&male, MII_BODY_MALE_PATH)) {
-        have_bodies = body_from_sd(&female, MII_BODY_FEMALE_PATH);
-        if (!have_bodies) mii_body_free(&male);
-    }
+    if (have_res) miiface_bodies_open();
     if (!have_res)
         snprintf(err, errsz, "Couldn't read the Mii face models (RFL_Res.dat) from the vWii's Wii Menu "
                  "(error %d) or from " MII_RES_PATH " (error %d), so the Miis are shown without pictures.", nand, sd);
     return have_res;
 }
 
-void miiface_close(void)
+bool miiface_bodies_open(void)
 {
-    for (int i = 0; i < ncache; i++) free(cache[i].yuy2);
-    free(cache);
-    cache = NULL;
-    ncache = 0;
-    if (have_res) mii_res_free(&res);
+    if (body_users++) return have_bodies;
+    have_bodies = bodies_from_nand();
+    if (!have_bodies && body_from_sd(&male, MII_BODY_MALE_PATH)) {
+        have_bodies = body_from_sd(&female, MII_BODY_FEMALE_PATH);
+        if (!have_bodies) mii_body_free(&male);
+    }
+    return have_bodies;
+}
+
+void miiface_bodies_close(void)
+{
+    if (!body_users || --body_users) return;
     if (have_bodies) {
         mii_body_free(&male);
         mii_body_free(&female);
     }
-    have_res = have_bodies = false;
+    have_bodies = false;
+}
+
+const mii_body *miiface_body(bool is_female)
+{
+    return !have_bodies ? NULL : is_female ? &female : &male;
+}
+
+static u32 *render(const u8 *rec, int expression);
+
+facework *miiface_work(void)
+{
+    if (have_res && !work) work = facework_new(MII_SIZE, render);
+    return work;
+}
+
+void miiface_close(void)
+{
+    facework_free(work);                            /* first: it may be drawing with the models */
+    work = NULL;
+    if (have_res) {
+        mii_res_free(&res);
+        miiface_bodies_close();
+    }
+    have_res = false;
 }
 
 /* ---- Drawing ----------------------------------------------------------------------------- */
@@ -355,50 +376,7 @@ static u32 *render(const u8 *rec, int expression)
     return yuy2;
 }
 
-static const entry_t *face(const u8 *rec, int expression)
-{
-    for (int i = 0; i < ncache; i++)
-        if (cache[i].expression == expression && !memcmp(cache[i].rec, rec, MII_SIZE)) return &cache[i];
-    if (!cache && !(cache = calloc(CACHE_MAX, sizeof(*cache)))) return NULL;
-    if (ncache == CACHE_MAX) {                      /* full: the oldest goes */
-        free(cache[0].yuy2);
-        memmove(cache, cache + 1, (CACHE_MAX - 1) * sizeof(*cache));
-        ncache--;
-    }
-    entry_t *e = &cache[ncache++];
-    memcpy(e->rec, rec, MII_SIZE);
-    e->expression = expression;
-    e->yuy2 = render(rec, expression);
-    return e;
-}
-
-bool miiface_prepare(const u8 *rec, int expression)
-{
-    if (!have_res) return false;
-    for (int i = 0; i < ncache; i++)
-        if (cache[i].expression == expression && !memcmp(cache[i].rec, rec, MII_SIZE)) return false;
-    face(rec, expression);
-    return true;
-}
-
 bool miiface_draw(const u8 *rec, int expression, int x, int y)
 {
-    int fw, fh;
-    u8 *fb = ui_framebuffer(&fw, &fh);
-    ptr_hide();
-    const entry_t *e = have_res ? face(rec, expression) : NULL;
-    const u32 *src = e ? e->yuy2 : NULL;
-    if (!fb) return false;
-    x &= ~1;                                        /* YUY2: pixels go out in pairs */
-    for (int dy = 0; dy < MIIFACE_HEIGHT; dy++) {
-        int sy = y + dy;
-        if (sy < 0 || sy >= fh) continue;
-        /* the framebuffer is uncached: whole 32-bit words only */
-        u32 *row = (u32 *)(fb + sy * fw * 2) + x / 2;
-        for (int i = 0; i < MIIFACE_WIDTH / 2; i++) {
-            if (x + i * 2 < 0 || x + i * 2 + 1 >= fw) continue;
-            row[i] = src ? src[dy * MIIFACE_WIDTH / 2 + i] : 0x10801080;
-        }
-    }
-    return src != NULL;
+    return facework_draw(miiface_work(), rec, expression, x, y) == FACE_SHOWN;
 }

@@ -5,7 +5,8 @@
  * expression. Marked Miis are saved as /savemiis/<Name>.miigx, the raw 74-byte record in SaveGame
  * Manager GX's layout. - opens a Mii's actions: a QR code of those 74 bytes (on the screen or as a
  * PNG), a copy to a Wii Remote, a copy onto this Wii, and gold pants. On the Wii U (GMU) there are no Wii
- * Remote memory or NAND changes: the plaza, the Parade, the files, and the QR codes.
+ * Remote memory or NAND changes: the plaza, the Parade, the files, and the QR codes; and the Wii U's own Miis (Mii
+ * Maker's FFL_ODB.dat) in the same list, saved as .ffsd.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -23,6 +24,9 @@
 #include "media.h"
 #ifndef GMU
 #include "miiimport.h"
+#else
+#include "facework.h"
+#include "ufaces.h"
 #endif
 #include "miikit/mii.h"
 #include "qrcodegen.h"
@@ -32,33 +36,82 @@
 #define RFL_PATH  "nand:/shared2/menu/FaceLib/RFL_DB.dat"
 #define RFL_SLOTS 100
 #define MII_DIR   "savemiis"
-#define MII_EXT   ".miigx"
+
+#ifdef GMU
+#define REC_MAX   0x5C                  /* a Wii U Mii, in FFL_ODB.dat */
+#define FFL_SLOTS 3000
+#define FFL_FILE_SIZE 0x43840
+/* Mii Maker's save, one per region. */
+static const char *const FFL_PATHS[] = {
+    "mlc:/usr/save/00050010/1004a100/user/common/db/FFL_ODB.dat",
+    "mlc:/usr/save/00050010/1004a200/user/common/db/FFL_ODB.dat",
+    "mlc:/usr/save/00050010/1004a000/user/common/db/FFL_ODB.dat",
+};
+#else
+#define REC_MAX   MII_SIZE
+#endif
 
 typedef struct {
-    u8 data[MII_SIZE];
+    u8 data[REC_MAX];
     char name[32];       /* for the screen: folded to the font's characters, one per column */
     char file[64];       /* for the file name: UTF-8, with unsafe characters replaced */
+    char ascii[64];      /* the same in plain ASCII, for when a drive refuses that */
     char creator[32];
     int slot;            /* where it is: the plaza or Remote slot, or the parade's index */
+    bool female;
     bool marked;
 } mii_t;
 
-enum { SRC_PLAZA, SRC_PARADE, SRC_REMOTE };
+enum { SRC_PLAZA, SRC_PARADE, SRC_REMOTE, SRC_WIIU };
 
 static mii_t *miis;
 static int nmiis;
 static bool faces;                      /* the face models are loaded */
 static int expression;                  /* the faces', for the session */
+static bool wiiu;                       /* the list holds Wii U Miis: Ver3 records, big-endian, as Mii Maker keeps them */
+#ifdef GMU
+static facework *work;                  /* draws the faces on core 2 */
+static bool owed;                       /* the face on the screen is still being drawn */
+static const u8 *owed_rec;
+static int owed_row, owed_col;
+#endif
 
 static const char *const COLOR_NAMES[12] = { "Red",   "Orange", "Yellow", "Light green", "Green", "Blue",
                                              "Light blue", "Pink", "Purple", "Brown", "White", "Black" };
 static const char *const MONTHS[13] = { "", "Jan", "Feb", "Mar", "Apr", "May", "Jun",
                                         "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
 
-static int fav_color(const u8 *r)
+typedef struct {
+    bool female, favorite;
+    unsigned month, day, color, height, weight;
+    const u8 *id;                       /* 4 bytes */
+} facts_t;
+
+/* What a record says beside the looks: the Wii's (RFLCharData) and the Wii U's (Ver3) keep it in different places. */
+static void facts(const u8 *r, facts_t *f)
 {
-    int c = (r[0] << 8 | r[1]) >> 1 & 15;
-    return c < 12 ? c : 0;
+    if (wiiu) {
+        unsigned w = r[0x18] << 8 | r[0x19];
+        f->female = w & 1;
+        f->month = w >> 1 & 15;
+        f->day = w >> 5 & 31;
+        f->color = w >> 10 & 15;
+        f->favorite = w >> 14 & 1;
+        f->height = r[0x2E] & 0x7F;
+        f->weight = r[0x2F] & 0x7F;
+        f->id = r + 0x0C;
+    } else {
+        unsigned w = r[0] << 8 | r[1];
+        f->female = w >> 14 & 1;
+        f->month = w >> 10 & 15;
+        f->day = w >> 5 & 31;
+        f->color = w >> 1 & 15;
+        f->favorite = w & 1;
+        f->height = r[0x16] & 0x7F;
+        f->weight = r[0x17] & 0x7F;
+        f->id = r + 0x18;
+    }
+    if (f->color >= 12) f->color = 0;
 }
 
 /* Pixel position of a console cell (the console starts 16 pixels in; cells are 8 x 16). */
@@ -76,8 +129,18 @@ static int cell_y(int row) { return ui_cell_y(row); }
 /* The Mii at a cell, on the screen's black; a word in its middle when there isn't one. */
 static void draw_face(const u8 *rec, int row, int col)
 {
+#ifdef GMU
+    int r = facework_draw(work, rec, expression, cell_x(col), cell_y(row));
+    owed = r == FACE_LATER;
+    owed_rec = rec;
+    owed_row = row;
+    owed_col = col;
+    if (r != FACE_NONE)
+        return;
+#else
     if (miiface_draw(rec, expression, cell_x(col), cell_y(row)))
         return;
+#endif
     const char *why = faces ? "(no picture)" : "(no faces)";
     int w = strlen(why);
     ui_color(C_WHITE, false);
@@ -86,20 +149,26 @@ static void draw_face(const u8 *rec, int row, int col)
 }
 
 #ifdef GMU
-/* The Wii U draws faces on the CPU, so the first look at each expression lagged. While nothing is pressed for a
- * moment, the likely next ones are drawn ahead, one a frame: the other expressions of the Mii shown, then its
- * neighbours'. */
-static void faces_ahead(const u8 *rec, const u8 *prev, const u8 *next, int *idle, u32 p)
+/* Shows the face once core 2 has drawn it. */
+static void face_poll(void)
 {
-    if (p || !faces) {
-        *idle = 0;
-        return;
+    if (owed)
+        draw_face(owed_rec, owed_row, owed_col);
+}
+
+/* Faces take the CPU a moment, so the likely next ones are drawn ahead on core 2: in a list the Miis beside this one
+ * first (moving on is more likely than another expression), then its other expressions. */
+static void faces_ahead(const u8 *rec, const u8 *prev, const u8 *next)
+{
+    const u8 *recs[MIIFACE_EXPRESSIONS + 2];
+    int ex[MIIFACE_EXPRESSIONS + 2], n = 0;
+    if (next) { recs[n] = next; ex[n++] = expression; }
+    if (prev) { recs[n] = prev; ex[n++] = expression; }
+    for (int k = 1; k < MIIFACE_EXPRESSIONS; k++) {
+        recs[n] = rec;
+        ex[n++] = (expression + k) % MIIFACE_EXPRESSIONS;
     }
-    if (++*idle < 20) return;               /* a third of a second: scrolling is never slowed */
-    for (int k = 1; k < MIIFACE_EXPRESSIONS; k++)
-        if (miiface_prepare(rec, (expression + k) % MIIFACE_EXPRESSIONS)) return;
-    if (next && miiface_prepare(next, expression)) return;
-    if (prev) miiface_prepare(prev, expression);
+    facework_ahead(work, recs, ex, n);
 }
 #endif
 
@@ -107,9 +176,28 @@ static void faces_ahead(const u8 *rec, const u8 *prev, const u8 *next, int *idle
 static void open_faces(void)
 {
     char err[256];
+#ifdef GMU
+    faces = wiiu ? ufaces_open(err, sizeof(err)) : miiface_open(err, sizeof(err));
+    work = !faces ? NULL : wiiu ? ufaces_work() : miiface_work();
+    owed = false;
+#else
     faces = miiface_open(err, sizeof(err));
+#endif
     if (!faces)
         ui_message("MII FACES", C_YELLOW, err);
+}
+
+static void close_faces(void)
+{
+#ifdef GMU
+    work = NULL;
+    owed = false;
+    if (wiiu) {
+        ufaces_close();
+        return;
+    }
+#endif
+    miiface_close();
 }
 
 /* Once a session: Dolphin's GPU kept a face to itself, so they all come out blank. */
@@ -128,22 +216,22 @@ static bool tell_dolphin(void)
 /* Name, creator, birthday, color, height and weight, a line each from (row, col). */
 static void draw_details(const u8 *r, const char *name, const char *creator, int row, int col, int width)
 {
-    unsigned f = r[0] << 8 | r[1];
-    unsigned month = f >> 10 & 15, day = f >> 5 & 31;
+    facts_t f;
+    facts(r, &f);
     char bday[24] = "not set";
-    if (month >= 1 && month <= 12 && day) snprintf(bday, sizeof(bday), "%s %u", MONTHS[month], day);
+    if (f.month >= 1 && f.month <= 12 && f.day) snprintf(bday, sizeof(bday), "%s %u", MONTHS[f.month], f.day);
     ui_color(C_WHITE, true);
     ui_field(row, col, width, "%s", name);
     ui_reset();
     ui_color(C_WHITE, false);
     ui_field(row + 1, col, width, "by %s", creator[0] ? creator : "(no creator)");
-    ui_field(row + 2, col, width, "Gender    %s", f >> 14 & 1 ? "Female" : "Male");
+    ui_field(row + 2, col, width, "Gender    %s", f.female ? "Female" : "Male");
     ui_field(row + 3, col, width, "Birthday  %s", bday);
-    ui_field(row + 4, col, width, "Color     %s", COLOR_NAMES[fav_color(r)]);
-    ui_field(row + 5, col, width, "Height    %u / 127", r[0x16] & 0x7F);
-    ui_field(row + 6, col, width, "Weight    %u / 127", r[0x17] & 0x7F);
-    ui_field(row + 7, col, width, "Favorite  %s", f & 1 ? "Yes" : "No");
-    ui_field(row + 8, col, width, "Mii ID    %02X%02X%02X%02X", r[0x18], r[0x19], r[0x1A], r[0x1B]);
+    ui_field(row + 4, col, width, "Color     %s", COLOR_NAMES[f.color]);
+    ui_field(row + 5, col, width, "Height    %u / 127", f.height);
+    ui_field(row + 6, col, width, "Weight    %u / 127", f.weight);
+    ui_field(row + 7, col, width, "Favorite  %s", f.favorite ? "Yes" : "No");
+    ui_field(row + 8, col, width, "Mii ID    %02X%02X%02X%02X", f.id[0], f.id[1], f.id[2], f.id[3]);
     ui_reset();
 }
 
@@ -210,21 +298,34 @@ static void utf16_name(const u8 *be, char *out, size_t sz, bool for_file)
     out[o] = '\0';
 }
 
-/* One more Mii in the list, from its 74 bytes. */
-static void add(const u8 *r, int slot)
+/* One more Mii in the list: a record of size bytes, its name and creator at those offsets. */
+static void add_rec(const u8 *r, int size, int name_at, int creator_at, int slot)
 {
     mii_t *m = &miis[nmiis++];
-    memcpy(m->data, r, MII_SIZE);
+    memcpy(m->data, r, size);
     m->slot = slot;
-    utf16_name(r + 0x02, m->name, sizeof(m->name), false);
-    utf16_name(r + 0x02, m->file, sizeof(m->file), true);
-    utf16_name(r + 0x36, m->creator, sizeof(m->creator), false);
+    facts_t f;
+    facts(r, &f);
+    m->female = f.female;
+    utf16_name(r + name_at, m->name, sizeof(m->name), false);
+    utf16_name(r + name_at, m->file, sizeof(m->file), true);
+    utf16_name(r + creator_at, m->creator, sizeof(m->creator), false);
     ui_ascii(m->name, sizeof(m->name), m->name);
     ui_ascii(m->creator, sizeof(m->creator), m->creator);
     if (!m->file[0])
         snprintf(m->file, sizeof(m->file), "Mii %03d", slot + 1);
+    size_t o = 0;
+    for (const u8 *c = (const u8 *)m->file; *c && o + 1 < sizeof(m->ascii); c++)
+        if (*c < 0x80 || *c >= 0xC0) m->ascii[o++] = *c < 0x80 ? *c : '_';   /* a character, not its tail bytes */
+    m->ascii[o] = '\0';
     if (!m->name[0])
         snprintf(m->name, sizeof(m->name), "(no name)");
+}
+
+/* A Wii Mii, from its 74 bytes. */
+static void add(const u8 *r, int slot)
+{
+    add_rec(r, MII_SIZE, 0x02, 0x36, slot);
 }
 
 static bool load(const char *path)
@@ -283,6 +384,50 @@ static bool load_parade(const char *path)
     free(file);
     return miis != NULL;
 }
+
+#ifdef GMU
+/* The Wii U's own Miis, from Mii Maker's save. Only read. */
+static bool load_wiiu(void)
+{
+    const char *path = NULL;
+    for (int i = 0; i < 3 && !path; i++)
+        if (vfs_exists(FFL_PATHS[i])) path = FFL_PATHS[i];
+    nmiis = 0;
+    u8 *db = path ? malloc(FFL_FILE_SIZE) : NULL;
+    vfs_file f;
+    bool ok = db && vfs_open_read(&f, path);
+    if (ok) {
+        ok = vfs_read(&f, db, FFL_FILE_SIZE) == FFL_FILE_SIZE;
+        vfs_close(&f);
+    }
+    ok = ok && !memcmp(db, "FFOC", 4);
+    miis = ok ? calloc(FFL_SLOTS, sizeof(*miis)) : NULL;
+    for (int i = 0; miis && i < FFL_SLOTS; i++) {
+        const u8 *r = db + 8 + i * REC_MAX;
+        static const u8 zero[10];
+        if (memcmp(r + 0x0C, zero, sizeof(zero)))     /* no CreateID: an empty slot */
+            add_rec(r, REC_MAX, 0x1A, 0x48, i);
+    }
+    free(db);
+    return miis != NULL;
+}
+
+/* A Wii U Mii as a .ffsd: the record little-endian, as PC Mii tools and QR codes have it, with its CRC. */
+static void to_ffsd(const u8 *rec, u8 out[MII3DS_SIZE])
+{
+    static const struct { int at, words; } runs[] = { { 0x18, 11 }, { 0x30, 12 }, { 0x48, 10 } };
+    memset(out, 0, MII3DS_SIZE);
+    memcpy(out, rec, REC_MAX);
+    for (int k = 0; k < 4; k++) out[k] = rec[3 - k];                 /* the first word is 32-bit */
+    for (int k = 0; k < 3; k++)
+        for (int i = 0; i < runs[k].words; i++) {
+            u8 *p = out + runs[k].at + 2 * i, t = p[0];
+            p[0] = p[1];
+            p[1] = t;
+        }
+    mii_ver3_crc(out);
+}
+#endif
 
 #ifndef GMU
 /* The ten slots of a Wii Remote's memory; err says why not. */
@@ -344,7 +489,7 @@ static void draw(const char *title, int cursor, int top, int rows, bool full)
             ui_color(C_BLACK, false);
         } else
             ui_color(C_WHITE, m->marked);
-        ui_field(3 + i, 0, list_w, " %s %c %-12s  %s%s", m->marked ? "[x]" : "[ ]", m->data[0] & 0x40 ? 'F' : 'M',
+        ui_field(3 + i, 0, list_w, " %s %c %-12s  %s%s", m->marked ? "[x]" : "[ ]", m->female ? 'F' : 'M',
                  m->name, m->creator[0] ? "by " : "", m->creator);
         ui_reset();
     }
@@ -381,13 +526,14 @@ static int pick_drive(void)
     return r < 0 ? -1 : devs[r];
 }
 
-/* "Name.miigx", or "Name (2).miigx" when that exists already. */
+/* "Name.miigx" (a Wii U Mii: .ffsd), or "Name (2).miigx" when that exists already. */
 static bool unique_path(char *out, size_t sz, const char *dir, const char *base)
 {
+    const char *ext = wiiu ? ".ffsd" : ".miigx";
     for (int i = 1; i < 1000; i++) {
         char name[96];
-        if (i == 1) snprintf(name, sizeof(name), "%s%s", base, MII_EXT);
-        else        snprintf(name, sizeof(name), "%s (%d)%s", base, i, MII_EXT);
+        if (i == 1) snprintf(name, sizeof(name), "%s%s", base, ext);
+        else        snprintf(name, sizeof(name), "%s (%d)%s", base, i, ext);
         if (!vfs_join(out, sz, dir, name))
             return false;
         if (!vfs_exists(out))
@@ -407,10 +553,24 @@ static void export(int dev, int only)
         if (only >= 0 ? i != only : !miis[i].marked)
             continue;
         total++;
+        const u8 *data = miis[i].data;
+        int len = MII_SIZE;
+#ifdef GMU
+        u8 ffsd[MII3DS_SIZE];
+        if (wiiu) {
+            to_ffsd(data, ffsd);
+            data = ffsd;
+            len = MII3DS_SIZE;
+        }
+#endif
         vfs_file f;
+        path[0] = '\0';
         bool good = unique_path(path, sizeof(path), dir, miis[i].file) && vfs_open_write(&f, path);
+        /* the Wii U's SD driver refuses some names FatFs takes; plain ASCII always works */
+        if (!good && strcmp(miis[i].file, miis[i].ascii))
+            good = unique_path(path, sizeof(path), dir, miis[i].ascii) && vfs_open_write(&f, path);
         if (good) {
-            good = vfs_write(&f, miis[i].data, MII_SIZE) == MII_SIZE;
+            good = vfs_write(&f, data, len) == len;
             good = vfs_close_checked(&f) && good;
             if (!good)
                 vfs_remove(path, false);
@@ -449,9 +609,18 @@ static void export(int dev, int only)
 static int mii_qr(const u8 *rec, u8 qr[qrcodegen_BUFFER_LEN_MAX])
 {
     static u8 tmp[qrcodegen_BUFFER_LEN_MAX];
-    mii m;
-    mii_unpack(rec, &m);
-    mii_qr_payload(&m, tmp);
+#ifdef GMU
+    if (wiiu) {                                     /* already a Ver3 Mii: only the byte order changes */
+        u8 v3[MII3DS_SIZE];
+        to_ffsd(rec, v3);
+        mii_qr_payload_ver3(v3, tmp);
+    } else
+#endif
+    {
+        mii m;
+        mii_unpack(rec, &m);
+        mii_qr_payload(&m, tmp);
+    }
     if (!qrcodegen_encodeBinary(tmp, MII3DS_QR_SIZE, qr, qrcodegen_Ecc_MEDIUM, qrcodegen_VERSION_MIN,
                                 qrcodegen_VERSION_MAX, qrcodegen_Mask_AUTO, true))
         return 0;
@@ -687,7 +856,7 @@ static bool load_src(int src, const char *path, int chan)
     int err = MII_OK;
 #ifdef GMU
     (void)chan;
-    bool ok = src == SRC_PARADE ? load_parade(path) : load(path);
+    bool ok = src == SRC_WIIU ? load_wiiu() : src == SRC_PARADE ? load_parade(path) : load(path);
 #else
     bool ok = src == SRC_PARADE ? load_parade(path) : src == SRC_REMOTE ? load_remote(chan, &err) : load(path);
 #endif
@@ -703,18 +872,22 @@ static bool load_src(int src, const char *path, int chan)
     return ok;
 }
 
-static void mii_list(int src, const char *path, int chan, const char *title)
+/* False when left with HOME. */
+static bool mii_list(int src, const char *path, int chan, const char *title)
 {
+    wiiu = src == SRC_WIIU;
     ui_splash(src == SRC_REMOTE ? "Reading the Wii Remote..." : "Reading the Mii database...");
     if (!load_src(src, path, chan)) {
         free(miis);
         miis = NULL;
-        if (src != SRC_REMOTE) {
+        if (src == SRC_WIIU)
+            ui_message(title, C_YELLOW, "Couldn't read Mii Maker's Miis (FFL_ODB.dat in its save on the MLC).");
+        else if (src != SRC_REMOTE) {
             char msg[VFS_PATH_MAX + 64];
             snprintf(msg, sizeof(msg), "Couldn't read the Mii database (%s).", path);
             ui_message(title, C_YELLOW, msg);
         }
-        return;
+        return true;
     }
 
     if (!nmiis) {
@@ -726,29 +899,34 @@ static void mii_list(int src, const char *path, int chan, const char *title)
                                     : src == SRC_PARADE && vwii ? "No Miis in the Mii Parade. The Wii U's Mii Channel "
                                                                   "doesn't have one unless it's restored with homebrew."
                                     : src == SRC_PARADE ? "No Miis in the Mii Parade."
+                                    : src == SRC_WIIU ? "There are no Miis in Mii Maker yet."
                                     : "There are no Miis in this database yet.");
-        return;
+        return true;
     }
 
     open_faces();
     bool nand = path && !strcmp(path, RFL_PATH);    /* the Wii's own database: it can be changed */
-    int cursor = 0, top = 0, rows = ui_rows() - 6, idle = 0;
-    bool full = true;
+    int cursor = 0, top = 0, rows = ui_rows() - 6;
+    bool full = true, home = false;
     u32 p = 0;
     for (;;) {
         if (cursor < top) top = cursor;
         if (cursor >= top + rows) top = cursor - rows + 1;
-        if (full || p)
+        if (full || p) {
             draw(title, cursor, top, rows, full);
+#ifdef GMU
+            faces_ahead(miis[cursor].data, cursor ? miis[cursor - 1].data : NULL,
+                        cursor + 1 < nmiis ? miis[cursor + 1].data : NULL);
+#endif
+        }
         full = tell_dolphin();
         if (full)
             continue;
+#ifdef GMU
+        face_poll();
+#endif
         UI_TEST_SHOT();
         p = input_pressed();
-#ifdef GMU
-        faces_ahead(miis[cursor].data, cursor ? miis[cursor - 1].data : NULL,
-                    cursor + 1 < nmiis ? miis[cursor + 1].data : NULL, &idle, p);
-#endif
         if (p & WPAD_BUTTON_UP)    cursor = cursor ? cursor - 1 : nmiis - 1;
         if (p & WPAD_BUTTON_DOWN)  cursor = (cursor + 1) % nmiis;
         if (p & WPAD_BUTTON_LEFT)  cursor = cursor > rows ? cursor - rows : 0;
@@ -778,13 +956,17 @@ static void mii_list(int src, const char *path, int chan, const char *title)
         }
         if (p & WPAD_BUTTON_2)
             expression = (expression + 1) % MIIFACE_EXPRESSIONS;
-        if (p & (WPAD_BUTTON_B | WPAD_BUTTON_HOME))
+        if (p & (WPAD_BUTTON_B | WPAD_BUTTON_HOME)) {
+            home = p & WPAD_BUTTON_HOME;
             break;
+        }
     }
 
-    miiface_close();
+    close_faces();
     free(miis);
     miis = NULL;
+    wiiu = false;
+    return !home;
 }
 
 /* Where the Miis come from: a database's plaza or parade, or a Wii Remote. False when left with HOME. */
@@ -812,12 +994,14 @@ static bool mii_sources(const char *path, bool remotes)
         if (r < 0) return r != UI_MENU_HOME;
         start = r;
         char title[32];
-        if (r == 0)      mii_list(SRC_PLAZA, path, 0, remotes ? "MIIS" : "MII DATABASE");
-        else if (r == 1) mii_list(SRC_PARADE, path, 0, "MII PARADE");
+        bool back;
+        if (r == 0)      back = mii_list(SRC_PLAZA, path, 0, remotes ? "MIIS" : "MII DATABASE");
+        else if (r == 1) back = mii_list(SRC_PARADE, path, 0, "MII PARADE");
         else {
             snprintf(title, sizeof(title), "WII REMOTE %d", r - 1);
-            mii_list(SRC_REMOTE, NULL, r - 2, title);
+            back = mii_list(SRC_REMOTE, NULL, r - 2, title);
         }
+        if (!back) return false;
         ui_clear();                      /* a message box ("...is empty") leaves its window behind otherwise */
     }
 }
@@ -853,6 +1037,15 @@ bool mii_export(void)
     return mii_sources(RFL_PATH, true);
 }
 
+#ifdef GMU
+bool mii_show(int which)
+{
+    if (which == MIIS_WIIU)     return mii_list(SRC_WIIU, NULL, 0, "WII U MIIS");
+    if (which == MIIS_VWII_PARADE) return mii_list(SRC_PARADE, RFL_PATH, 0, "VWII MII PARADE");
+    return mii_list(SRC_PLAZA, RFL_PATH, 0, "VWII MIIS");
+}
+#endif
+
 /* One Mii from a file: its face, large, and its details. */
 static bool mii_single(const char *path)
 {
@@ -869,10 +1062,10 @@ static bool mii_single(const char *path)
     ui_ascii(creator, sizeof(creator), creator);
     if (!name[0]) snprintf(name, sizeof(name), "(no name)");
 
+    wiiu = false;
     open_faces();
     bool full = true;
     u32 p = 0;
-    int idle = 0;
     for (;;) {
         int cols = ui_cols();
         if (full) {
@@ -888,21 +1081,24 @@ static bool mii_single(const char *path)
             ui_field(ui_rows() - 2, 1, cols - 2, "2 Face: %s   B Back", miiface_expression_name(expression));
             ui_reset();
             draw_face(rec, 3, 1);
+#ifdef GMU
+            faces_ahead(rec, NULL, NULL);
+#endif
         }
         full = tell_dolphin();
         if (full)
             continue;
+#ifdef GMU
+        face_poll();
+#endif
         UI_TEST_SHOT();
         p = input_pressed();
-#ifdef GMU
-        faces_ahead(rec, NULL, NULL, &idle, p);
-#endif
         if (p & WPAD_BUTTON_2)
             expression = (expression + 1) % MIIFACE_EXPRESSIONS;
         if (p & (WPAD_BUTTON_B | WPAD_BUTTON_HOME))
             break;
     }
-    miiface_close();
+    close_faces();
     return true;
 }
 

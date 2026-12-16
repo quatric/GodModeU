@@ -211,8 +211,6 @@ drive*. Plug the drive in, then *Remount drives*. A bus-powered drive may need a
   next 1, 5, 10, 20 or 50 contents, named `<title id>_split_<n>.wad`, in `GodModeU/wad-split/` on the SD card or a USB
   drive. They install on the vWii with GodModeWii or any WAD manager.
 * Export all vWii saves
-* **Export Wii U Miis** (HOME menu): pick Miis by name and save them as `<Name>.ffsd` in `/savemiis/` on the SD card or
-  a USB drive. The Mii database is only read.
 * **Save Wii U keys for GodModeWii** (HOME menu): writes this console's two WFS keys to `sd:/wfs/` so GodModeWii can
   read the Wii U drive from vWii. They are unique to your console, so keep them private.
 * NAND / MLC backup instructions in the HOME menu. See [NAND backup](#nand-backup).
@@ -250,11 +248,14 @@ drive*. Plug the drive in, then *Remount drives*. A bus-powered drive may need a
 The HOME menu has the FTP server, Wiiload and Remount drives up top, then the groups: titles and saves, console and
 Miis, tools, settings, and exit and power.
 
-* Miis: the vWii's Mii Channel plaza and its Mii Parade (the Miis it has met), with name, creator, gender, birthday,
-  favourite colour, height and weight, and each Mii's face and shoulders, drawn on the CPU (**2** changes the
-  expression). The face models come from the Wii Menu on the vWii NAND and the bodies from the Mii Channel; without
-  them, copy `RFL_Res.dat`, `maleBody.brres` and `femaleBody.brres` to `sd:/mii/`. **-** shows a Mii as a QR code of
-  its 74 bytes, or saves the QR code as a PNG
+* Miis: the vWii's Mii Channel plaza, its Mii Parade (the Miis it has met) and the Wii U's own Miis from Mii Maker,
+  each in the same list with name, creator, gender, birthday, favorite color, height and weight, and each Mii's
+  picture, drawn on the CPU (**2** changes the expression). vWii Miis get their face and shoulders: the face models come
+  from the Wii Menu on the vWii NAND and the bodies from the Mii Channel; without them, copy `RFL_Res.dat`,
+  `maleBody.brres` and `femaleBody.brres` to `sd:/mii/`. Wii U Miis get their head and hair, from the console's own
+  `FFLResHigh.dat`. **+** saves the marked Miis (or the highlighted one) in `/savemiis/` on the SD card or a USB drive,
+  vWii Miis as `<Name>.miigx` and Wii U Miis as `<Name>.ffsd`. **-** shows a Mii as a QR code a 3DS or Wii U can scan,
+  or saves the QR code as a PNG. The Mii databases are only read
 * Sketchpad
 * Voice memos
 * IR remote: TV, receiver and set-top box codes from the GamePad's IR window, on any controller's buttons, in named
@@ -506,7 +507,7 @@ people's work. Thank you!
   the idea of carrying a Mii as a QR code
 * [MiiKit](https://github.com/cmyksoda/MiiKit) (cmyksoda; public domain, CC0): the Mii database and Mii Parade reader
   (`source/rfl/rflkit.c`), and the Mii face and body models (`rfldraw.c`, `rflbody.c`), drawn here by a software
-  renderer after its GX setup (`rflsoft.c`)
+  renderer after its GX setup (`rflsoft.c`); its FFL renderer draws the Wii U's Miis (`source/miikit/ffl`)
 * [mobipeg](https://github.com/quatric/mobipeg) (quatric): the audio and texture formats, and the AJPG / ODH codec
 * [nanddumper](https://github.com/GaryOderNichts/nanddumper) (GaryOderNichts) and
   [wiiu.hacks.guide](https://wiiu.hacks.guide/): the NAND backup steps
