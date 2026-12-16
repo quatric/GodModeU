@@ -254,6 +254,19 @@ extern "C" int pmsoft_open(const char *preset_dir, int w, int h, char *err, size
     return pmsoft_open_ex(preset_dir, w, h, 32, 24, 0, err, errsz);
 }
 
+extern "C" int pmsoft_resize(int w, int h)
+{
+    if (!g_pm || w < 16 || h < 16 || w > g_fbw || h > g_fbh) return -1;
+    unsigned char *rgb = (unsigned char *)std::realloc(g_rgb, (size_t)w * h * 3);
+    if (!rgb) return -1;
+    g_rgb = rgb;
+    std::memset(g_rgb, 0, (size_t)w * h * 3);
+    g_w = w;
+    g_h = h;
+    g_pm->projectM_resetGL(w, h);
+    return 0;
+}
+
 extern "C" void pmsoft_pcm(const short *stereo, int frames)
 {
     int i;

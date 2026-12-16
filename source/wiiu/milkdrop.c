@@ -67,7 +67,12 @@ static int worker(int argc, void *argv)
         job = false;
         OSUnlockMutex(&mtx);
 
-        if (w != open_w || h != open_h) {   /* a new size (full screen): projectM starts again at it */
+        /* a new size (full screen): projectM goes on at it; opening it afresh each time ran the Wii out of memory */
+        if ((w != open_w || h != open_h) && open_w && !failed && pmsoft_resize(w, h) == 0) {
+            open_w = w;
+            open_h = h;
+        }
+        if (w != open_w || h != open_h) {   /* the first time, or too big for the engine as it is */
             char err[128] = "";
             int keep = open_w && !failed ? pmsoft_preset_index() : -1;
             pmsoft_close();
