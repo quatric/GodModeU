@@ -25,9 +25,16 @@ void miiface_close(void);
 bool miiface_draw(const u8 *rec, int expression, int x, int y);
 
 #ifdef GMU
+#include "miikit/miidraw.h"
+
 /* The Wii U draws them on core 2, so miiface_draw shows black until one is ready: the lists use this instead
  * (facework.h), NULL without face models. */
 struct facework *miiface_work(void);
+
+/* The Mii Channel's bodies, for the Wii U's Miis too: each open needs a close. NULL without them. */
+bool miiface_bodies_open(void);
+void miiface_bodies_close(void);
+const mii_body *miiface_body(bool female);
 #endif
 
 /* "Normal", "Smile", ... */

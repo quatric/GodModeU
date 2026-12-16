@@ -30,6 +30,7 @@
 static mii_res res;
 static mii_body male, female;
 static bool have_res, have_bodies;
+static int body_users;                  /* the vWii faces and the Wii U ones share the bodies */
 static facework *work;
 
 static const char *const EXPRESSIONS[MIIFACE_EXPRESSIONS] = {
@@ -277,15 +278,37 @@ bool miiface_open(char *err, size_t errsz)
     int sd = nand < 0 ? load_res("sd") : MII_OK;
     have_res = sd == MII_OK;
     /* without the Mii Channel's bodies, MiiKit builds a plainer one of its own */
+    if (have_res) miiface_bodies_open();
+    if (!have_res)
+        snprintf(err, errsz, "Couldn't read the Mii face models (RFL_Res.dat) from the vWii's Wii Menu "
+                 "(error %d) or from " MII_RES_PATH " (error %d), so the Miis are shown without pictures.", nand, sd);
+    return have_res;
+}
+
+bool miiface_bodies_open(void)
+{
+    if (body_users++) return have_bodies;
     have_bodies = bodies_from_nand();
     if (!have_bodies && body_from_sd(&male, MII_BODY_MALE_PATH)) {
         have_bodies = body_from_sd(&female, MII_BODY_FEMALE_PATH);
         if (!have_bodies) mii_body_free(&male);
     }
-    if (!have_res)
-        snprintf(err, errsz, "Couldn't read the Mii face models (RFL_Res.dat) from the vWii's Wii Menu "
-                 "(error %d) or from " MII_RES_PATH " (error %d), so the Miis are shown without pictures.", nand, sd);
-    return have_res;
+    return have_bodies;
+}
+
+void miiface_bodies_close(void)
+{
+    if (!body_users || --body_users) return;
+    if (have_bodies) {
+        mii_body_free(&male);
+        mii_body_free(&female);
+    }
+    have_bodies = false;
+}
+
+const mii_body *miiface_body(bool is_female)
+{
+    return !have_bodies ? NULL : is_female ? &female : &male;
 }
 
 static u32 *render(const u8 *rec, int expression);
@@ -300,12 +323,11 @@ void miiface_close(void)
 {
     facework_free(work);                            /* first: it may be drawing with the models */
     work = NULL;
-    if (have_res) mii_res_free(&res);
-    if (have_bodies) {
-        mii_body_free(&male);
-        mii_body_free(&female);
+    if (have_res) {
+        mii_res_free(&res);
+        miiface_bodies_close();
     }
-    have_res = have_bodies = false;
+    have_res = false;
 }
 
 /* ---- Drawing ----------------------------------------------------------------------------- */
