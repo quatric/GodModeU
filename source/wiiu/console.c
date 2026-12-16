@@ -114,7 +114,8 @@ static void newline(void)
 
 void con_clear(void)
 {
-    for (int r = 0; r < rows; r++) clear_cells(r, 0, cols);
+    /* out to the edges, past the margins: a viewer that drew there would leave strips beside the text */
+    screen_clear(bg_word());
     cx = cy = 0;
 }
 
