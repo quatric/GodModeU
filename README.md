@@ -219,7 +219,7 @@ drive*. Plug the drive in, then *Remount drives*. A bus-powered drive may need a
 
 ### Network
 
-* **FTP server**, read-only or read / write, with a random password, and an FTP install server that unpacks `.zip`,
+* **FTP server**, read-only or read / write, and an FTP install server that unpacks `.zip`,
   `.7z` and `.rar` uploads. See [FTP server](#ftp-server).
 * **Wiiload:** `.rpx` / `.wuhb` homebrew sent over the network is installed to `wiiu/apps/` on the SD card or a USB
   drive. See [Installing with Wiiload](#installing-with-wiiload).
@@ -369,12 +369,11 @@ the one its TV remote uses.
 
 ## FTP server
 
-HOME menu → *FTP server* → *Read-only* or *Read/write* shows the address, the user name (`godmode`) and a random
-password. Connect with any FTP client. Every drive appears as a folder (`/sd`, `/usb1`, `/mlc`, `/nand`, `/slc`...).
+HOME menu → *FTP server* → *Read-only* or *Read/write* shows the address. Connect with any FTP client, with any user
+name and password (or none). Every drive appears as a folder (`/sd`, `/usb1`, `/mlc`, `/nand`, `/slc`...).
 
 * It listens on port 21, or **2121** if Aroma's ftpiiu already uses 21.
-* Login is required by default, with a new random password each run. The status screen can switch to open login for a
-  trusted network. Failed logins are slowed down, and a burst of them locks the server for a minute.
+* There is no login: any user name and password is accepted, so use it on a trusted network only.
 * Local network only: connections from outside private / link-local ranges are refused.
 * Read-only by default. Changing MLC or the NANDs still needs the Konami code on the console.
 * Uploads go to a temporary name and only replace the target when complete.
