@@ -1,3 +1,4 @@
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -223,8 +224,53 @@ static const char *fold(u32 cp, char *one)
                                 "SsTtTtTtUuUuUuUu"
                                 "UuUuWwYyYZzZzZzs";
 
+    /* Greek and the symbols the font (code page 437) has a glyph for: that byte */
+    static const struct { u16 cp; char b; } cp437[] = {
+        { 0x393, '\xE2' }, { 0x398, '\xE9' }, { 0x3A3, '\xE4' }, { 0x3A6, '\xE8' }, { 0x3A9, '\xEA' },
+        { 0x3B1, '\xE0' }, { 0x3B2, '\xE1' }, { 0x3B4, '\xEB' }, { 0x3B5, '\xEE' }, { 0x3BC, '\xE6' },
+        { 0x3C0, '\xE3' }, { 0x3C3, '\xE5' }, { 0x3C4, '\xE7' }, { 0x3C6, '\xED' }, { 0xB5, '\xE6' },
+        { 0xA1, '\xAD' }, { 0xA2, '\x9B' }, { 0xA3, '\x9C' }, { 0xA5, '\x9D' }, { 0xAA, '\xA6' },
+        { 0xAB, '\xAE' }, { 0xAC, '\xAA' }, { 0xB0, '\xF8' }, { 0xB1, '\xF1' }, { 0xB2, '\xFD' },
+        { 0xB7, '\xFA' }, { 0xBA, '\xA7' }, { 0xBB, '\xAF' }, { 0xBC, '\xAC' }, { 0xBD, '\xAB' },
+        { 0xBF, '\xA8' }, { 0x2219, '\xF9' }, { 0x221A, '\xFB' }, { 0x221E, '\xEC' }, { 0x2229, '\xEF' },
+        { 0x2261, '\xF0' }, { 0x2248, '\xF7' }, { 0x2264, '\xF3' }, { 0x2265, '\xF2' }, { 0x25A0, '\xFE' },
+        { 0x263A, '\x01' }, { 0x263B, '\x02' }, { 0x2665, '\x03' }, { 0x2666, '\x04' }, { 0x2663, '\x05' },
+        { 0x2660, '\x06' }, { 0x266A, '\x0E' }, { 0x266B, '\x0E' }, { 0x263C, '\x0F' },
+    };
+    for (size_t i = 0; i < sizeof(cp437) / sizeof(cp437[0]); i++)
+        if (cp437[i].cp == cp) {
+            one[0] = cp437[i].b;
+            one[1] = '\0';
+            return one;
+        }
+    /* the rest of Greek and Cyrillic in Latin letters, at most two (the text is folded in place) */
+    static const char *const greek[] = {
+        "A", "B", "G", "D", "E", "Z", "H", "Th", "I", "K", "L", "M", "N", "X", "O", "P", "R", "?", "S", "T", "Y",
+        "F", "Ch", "Ps", "O",
+    };
+    static const char *const cyrillic[] = {
+        "A", "B", "V", "G", "D", "E", "Zh", "Z", "I", "Y", "K", "L", "M", "N", "O", "P", "R", "S", "T", "U", "F",
+        "Kh", "Ts", "Ch", "Sh", "Sh", "\"", "Y", "'", "E", "Yu", "Ya",
+    };
+    static char low[3];
+    const char *t = NULL;
+    bool lower = false;
+    if (cp == 0x3C2) t = "s";                   /* the final sigma, where the capitals have none */
+    else if (cp >= 0x391 && cp <= 0x3A9) t = greek[cp - 0x391];
+    else if (cp >= 0x3B1 && cp <= 0x3C9) t = greek[cp - 0x3B1], lower = true;
+    else if (cp >= 0x410 && cp <= 0x42F) t = cyrillic[cp - 0x410];
+    else if (cp >= 0x430 && cp <= 0x44F) t = cyrillic[cp - 0x430], lower = true;
+    else if (cp == 0x401 || cp == 0x451) t = "E", lower = cp == 0x451;
+    if (t) {
+        if (!lower) return t;
+        snprintf(low, sizeof(low), "%s", t);
+        for (char *c = low; *c; c++) *c = (char)tolower((unsigned char)*c);
+        return low;
+    }
+
     switch (cp) {
     case 0xA0: return " ";
+    case 0x2605: case 0x2606: return "*";       /* the Mii keyboard's stars */
     case 0xC6: return "AE";
     case 0xDE: return "Th";
     case 0xDF: return "ss";
@@ -254,6 +300,7 @@ void ui_ascii(char *dst, size_t n, const char *src)
     while (*s && k + 1 < n) {
         char one[2] = { (char)*s, '\0' };
         const char *out = one;
+        const u8 *lead = s;
         u32 cp = *s++;
         if (cp >= 0x80) {
             int more = cp >= 0xF0 ? 3 : cp >= 0xE0 ? 2 : cp >= 0xC0 ? 1 : 0;
@@ -261,7 +308,9 @@ void ui_ascii(char *dst, size_t n, const char *src)
             cp &= 0x3F >> more;
             for (; more && (*s & 0xC0) == 0x80; more--)
                 cp = cp << 6 | (*s++ & 0x3F);
-            out = bad || more ? "?" : fold(cp, one);
+            /* not UTF-8: a font byte fold() already gave (folding twice keeps it), or a zip's code page 437 name */
+            if (bad || more) s = lead + 1;
+            else out = fold(cp, one);
         }
         for (; *out && k + 1 < n; out++)
             dst[k++] = *out;
