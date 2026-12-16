@@ -8,9 +8,8 @@
 # make HOST=1      builds lib/libpm4-host.a (projectM and its parts only, no gx2gl) with the system's gcc, to
 #                  check the projectM part builds.
 #
-# presets/ holds the presets built in: 150 picked at random from the Cream of the Crop pack, 15 from each
-# folder, all with shaders. tools/pack-presets.py packs them into presets.bin, committed so the build needs no
-# Python. projectm/generated/ holds the files projectM's CMake would generate, and
+# The presets built in are libpmsoft's: the 547 that WiiJukebox ships (../libpmsoft/presets/README.md), packed
+# into ../libpmsoft/presets.bin. projectm/generated/ holds the files projectM's CMake would generate, and
 # gx2gl/generated/gx2gl_proc_table.inc the one gx2gl's would (tools/gen-proc-table.py).
 
 ifeq ($(HOST),)
@@ -119,10 +118,10 @@ $(OBJDIR)/pm4.o: pm4.cpp include/pm4.h
 	$(CXX) $(OPT) $(ARCH) -std=gnu++17 -Wall -Iinclude -Igx2gl/include $(PMDEFS) -I$(PM)/generated -I$(PM)/api/include \
 		-c $< -o $@
 
-# presets.bin holds the built-in presets; regenerate it with tools/pack-presets.py after changing presets/.
-$(OBJDIR)/presets_blob.o: presets_blob.c presets.bin
+PRESETS_BIN := $(abspath ../libpmsoft/presets.bin)
+$(OBJDIR)/presets_blob.o: presets_blob.c $(PRESETS_BIN)
 	@mkdir -p $(dir $@)
-	$(CC) $(OPT) $(ARCH) -DPRESETS_BIN='"$(CURDIR)/presets.bin"' -c $< -o $@
+	$(CC) $(OPT) $(ARCH) -DPRESETS_BIN='"$(PRESETS_BIN)"' -c $< -o $@
 
 $(CAFEGLSL)/include/cafeglsl/CafeGLSLCompiler.h:
 	$(error "CafeGLSL is missing: run scripts/fetch_cafeglsl.sh")

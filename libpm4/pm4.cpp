@@ -77,21 +77,23 @@ state_t S;
 
 double ms_since(OSTime t) { return (double)OSTicksToMicroseconds(OSGetSystemTime() - t) / 1000.0; }
 
-uint32_t rd32(const unsigned char *p) { return p[0] | (p[1] << 8) | (p[2] << 16) | ((uint32_t)p[3] << 24); }
+uint32_t rd32(const unsigned char *p) { return ((uint32_t)p[0] << 24) | (p[1] << 16) | (p[2] << 8) | p[3]; }
 
+/* libpmsoft's presets.bin (its tools/pack-presets.py has the format) */
 bool parse_presets()
 {
     const unsigned char *p = pm4_presets_bin, *end = pm4_presets_bin_end;
-    if (end - p < 8 || memcmp(p, "PM4P", 4) != 0) return false;
+    if (end - p < 8 || memcmp(p, "PMB1", 4) != 0) return false;
     uint32_t n = rd32(p + 4);
     p += 8;
     S.presets.clear();
     for (uint32_t i = 0; i < n; i++) {
         if (end - p < 2) return false;
-        uint32_t nl = p[0] | (p[1] << 8);
+        uint32_t nl = (p[0] << 8) | p[1];
         p += 2;
         if ((uint32_t)(end - p) < nl + 4) return false;
         std::string name((const char *)p, nl);
+        if (name.size() > 5 && name.compare(name.size() - 5, 5, ".milk") == 0) name.resize(name.size() - 5);
         p += nl;
         uint32_t dl = rd32(p);
         p += 4;

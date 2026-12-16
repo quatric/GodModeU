@@ -1,5 +1,5 @@
 /*
- * presets_blob.c - embeds presets.bin (made by tools/pack-presets.py from presets/) in libpm4.
+ * presets_blob.c - embeds libpmsoft's presets.bin (made by its tools/pack-presets.py) in libpm4.
  * Public domain (this file only). PRESETS_BIN is the file's absolute path, set by the Makefile.
  */
 __asm__(

@@ -11,7 +11,7 @@ This is on the `dev/jaxi-projectm4` branch only. It tries the modern projectM, w
 | `cafeglsl/` (downloaded) | CafeGLSL 1.0.0-rc1 | MIT (built on Mesa) | Compiles GLSL to GX2 shaders on the console; `scripts/fetch_cafeglsl.sh` fetches the prebuilt release and checks its SHA-256 |
 | `shim/` | | GPL 3 (GodModeU) | Stand-ins for the few libwhb calls gx2gl makes, so it draws into projectM's own off-screen buffer instead of the screen, and an empty `dlfcn.h` |
 | `pm4.cpp`, `include/pm4.h` | | GPL 3 (GodModeU) | The small C API the music player uses: open, frame (draw and read back RGBA), skip, status, close |
-| `presets/`, `presets.bin` | Cream of the Crop | see `presets/LICENSE.md` | 150 presets with shaders, 15 picked at random from each of ten folders; `tools/pack-presets.py` packs them into `presets.bin` |
+| `../libpmsoft/presets.bin` | WiiJukebox's set | see `../libpmsoft/presets/README.md` | The 547 presets WiiJukebox ships (MilkDrop 1 presets from WiiRadio and projectM 2.0.1, minus the ones a tour on a real Wii dropped), the same pack libpmsoft builds in |
 
 Changes to projectM itself: `Logging.hpp/.cpp` drop `thread_local` on the Wii U (an RPX can't hold thread-local data), and stb_image is built with `STBI_NO_THREAD_LOCALS` for the same reason.
 
@@ -27,7 +27,7 @@ A new preset comes every 30 seconds, or with button 2. The status line shows the
 
 - Shaders compile when a preset loads, so the player may pause for a moment at each switch.
 - The picture might come out upside down; GX2 and OpenGL count rows from opposite ends, and this has not been seen on hardware yet.
-- All 150 presets load and draw under Mesa on a PC (the same GLSL front end CafeGLSL uses), so most failures on the console would be in gx2gl or CafeGLSL.
+- All 547 presets load and draw under Mesa on a PC, so most failures on the console would be in gx2gl or CafeGLSL. They are MilkDrop 1 presets: none brings warp or composite shaders of its own, so projectM draws them all with its built-in ones.
 
 ## Building
 

@@ -1,7 +1,7 @@
 /*
  * The music player's MilkDrop visualizer, projectM 4 experiment (branch dev/jaxi-projectm4): projectM 4.2 with
  * the presets' own shaders, drawn on the GPU through gx2gl (OpenGL 3.3 on GX2) with CafeGLSL compiling the
- * shaders on the console. The presets are a random 150 from the Cream of the Crop pack, built into libpm4.
+ * shaders on the console. The presets are the 547 WiiJukebox ships, the same pack libpmsoft builds in.
  *
  * GX2 calls have to come from the thread that started GX2, so unlike libpmsoft (its own thread on core 2) this
  * draws in the player's own loop, with the present thread held for that long. A slow preset slows the player
