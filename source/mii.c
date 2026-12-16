@@ -85,6 +85,24 @@ static void draw_face(const u8 *rec, int row, int col)
     ui_reset();
 }
 
+#ifdef GMU
+/* The Wii U draws faces on the CPU, so the first look at each expression lagged. While nothing is pressed for a
+ * moment, the likely next ones are drawn ahead, one a frame: the other expressions of the Mii shown, then its
+ * neighbours'. */
+static void faces_ahead(const u8 *rec, const u8 *prev, const u8 *next, int *idle, u32 p)
+{
+    if (p || !faces) {
+        *idle = 0;
+        return;
+    }
+    if (++*idle < 20) return;               /* a third of a second: scrolling is never slowed */
+    for (int k = 1; k < MIIFACE_EXPRESSIONS; k++)
+        if (miiface_prepare(rec, (expression + k) % MIIFACE_EXPRESSIONS)) return;
+    if (next && miiface_prepare(next, expression)) return;
+    if (prev) miiface_prepare(prev, expression);
+}
+#endif
+
 /* The face models, or a message saying why there are none. */
 static void open_faces(void)
 {
@@ -714,7 +732,7 @@ static void mii_list(int src, const char *path, int chan, const char *title)
 
     open_faces();
     bool nand = path && !strcmp(path, RFL_PATH);    /* the Wii's own database: it can be changed */
-    int cursor = 0, top = 0, rows = ui_rows() - 6;
+    int cursor = 0, top = 0, rows = ui_rows() - 6, idle = 0;
     bool full = true;
     u32 p = 0;
     for (;;) {
@@ -727,6 +745,10 @@ static void mii_list(int src, const char *path, int chan, const char *title)
             continue;
         UI_TEST_SHOT();
         p = input_pressed();
+#ifdef GMU
+        faces_ahead(miis[cursor].data, cursor ? miis[cursor - 1].data : NULL,
+                    cursor + 1 < nmiis ? miis[cursor + 1].data : NULL, &idle, p);
+#endif
         if (p & WPAD_BUTTON_UP)    cursor = cursor ? cursor - 1 : nmiis - 1;
         if (p & WPAD_BUTTON_DOWN)  cursor = (cursor + 1) % nmiis;
         if (p & WPAD_BUTTON_LEFT)  cursor = cursor > rows ? cursor - rows : 0;
@@ -850,6 +872,7 @@ static bool mii_single(const char *path)
     open_faces();
     bool full = true;
     u32 p = 0;
+    int idle = 0;
     for (;;) {
         int cols = ui_cols();
         if (full) {
@@ -871,6 +894,9 @@ static bool mii_single(const char *path)
             continue;
         UI_TEST_SHOT();
         p = input_pressed();
+#ifdef GMU
+        faces_ahead(rec, NULL, NULL, &idle, p);
+#endif
         if (p & WPAD_BUTTON_2)
             expression = (expression + 1) % MIIFACE_EXPRESSIONS;
         if (p & (WPAD_BUTTON_B | WPAD_BUTTON_HOME))

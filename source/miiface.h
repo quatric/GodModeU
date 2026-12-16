@@ -24,6 +24,10 @@ void miiface_close(void);
  * black. */
 bool miiface_draw(const u8 *rec, int expression, int x, int y);
 
+/* Draws that picture ahead into the kept ones without showing it (the Wii U draws them on the CPU, which takes a
+ * moment): true when it had to be drawn, false when it was there already or can't be. */
+bool miiface_prepare(const u8 *rec, int expression);
+
 /* "Normal", "Smile", ... */
 const char *miiface_expression_name(int expression);
 
