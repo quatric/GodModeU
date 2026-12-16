@@ -237,18 +237,32 @@ void up_test()
     typedef void (*scissor_fn)(int, int, int, int);
     typedef void (*clear_color_fn)(float, float, float, float);
     typedef void (*clear_fn)(unsigned);
+    typedef void (*get_floats_fn)(unsigned, float *);
+    typedef void (*get_ints_fn)(unsigned, int *);
+    typedef unsigned char (*is_enabled_fn)(unsigned);
+    static get_floats_fn get_floats = (get_floats_fn)GX2GL_GetProcAddress("glGetFloatv");
+    static get_ints_fn get_ints = (get_ints_fn)GX2GL_GetProcAddress("glGetIntegerv");
+    static is_enabled_fn is_enabled = (is_enabled_fn)GX2GL_GetProcAddress("glIsEnabled");
     static enable_fn enable = (enable_fn)GX2GL_GetProcAddress("glEnable");
     static enable_fn disable = (enable_fn)GX2GL_GetProcAddress("glDisable");
     static scissor_fn scissor = (scissor_fn)GX2GL_GetProcAddress("glScissor");
     static clear_color_fn clear_color = (clear_color_fn)GX2GL_GetProcAddress("glClearColor");
     static clear_fn clear = (clear_fn)GX2GL_GetProcAddress("glClear");
-    if (!enable || !disable || !scissor || !clear_color || !clear) return;
-    const unsigned scissor_test = 0x0C11, color_buffer_bit = 0x4000;
+    if (!enable || !disable || !scissor || !clear_color || !clear || !get_floats || !get_ints || !is_enabled) return;
+    const unsigned scissor_test = 0x0C11, scissor_box = 0x0C10, clear_value = 0x0C22, color_buffer_bit = 0x4000;
+    /* projectM's own state put back after: a red clear colour left behind turned the whole picture red */
+    float old_color[4];
+    int old_box[4];
+    get_floats(clear_value, old_color);
+    get_ints(scissor_box, old_box);
+    bool was_on = is_enabled(scissor_test);
     enable(scissor_test);
     scissor(0, 0, S.w, S.h / 4);        /* OpenGL's y = 0 is the bottom row */
     clear_color(1, 0, 0, 1);
     clear(color_buffer_bit);
-    disable(scissor_test);
+    clear_color(old_color[0], old_color[1], old_color[2], old_color[3]);
+    scissor(old_box[0], old_box[1], old_box[2], old_box[3]);
+    if (!was_on) disable(scissor_test);
 }
 
 /* the timings of the preset that is leaving, one line in the log */
