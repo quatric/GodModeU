@@ -270,6 +270,33 @@ void ui_ascii(char *dst, size_t n, const char *src)
         dst[k] = '\0';
 }
 
+/* The GamePad and the Pro Controller have Y and X where the Wii Remote has 1 and 2, so a key strip's "1 Loop"
+ * reads "Y/1 Loop", as the file browser's own hints do, when the line still fits. */
+static void hint_keys(char *buf, size_t cap, int width)
+{
+    int len = (int)strlen(buf), n = 0;
+    bool at[256] = { false };
+    for (int i = 0; i < len && i < 255; i++) {
+        bool start = i == 0 || (buf[i - 1] == ' ' && (i == 1 || buf[i - 2] == ' '));
+        if (start && (buf[i] == '1' || buf[i] == '2') && buf[i + 1] == ' ') {
+            at[i] = true;
+            n++;
+        }
+    }
+    if (!n || len + 2 * n > width || len + 2 * n >= (int)cap) return;
+    char out[256];
+    int o = 0;
+    for (int i = 0; i < len; i++) {
+        if (at[i]) {
+            out[o++] = buf[i] == '1' ? 'Y' : 'X';
+            out[o++] = '/';
+        }
+        out[o++] = buf[i];
+    }
+    out[o] = 0;
+    memcpy(buf, out, (size_t)o + 1);
+}
+
 void ui_field(int row, int col, int width, const char *fmt, ...)
 {
     char buf[256];
@@ -278,6 +305,7 @@ void ui_field(int row, int col, int width, const char *fmt, ...)
     vsnprintf(buf, sizeof(buf), fmt, ap);
     va_end(ap);
     ui_ascii(buf, sizeof(buf), buf);
+    if (row >= g_rows - 2 && col <= 1) hint_keys(buf, sizeof(buf), width);
 
     if (width < 0)
         width = 0;
@@ -1021,6 +1049,8 @@ static u32 key_button(const char *s, int n)
     if (n == 1 && s[0] == '+') return WPAD_BUTTON_PLUS;
     if (n == 1 && s[0] == '-') return WPAD_BUTTON_MINUS;
     if (n == 4 && !strncmp(s, "HOME", 4)) return WPAD_BUTTON_HOME;
+    /* "Y/1", "X/2", "R/+", "L/-"; not "+/- Zoom", which is two keys */
+    if (n == 3 && s[1] == '/' && s[0] >= 'A' && s[0] <= 'Z') return key_button(s + 2, 1);
     return 0;
 }
 
