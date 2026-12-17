@@ -232,6 +232,7 @@ static void read_materials(wlayout_t *l, const rd_t *r, uint32_t sec, uint32_t e
         uint32_t fl = r32(r, at + 0x24), p = at + 0x28;
         int ntex = fl & 3, nsrt = (fl >> 2) & 3;
         for (int k = 0; k < ntex; k++, p += 4) {
+            if (p + 4 > end) break;
             if (k) continue;
             int ti = r16(r, p);
             m->tex = tex_of && ti < ntex_names ? tex_of[ti] : -1;

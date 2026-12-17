@@ -765,7 +765,7 @@ static int parse_nut(const uint8_t *b, uint32_t n, wtex_add_fn add, void *ctx)
         const uint8_t *h = b + hp;
         uint32_t total = b32(h), dsz = b32(h + 8);
         unsigned hsz = b16(h + 0xC), fmt = h[0x13], w = b16(h + 0x14), hh = b16(h + 0x16);
-        if (hsz < 0x30 || !w || !hh) break;
+        if (hsz < 0x30 || (uint64_t)hp + hsz > n || !w || !hh) break;
         uint32_t at = ver >= 0x200 ? dp : hp + hsz;
         if (ver < 0x200 && !dsz) dsz = total > hsz ? total - hsz : 0;
         if ((uint64_t)at + dsz > n) break;
@@ -853,12 +853,14 @@ static int parse_dds(const uint8_t *b, uint32_t n, const char *name, wtex_add_fn
     } else if ((pff & 0x40) && (bits == 32 || bits == 24)) {
         int rs = mask_shift(l32(b + 92)), gs = mask_shift(l32(b + 96)), bs = mask_shift(l32(b + 100)),
             as = (pff & 1) ? mask_shift(l32(b + 104)) : -1;
-        if (rs >= 0 && gs >= 0 && bs >= 0 && !(rs % 8) && !(gs % 8) && !(bs % 8)) {
-            t->lin_bpp = bits / 8;
+        int bpp = (int)(bits / 8);
+        if (rs >= 0 && gs >= 0 && bs >= 0 && !(rs % 8) && !(gs % 8) && !(bs % 8)
+            && rs / 8 < bpp && gs / 8 < bpp && bs / 8 < bpp) {
+            t->lin_bpp = bpp;
             t->chan[0] = rs / 8;
             t->chan[1] = gs / 8;
             t->chan[2] = bs / 8;
-            t->chan[3] = as >= 0 && !(as % 8) ? as / 8 : -1;
+            t->chan[3] = as >= 0 && !(as % 8) && as / 8 < bpp ? as / 8 : -1;
         }
     } else if ((pff & 0x40) && bits == 16 && l32(b + 92) == 0xF800) {
         t->lin_bpp = 2;

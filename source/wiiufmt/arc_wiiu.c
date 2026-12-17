@@ -291,7 +291,10 @@ typedef struct {
     bool le;
 } blk_t;
 
-static bool in(const blk_t *k, const uint8_t *p, uint32_t n) { return p >= k->b && p + n <= k->b + k->len; }
+static bool in(const blk_t *k, const uint8_t *p, uint32_t n)
+{
+    return p >= k->b && (size_t)(p - k->b) <= k->len && n <= k->len - (size_t)(p - k->b);
+}
 
 /* STRG: the name of an item id (type << 24 | index), through the lookup tree's leaves. */
 static void strg_name(const blk_t *s, uint32_t id, char *out, size_t n)
@@ -300,11 +303,11 @@ static void strg_name(const blk_t *s, uint32_t id, char *out, size_t n)
     if (!s->b) return;
     const uint8_t *blk = s->b;
     int32_t st = (int32_t)r32(blk + 0xC, s->le), lk = (int32_t)r32(blk + 0x14, s->le);
-    if (st == -1 || lk == -1) return;
+    if (st < 0 || lk < 0) return;
     const uint8_t *tab = blk + st + 8, *look = blk + lk + 8;
     if (!in(s, tab, 4) || !in(s, look, 8)) return;
     uint32_t ns = r32(tab, s->le), nn = r32(look + 4, s->le);
-    if (!in(s, look + 8, nn * 20)) return;
+    if (nn > 200000 || !in(s, look + 8, nn * 20)) return;
     for (uint32_t i = 0; i < nn; i++) {
         const uint8_t *r = look + 8 + i * 20;
         if (!r16(r, s->le) || r32(r + 0x10, s->le) != id) continue;

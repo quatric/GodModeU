@@ -618,7 +618,7 @@ static void fsa_start(void)
         return;
     FSAInit();
     fsa_client = FSAAddClient(NULL);
-    fsa_ready = fsa_client != 0;
+    fsa_ready = fsa_client > 0;
     if (fsa_ready && mocha_ready)
         Mocha_UnlockFSClientEx(fsa_client);
 }

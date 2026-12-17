@@ -158,8 +158,9 @@ static bool open_stm(snd_t *s, u8 *h, u32 hlen, bool nw4c)
     u8 *b = grab(s, pos, size);
     if (!b) return false;
     bool ok = false;
-    u32 h1 = rd32(s, b + 0x0C), toff = rd32(s, b + 0x1C) + 16;
-    if (h1 + 8 + 0x38 > size || toff > size) goto out;
+    u32 h1 = rd32(s, b + 0x0C);
+    u64 toff = (u64)rd32(s, b + 0x1C) + 16;
+    if ((u64)h1 + 8 + 0x38 > size || toff > size) goto out;
 
     const u8 *c = b + h1 + 8;
     int codec = c[0];
