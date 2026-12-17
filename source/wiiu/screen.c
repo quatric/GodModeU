@@ -31,34 +31,34 @@
 
 #include "screen.h"
 
-#define TV_W 1280
-#define TV_H 720
-#define TV_PW (SCREEN_W * 3 / 2)     /* the picture's width on the TV */
-#define TV_X0 ((TV_W - TV_PW) / 2)  /* centered */
-#define DRC_W 854
-#define DRC_H 480
+#define TV_W     1280
+#define TV_H     720
+#define TV_PW    (SCREEN_W * 3 / 2)   /* the picture's width on the TV */
+#define TV_X0    ((TV_W - TV_PW) / 2) /* centered */
+#define DRC_W    854
+#define DRC_H    480
 #define HEAP_TAG 0x474D5553
 
 static uint8_t *xfb;
-static const uint8_t *volatile src_buf;   /* what is shown: xfb or a video frame */
+static const uint8_t *volatile src_buf; /* what is shown: xfb or a video frame */
 static volatile bool ready, running;
-static volatile bool bg;                    /* the system is taking the foreground: no more frames */
+static volatile bool bg; /* the system is taking the foreground: no more frames */
 static OSMutex lock;
 static OSThread thread;
 static uint8_t *stack;
 static volatile uint32_t frames;
-static volatile int hold;                 /* the app is redrawing the whole frame: keep showing the last one */
+static volatile int hold; /* the app is redrawing the whole frame: keep showing the last one */
 static volatile uint32_t border = 0x00800080;
-static bool border_dirty[2];              /* per screen: the staging border is stale */
+static bool border_dirty[2]; /* per screen: the staging border is stale */
 
 typedef struct {
-    GX2Surface stage;                       /* linear, in MEM2: kept while the app is in the background */
-    uint32_t hash[SCREEN_H];                /* what the staging surface holds, per framebuffer row */
+    GX2Surface stage;        /* linear, in MEM2: kept while the app is in the background */
+    uint32_t hash[SCREEN_H]; /* what the staging surface holds, per framebuffer row */
     bool valid;
-    bool copy;                              /* the CPU changed the staging surface since the GPU last read it */
+    bool copy; /* the CPU changed the staging surface since the GPU last read it */
 } scr_t;
 static scr_t scr[2];
-static bool scan_on;                        /* the TV and GamePad were switched to the scan buffers */
+static bool scan_on; /* the TV and GamePad were switched to the scan buffers */
 
 /* ---------------------------------------------------------------- colour */
 
@@ -199,8 +199,10 @@ static void fill_border(GX2Surface *st, int w, int h, int x0, int pw)
     uint32_t c = border_rgba(), *buf = st->image;
     for (int y = 0; y < h; y++) {
         uint32_t *line = buf + y * st->pitch;
-        for (int x = 0; x < x0; x++) line[x] = c;
-        for (int x = x0 + pw; x < w; x++) line[x] = c;
+        for (int x = 0; x < x0; x++)
+            line[x] = c;
+        for (int x = x0 + pw; x < w; x++)
+            line[x] = c;
     }
 }
 
@@ -222,8 +224,7 @@ static void draw_tv(scr_t *s, const uint8_t *src)
         s->copy = true;
     }
     for (int r = 0; r < SCREEN_H; r += 2) {
-        if (s->valid && s->hash[r] == cur_hash[r] && s->hash[r + 1] == cur_hash[r + 1])
-            continue;
+        if (s->valid && s->hash[r] == cur_hash[r] && s->hash[r + 1] == cur_hash[r + 1]) continue;
         row_rgba(src + r * SCREEN_W * 2, rowbuf[0]);
         row_rgba(src + (r + 1) * SCREEN_W * 2, rowbuf[1]);
         int y = r * 3 / 2;
@@ -231,9 +232,15 @@ static void draw_tv(scr_t *s, const uint8_t *src)
         for (int x = 0, o = 0; x < SCREEN_W; x += 2, o += 3) {
             uint32_t a = rowbuf[0][x], b = rowbuf[0][x + 1], c = rowbuf[1][x], d = rowbuf[1][x + 1];
             uint32_t ab = avg(a, b), cd = avg(c, d);
-            l0[o] = a;          l0[o + 1] = ab;          l0[o + 2] = b;
-            l1[o] = avg(a, c);  l1[o + 1] = avg(ab, cd); l1[o + 2] = avg(b, d);
-            l2[o] = c;          l2[o + 1] = cd;          l2[o + 2] = d;
+            l0[o] = a;
+            l0[o + 1] = ab;
+            l0[o + 2] = b;
+            l1[o] = avg(a, c);
+            l1[o + 1] = avg(ab, cd);
+            l1[o + 2] = avg(b, d);
+            l2[o] = c;
+            l2[o + 1] = cd;
+            l2[o + 2] = d;
         }
         s->hash[r] = cur_hash[r];
         s->hash[r + 1] = cur_hash[r + 1];
@@ -253,8 +260,7 @@ static void draw_drc(scr_t *s, const uint8_t *src)
         s->copy = true;
     }
     for (int r = 0; r < SCREEN_H; r++) {
-        if (s->valid && s->hash[r] == cur_hash[r])
-            continue;
+        if (s->valid && s->hash[r] == cur_hash[r]) continue;
         row_rgba(src + r * SCREEN_W * 2, buf + r * st->pitch + SCREEN_DRC_X0);
         s->hash[r] = cur_hash[r];
         s->copy = true;
@@ -266,8 +272,7 @@ static void draw_drc(scr_t *s, const uint8_t *src)
  * a still one, since plugins act inside the swap (the plugin menu opens there, a screenshot is taken there). */
 static void present(void)
 {
-    if (bg)
-        return;
+    if (bg) return;
     OSLockMutex(&lock);
     if (!ready || gx2_on || hold || bg) {
         OSUnlockMutex(&lock);
@@ -339,8 +344,7 @@ static bool stage_init(GX2Surface *st, uint32_t w, uint32_t h)
     st->tileMode = GX2_TILE_MODE_LINEAR_ALIGNED;
     GX2CalcSurfaceSizeAndAlignment(st);
     st->image = memalign(st->alignment, st->imageSize);
-    if (!st->image)
-        return false;
+    if (!st->image) return false;
     memset(st->image, 0, st->imageSize);
     return true;
 }
@@ -369,8 +373,8 @@ static uint32_t acquired(void *ctx)
     MEMRecordStateForFrmHeap(MEMGetBaseHeapHandle(MEM_BASE_HEAP_MEM1), HEAP_TAG);
     MEMRecordStateForFrmHeap(MEMGetBaseHeapHandle(MEM_BASE_HEAP_FG), HEAP_TAG);
     uint32_t size, unk;
-    GX2CalcTVSize(GX2_TV_RENDER_MODE_WIDE_720P, GX2_SURFACE_FORMAT_UNORM_R8_G8_B8_A8, GX2_BUFFERING_MODE_DOUBLE,
-                  &size, &unk);
+    GX2CalcTVSize(GX2_TV_RENDER_MODE_WIDE_720P, GX2_SURFACE_FORMAT_UNORM_R8_G8_B8_A8, GX2_BUFFERING_MODE_DOUBLE, &size,
+                  &unk);
     tv_scan = fg_alloc(size, GX2_SCAN_BUFFER_ALIGNMENT);
     if (tv_scan) {
         GX2Invalidate(GX2_INVALIDATE_MODE_CPU, tv_scan, size);
@@ -378,8 +382,8 @@ static uint32_t acquired(void *ctx)
                        GX2_BUFFERING_MODE_DOUBLE);
         GX2SetTVScale(TV_W, TV_H);
     }
-    GX2CalcDRCSize(GX2_DRC_RENDER_MODE_SINGLE, GX2_SURFACE_FORMAT_UNORM_R8_G8_B8_A8, GX2_BUFFERING_MODE_DOUBLE,
-                   &size, &unk);
+    GX2CalcDRCSize(GX2_DRC_RENDER_MODE_SINGLE, GX2_SURFACE_FORMAT_UNORM_R8_G8_B8_A8, GX2_BUFFERING_MODE_DOUBLE, &size,
+                   &unk);
     drc_scan = fg_alloc(size, GX2_SCAN_BUFFER_ALIGNMENT);
     if (drc_scan) {
         GX2Invalidate(GX2_INVALIDATE_MODE_CPU, drc_scan, size);
@@ -390,8 +394,7 @@ static uint32_t acquired(void *ctx)
     bg = false;
     ready = tv_scan && drc_scan && target_init(&tgt[0], TV_W, TV_H, GX2_SURFACE_USE_TEXTURE_COLOR_BUFFER_TV) &&
             target_init(&tgt[1], DRC_W, DRC_H, GX2_SURFACE_USE_TEXTURE_COLOR_BUFFER_TV);
-    if (!ready)
-        free_targets();
+    if (!ready) free_targets();
     for (int i = 0; i < 2; i++) {
         scr[i].valid = false;
         scr[i].copy = true;
@@ -405,7 +408,7 @@ static uint32_t acquired(void *ctx)
 static uint32_t released(void *ctx)
 {
     (void)ctx;
-    bg = true;                                      /* before the lock: the present thread stops issuing GX2 work */
+    bg = true; /* before the lock: the present thread stops issuing GX2 work */
     OSLockMutex(&lock);
     if (ready) {
         GX2DrawDone();
@@ -423,12 +426,10 @@ bool screen_init(void)
     tables_init();
     OSInitMutex(&lock);
     xfb = memalign(64, SCREEN_W * SCREEN_H * 2);
-    if (!xfb)
-        return false;
+    if (!xfb) return false;
     screen_clear(0x00800080);
     GX2Init(NULL);
-    if (!stage_init(&scr[0].stage, TV_W, TV_H) || !stage_init(&scr[1].stage, DRC_W, DRC_H))
-        return false;
+    if (!stage_init(&scr[0].stage, TV_W, TV_H) || !stage_init(&scr[1].stage, DRC_W, DRC_H)) return false;
     acquired(NULL);
     ProcUIRegisterCallback(PROCUI_CALLBACK_ACQUIRE, acquired, NULL, 100);
     ProcUIRegisterCallback(PROCUI_CALLBACK_RELEASE, released, NULL, 100);
@@ -469,9 +470,15 @@ void screen_plugin_menu(void)
     OSUnlockMutex(&lock);
 }
 
-uint8_t *screen_xfb(void) { return xfb; }
+uint8_t *screen_xfb(void)
+{
+    return xfb;
+}
 
-void screen_show(const uint8_t *yuy2) { src_buf = yuy2; }
+void screen_show(const uint8_t *yuy2)
+{
+    src_buf = yuy2;
+}
 
 void screen_hold(bool on)
 {
@@ -521,8 +528,11 @@ void screen_flush(void)
 bool screen_gx2_begin(void)
 {
     if (gx2_on) return true;
-    OSLockMutex(&lock);                     /* the present thread waits until screen_gx2_end() */
-    if (!ready) { OSUnlockMutex(&lock); return false; }
+    OSLockMutex(&lock); /* the present thread waits until screen_gx2_end() */
+    if (!ready) {
+        OSUnlockMutex(&lock);
+        return false;
+    }
     gx2_on = true;
     return true;
 }
@@ -539,9 +549,9 @@ void screen_gx2_frame(void (*draw_tv)(void), void (*draw_drc)(void))
         void (*draw)(void) = i == 0 ? draw_tv : draw_drc;
         if (!draw && !none) continue;
         gx2_target *t = &tgt[i];
-        GX2CopySurface(&scr[i].stage, 0, 0, &t->color.surface, 0, 0);    /* the app's picture under the keyboard */
+        GX2CopySurface(&scr[i].stage, 0, 0, &t->color.surface, 0, 0); /* the app's picture under the keyboard */
         GX2ClearDepthStencilEx(&t->depth, 1.0f, 0, GX2_CLEAR_FLAGS_BOTH);
-        GX2SetContextState(t->ctx);         /* the copy and clear change the state */
+        GX2SetContextState(t->ctx); /* the copy and clear change the state */
         if (draw) draw();
     }
     /* A screen with nothing to draw shows the other one, scaled by the copy. */
@@ -570,7 +580,10 @@ bool screen_gx2_lock(void)
 {
     if (bg) return false;
     OSLockMutex(&lock);
-    if (!ready || bg) { OSUnlockMutex(&lock); return false; }
+    if (!ready || bg) {
+        OSUnlockMutex(&lock);
+        return false;
+    }
     return true;
 }
 

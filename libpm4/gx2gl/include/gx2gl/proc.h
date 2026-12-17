@@ -7,7 +7,7 @@ extern "C" {
 
 typedef void (*GX2GL_Proc)(void);
 
-void* GX2GL_GetProcAddress(const char *name);
+void *GX2GL_GetProcAddress(const char *name);
 
 #ifdef __cplusplus
 }

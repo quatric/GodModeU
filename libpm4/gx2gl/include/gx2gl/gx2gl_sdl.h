@@ -7,7 +7,7 @@
 extern "C" {
 #endif
 
-void* GX2GL_GetSDLProcAddress(const char *proc);
+void *GX2GL_GetSDLProcAddress(const char *proc);
 int GX2GL_SwapWindow(void);
 
 #ifdef __cplusplus

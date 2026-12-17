@@ -21,7 +21,7 @@
 #include "../wiiufmt.h"
 
 #define MAX_PANES 4096
-#define MAX_DEPTH 3                         /* parts in parts in parts */
+#define MAX_DEPTH 3 /* parts in parts in parts */
 
 typedef struct {
     char name[96];
@@ -32,7 +32,7 @@ typedef struct {
 
 typedef struct {
     char name[28];
-    int tex;                                /* in the layout's textures, -1: none */
+    int tex; /* in the layout's textures, -1: none */
     int wrap_s, wrap_t;
     bool srt;
     float tx, ty, rot, sx, sy;
@@ -52,7 +52,7 @@ typedef struct {
     uint8_t flags, origin, alpha;
     float t[2], rot[3], s[2], size[2];
     /* picture, window content */
-    uint8_t vc[4][4];                       /* TL TR BL BR */
+    uint8_t vc[4][4]; /* TL TR BL BR */
     int mat;
     bool has_uv;
     float uv[4][2];
@@ -62,7 +62,7 @@ typedef struct {
     uint8_t tpos, talign, tcol[2][4];
     float fsz[2], cspace, lspace;
     /* window */
-    float infl[4];                          /* l r t b */
+    float infl[4]; /* l r t b */
     int nframe;
     lframe_t frame[8];
     /* part */
@@ -78,7 +78,7 @@ typedef struct {
 
 typedef struct {
     char tag[5];
-    uint8_t index, target, type;            /* type: 1 step, 2 hermite */
+    uint8_t index, target, type; /* type: 1 step, 2 hermite */
     int n;
     float *fr, *val, *slope;
 } acurve_t;
@@ -101,11 +101,11 @@ struct wlanim {
 };
 
 struct wlayout {
-    lstate_t *s0;                           /* the panes and materials as loaded, once an animation is set */
+    lstate_t *s0; /* the panes and materials as loaded, once an animation is set */
     lmat_t *m0;
     const wlanim_t *anim;
-    int *aent;                              /* per animation entry: its pane or material, or -1 */
-    int *atex;                              /* per animation texture: the layout's texture */
+    int *aent; /* per animation entry: its pane or material, or -1 */
+    int *atex; /* per animation texture: the layout's texture */
     float w, h;
     lpane_t *p;
     int np;
@@ -193,7 +193,7 @@ static bool grab_tex(void *ctx, wtex_t *t, const char *label)
             free(px);
         }
     }
-    return false;                           /* only the first (and the caller frees it) */
+    return false; /* only the first (and the caller frees it) */
 }
 
 static void load_textures(wlayout_t *l, wl_load_fn load, void *ctx)
@@ -205,7 +205,7 @@ static void load_textures(wlayout_t *l, wl_load_fn load, void *ctx)
         uint32_t len = 0;
         uint8_t *f = load ? load(ctx, t->name, &len) : NULL;
         if (f) {
-            grab_t g = { t };
+            grab_t g = {t};
             wiiu_textures(f, len, t->name, grab_tex, &g);
             free(f);
         }
@@ -260,8 +260,8 @@ static void read_uv(const rd_t *r, uint32_t at, lpane_t *p)
 
 static wlayout_t *parse(const uint8_t *b, uint32_t n, wl_load_fn load, void *ctx, int depth, const char **err);
 
-static void read_part(wlayout_t *l, lpane_t *p, const rd_t *r, uint32_t sec, uint32_t end, wl_load_fn load,
-                      void *ctx, int depth)
+static void read_part(wlayout_t *l, lpane_t *p, const rd_t *r, uint32_t sec, uint32_t end, wl_load_fn load, void *ctx,
+                      int depth)
 {
     uint32_t props = r32(r, sec + 0x54);
     p->mag[0] = rf(r, sec + 0x58);
@@ -287,7 +287,7 @@ static wlayout_t *parse(const uint8_t *b, uint32_t n, wl_load_fn load, void *ctx
 {
     *err = "This isn't a Wii U layout (BFLYT)";
     if (n < 0x14 || memcmp(b, "FLYT", 4)) return NULL;
-    rd_t r = { b, n, b[4] == 0xFF };
+    rd_t r = {b, n, b[4] == 0xFF};
     int *tex_of = NULL, ntex = 0;
     wlayout_t *l = calloc(1, sizeof(*l));
     if (!l) goto oom;
@@ -323,14 +323,17 @@ static wlayout_t *parse(const uint8_t *b, uint32_t n, wl_load_fn load, void *ctx
             if (last >= 0 && sp < 64) stack[sp++] = last;
         } else if (!memcmp(h, "pae1", 4)) {
             if (sp > 0) sp--;
-        } else if ((!memcmp(h, "pan1", 4) || !memcmp(h, "pic1", 4) || !memcmp(h, "txt1", 4) ||
-                    !memcmp(h, "wnd1", 4) || !memcmp(h, "bnd1", 4) || !memcmp(h, "prt1", 4) ||
-                    !memcmp(h, "scr1", 4) || !memcmp(h, "ali1", 4)) &&
+        } else if ((!memcmp(h, "pan1", 4) || !memcmp(h, "pic1", 4) || !memcmp(h, "txt1", 4) || !memcmp(h, "wnd1", 4) ||
+                    !memcmp(h, "bnd1", 4) || !memcmp(h, "prt1", 4) || !memcmp(h, "scr1", 4) || !memcmp(h, "ali1", 4)) &&
                    sz >= 0x54 && l->np < MAX_PANES) {
             lpane_t *p = &l->p[l->np];
-            p->kind = !memcmp(h, "pan1", 4) ? K_PANE : !memcmp(h, "pic1", 4) ? K_PIC : !memcmp(h, "txt1", 4) ? K_TXT
-                    : !memcmp(h, "wnd1", 4) ? K_WND : !memcmp(h, "bnd1", 4) ? K_BND : !memcmp(h, "prt1", 4) ? K_PRT
-                    : K_OTHER;
+            p->kind = !memcmp(h, "pan1", 4)   ? K_PANE
+                      : !memcmp(h, "pic1", 4) ? K_PIC
+                      : !memcmp(h, "txt1", 4) ? K_TXT
+                      : !memcmp(h, "wnd1", 4) ? K_WND
+                      : !memcmp(h, "bnd1", 4) ? K_BND
+                      : !memcmp(h, "prt1", 4) ? K_PRT
+                                              : K_OTHER;
             p->parent = sp ? stack[sp - 1] : -1;
             p->flags = h[8];
             p->origin = h[9];
@@ -338,7 +341,8 @@ static wlayout_t *parse(const uint8_t *b, uint32_t n, wl_load_fn load, void *ctx
             memcpy(p->name, h + 0xC, 24);
             p->t[0] = rf(&r, pos + 0x2C);
             p->t[1] = rf(&r, pos + 0x30);
-            for (int c = 0; c < 3; c++) p->rot[c] = rf(&r, pos + 0x38 + c * 4);
+            for (int c = 0; c < 3; c++)
+                p->rot[c] = rf(&r, pos + 0x38 + c * 4);
             p->s[0] = rf(&r, pos + 0x44);
             p->s[1] = rf(&r, pos + 0x48);
             p->size[0] = rf(&r, pos + 0x4C);
@@ -347,7 +351,8 @@ static wlayout_t *parse(const uint8_t *b, uint32_t n, wl_load_fn load, void *ctx
             memset(p->vc, 255, sizeof(p->vc));
 
             if (p->kind == K_PIC && sz >= 0x68) {
-                for (int c = 0; c < 4; c++) rcol(&r, pos + 0x54 + c * 4, p->vc[c]);
+                for (int c = 0; c < 4; c++)
+                    rcol(&r, pos + 0x54 + c * 4, p->vc[c]);
                 p->mat = r16(&r, pos + 0x64);
                 if (h[0x66] && pos + 0x68 + 32 <= end) read_uv(&r, pos + 0x68, p);
             } else if (p->kind == K_TXT && sz >= 0x80) {
@@ -365,17 +370,21 @@ static wlayout_t *parse(const uint8_t *b, uint32_t n, wl_load_fn load, void *ctx
                 if (to && len && pos + (uint64_t)to + len <= end && len < 0x10000) {
                     p->text = malloc(len + 2);
                     if (p->text) {
-                        for (uint32_t i = 0; i < len / 2; i++) p->text[i] = r16(&r, pos + to + i * 2);
+                        for (uint32_t i = 0; i < len / 2; i++)
+                            p->text[i] = r16(&r, pos + to + i * 2);
                         p->tlen = (int)(len / 2);
-                        while (p->tlen && !p->text[p->tlen - 1]) p->tlen--;
+                        while (p->tlen && !p->text[p->tlen - 1])
+                            p->tlen--;
                     }
                 }
             } else if (p->kind == K_WND && sz >= 0x70) {
-                for (int c = 0; c < 4; c++) p->infl[c] = (float)(int16_t)r16(&r, pos + 0x54 + c * 2);
+                for (int c = 0; c < 4; c++)
+                    p->infl[c] = (float)(int16_t)r16(&r, pos + 0x54 + c * 2);
                 int nf = h[0x64];
                 uint32_t co = pos + r32(&r, pos + 0x68), fo = pos + r32(&r, pos + 0x6C);
                 if (co + 0x14 <= end) {
-                    for (int c = 0; c < 4; c++) rcol(&r, co + c * 4, p->vc[c]);
+                    for (int c = 0; c < 4; c++)
+                        rcol(&r, co + c * 4, p->vc[c]);
                     p->mat = r16(&r, co + 0x10);
                     if (b[co + 0x12] && co + 0x14 + 32 <= end) read_uv(&r, co + 0x14, p);
                 }
@@ -426,7 +435,8 @@ void wlayout_free(wlayout_t *l)
             free(l->p[i].text);
             wlayout_free(l->p[i].part);
         }
-    for (int i = 0; i < l->nt; i++) free(l->t[i].rgba);
+    for (int i = 0; i < l->nt; i++)
+        free(l->t[i].rgba);
     free(l->p);
     free(l->m);
     free(l->t);
@@ -477,7 +487,8 @@ void wlanim_free(wlanim_t *a)
 {
     if (!a) return;
     for (int i = 0; i < a->ne; i++) {
-        for (int k = 0; k < a->e[i].nc; k++) acurve_free(&a->e[i].c[k]);
+        for (int k = 0; k < a->e[i].nc; k++)
+            acurve_free(&a->e[i].c[k]);
         free(a->e[i].c);
     }
     free(a->e);
@@ -489,7 +500,7 @@ wlanim_t *wlanim_load(const uint8_t *b, uint32_t n, const char **err)
 {
     *err = "This isn't a Wii U layout animation (BFLAN)";
     if (n < 0x14 || memcmp(b, "FLAN", 4)) return NULL;
-    rd_t r = { b, n, b[4] == 0xFF };
+    rd_t r = {b, n, b[4] == 0xFF};
     wlanim_t *a = calloc(1, sizeof(*a));
     if (!a) return NULL;
     uint32_t pos = r16(&r, 6), ns = r16(&r, 0x10);
@@ -505,7 +516,8 @@ wlanim_t *wlanim_load(const uint8_t *b, uint32_t n, const char **err)
             if (tc && pos + 0x14 + tc * 4 <= end && tc < 4096) {
                 a->tex = calloc(tc, sizeof(*a->tex));
                 if (!a->tex) goto oom;
-                for (uint32_t i = 0; i < tc; i++) rstr(&r, pos + 0x14 + r32(&r, pos + 0x14 + i * 4), a->tex[i], 96);
+                for (uint32_t i = 0; i < tc; i++)
+                    rstr(&r, pos + 0x14 + r32(&r, pos + 0x14 + i * 4), a->tex[i], 96);
                 a->ntex = (int)tc;
             }
             if (!ec || ec > 4096 || eo + ec * 4 > end) {
@@ -577,8 +589,14 @@ oom:
     return NULL;
 }
 
-const char *wlanim_name(const wlanim_t *a) { return a->name; }
-int wlanim_frames(const wlanim_t *a) { return a->frames; }
+const char *wlanim_name(const wlanim_t *a)
+{
+    return a->name;
+}
+int wlanim_frames(const wlanim_t *a)
+{
+    return a->frames;
+}
 
 static float acurve_eval(const acurve_t *c, float f)
 {
@@ -586,7 +604,8 @@ static float acurve_eval(const acurve_t *c, float f)
     if (f <= c->fr[0]) return c->val[0];
     if (f >= c->fr[n - 1]) return c->val[n - 1];
     int i = 0;
-    while (i + 1 < n && f >= c->fr[i + 1]) i++;
+    while (i + 1 < n && f >= c->fr[i + 1])
+        i++;
     if (c->type == 1) return c->val[i];
     float dt = c->fr[i + 1] - c->fr[i];
     if (dt <= 0) return c->val[i];
@@ -610,7 +629,8 @@ static int find_target(const wlayout_t *l, const aent_t *e)
 int wlayout_anim_matches(const wlayout_t *l, const wlanim_t *a)
 {
     int c = 0;
-    for (int i = 0; i < a->ne; i++) c += find_target(l, &a->e[i]) >= 0;
+    for (int i = 0; i < a->ne; i++)
+        c += find_target(l, &a->e[i]) >= 0;
     return c;
 }
 
@@ -645,7 +665,7 @@ int wlayout_set_anim(wlayout_t *l, const wlanim_t *a, wl_load_fn load, void *ctx
     l->atex = NULL;
     l->anim = NULL;
     if (!a) {
-        wlayout_pose(l, 0);                 /* back to the file's own */
+        wlayout_pose(l, 0); /* back to the file's own */
         return 0;
     }
     int hit = 0;
@@ -656,7 +676,8 @@ int wlayout_set_anim(wlayout_t *l, const wlanim_t *a, wl_load_fn load, void *ctx
         l->aent[i] = find_target(l, &a->e[i]);
         hit += l->aent[i] >= 0;
     }
-    for (int i = 0; i < a->ntex; i++) l->atex[i] = add_texture(l, a->tex[i]);
+    for (int i = 0; i < a->ntex; i++)
+        l->atex[i] = add_texture(l, a->tex[i]);
     load_textures(l, load, ctx);
     l->anim = a;
     return hit;
@@ -696,7 +717,7 @@ void wlayout_pose(wlayout_t *l, float frame)
                     uint8_t *col = c->target < 4 ? m->black : m->white;
                     col[c->target & 3] = (uint8_t)(v < 0 ? 0 : v > 255 ? 255 : v + 0.5f);
                 } else if (!memcmp(c->tag, "FLTS", 4) && c->index == 0 && c->target < 5) {
-                    float *f[5] = { &m->tx, &m->ty, &m->rot, &m->sx, &m->sy };
+                    float *f[5] = {&m->tx, &m->ty, &m->rot, &m->sx, &m->sy};
                     *f[c->target] = v;
                     m->srt = true;
                 } else if (!memcmp(c->tag, "FLTP", 4) && c->index == 0) {
@@ -708,22 +729,43 @@ void wlayout_pose(wlayout_t *l, float frame)
             lpane_t *p = &l->p[ti];
             if (!memcmp(c->tag, "FLPA", 4)) {
                 switch (c->target) {
-                case 0: p->t[0] = v; break;
-                case 1: p->t[1] = v; break;
-                case 3: case 4: case 5: p->rot[c->target - 3] = v; break;
-                case 6: p->s[0] = v; break;
-                case 7: p->s[1] = v; break;
-                case 8: p->size[0] = v; break;
-                case 9: p->size[1] = v; break;
-                default: break;
+                case 0:
+                    p->t[0] = v;
+                    break;
+                case 1:
+                    p->t[1] = v;
+                    break;
+                case 3:
+                case 4:
+                case 5:
+                    p->rot[c->target - 3] = v;
+                    break;
+                case 6:
+                    p->s[0] = v;
+                    break;
+                case 7:
+                    p->s[1] = v;
+                    break;
+                case 8:
+                    p->size[0] = v;
+                    break;
+                case 9:
+                    p->size[1] = v;
+                    break;
+                default:
+                    break;
                 }
             } else if (!memcmp(c->tag, "FLVI", 4)) {
-                if (v >= 0.5f) p->flags |= 1;
-                else p->flags &= ~1;
+                if (v >= 0.5f)
+                    p->flags |= 1;
+                else
+                    p->flags &= ~1;
             } else if (!memcmp(c->tag, "FLVC", 4)) {
                 uint8_t q = (uint8_t)(v < 0 ? 0 : v > 255 ? 255 : v + 0.5f);
-                if (c->target < 16) p->vc[c->target >> 2][c->target & 3] = q;
-                else if (c->target == 16) p->alpha = q;
+                if (c->target < 16)
+                    p->vc[c->target >> 2][c->target & 3] = q;
+                else if (c->target == 16)
+                    p->alpha = q;
             }
         }
     }
@@ -732,7 +774,7 @@ void wlayout_pose(wlayout_t *l, float frame)
 /* ---------------------------------------------------------------- drawing */
 
 typedef struct {
-    float a, b, c, d, x, y;                 /* x' = a x + c y + x, y' = b x + d y + y */
+    float a, b, c, d, x, y; /* x' = a x + c y + x, y' = b x + d y + y */
 } mtx_t;
 
 static mtx_t mul(const mtx_t *p, const mtx_t *q)
@@ -758,14 +800,15 @@ typedef struct {
     const ltex_t *tex;
     int wrap_s, wrap_t;
     const lmat_t *mat;
-    const uint8_t *glyph;                   /* or an 8x16 glyph: white where set */
-    float alpha;                            /* 0..1 */
+    const uint8_t *glyph; /* or an 8x16 glyph: white where set */
+    float alpha;          /* 0..1 */
 } fill_t;
 
 static float wrap(float v, int mode)
 {
     switch (mode) {
-    case 1: return v - floorf(v);
+    case 1:
+        return v - floorf(v);
     case 2: {
         float f = v - 2 * floorf(v / 2);
         return f > 1 ? 2 - f : f;
@@ -774,7 +817,8 @@ static float wrap(float v, int mode)
         float f = fabsf(v);
         return f > 1 ? 1 : f;
     }
-    default: return v < 0 ? 0 : v > 1 ? 1 : v;
+    default:
+        return v < 0 ? 0 : v > 1 ? 1 : v;
     }
 }
 
@@ -825,9 +869,11 @@ static void sample(const fill_t *f, float u, float v, float *o)
     const lmat_t *m = f->mat;
     if (m) {
         if (t && t->rgba)
-            for (int c = 0; c < 4; c++) o[c] = (m->black[c] + o[c] * (m->white[c] - m->black[c])) / 255.f;
+            for (int c = 0; c < 4; c++)
+                o[c] = (m->black[c] + o[c] * (m->white[c] - m->black[c])) / 255.f;
         else
-            for (int c = 0; c < 4; c++) o[c] = m->white[c] / 255.f;
+            for (int c = 0; c < 4; c++)
+                o[c] = m->white[c] / 255.f;
     }
 }
 
@@ -844,12 +890,17 @@ typedef struct {
     int mul[4], add[4];
 } texfill_t;
 
-static inline float fast_floor(float v) { float i = (float)(int)v; return i > v ? i - 1 : i; }
+static inline float fast_floor(float v)
+{
+    float i = (float)(int)v;
+    return i > v ? i - 1 : i;
+}
 
 static inline float wrap_fast(float v, int mode)
 {
     switch (mode) {
-    case 1: return v - fast_floor(v);
+    case 1:
+        return v - fast_floor(v);
     case 2: {
         float f = v - 2 * fast_floor(v * 0.5f);
         return f > 1 ? 2 - f : f;
@@ -858,7 +909,8 @@ static inline float wrap_fast(float v, int mode)
         float f = fabsf(v);
         return f > 1 ? 1 : f;
     }
-    default: return v < 0 ? 0 : v > 1 ? 1 : v;
+    default:
+        return v < 0 ? 0 : v > 1 ? 1 : v;
     }
 }
 
@@ -868,7 +920,7 @@ static inline bool texel(const texfill_t *tf, float u, float v, int *o)
 {
     const ltex_t *t = tf->t;
     float x = wrap_fast(u, tf->wrap_s) * t->w - 0.5f, y = wrap_fast(v, tf->wrap_t) * t->h - 0.5f;
-    int xi = (int)((x + 1) * 256) - 256, yi = (int)((y + 1) * 256) - 256;   /* floor, for x and y from -1 on */
+    int xi = (int)((x + 1) * 256) - 256, yi = (int)((y + 1) * 256) - 256; /* floor, for x and y from -1 on */
     int x0 = xi >> 8, y0 = yi >> 8, fx = xi & 255, fy = yi & 255, x1 = x0 + 1, y1 = y0 + 1;
     if (tf->wrap_s == 1) {
         if (x0 < 0) x0 += t->w;
@@ -889,7 +941,7 @@ static inline bool texel(const texfill_t *tf, float u, float v, int *o)
     const uint8_t *p00 = t->rgba + ((size_t)y0 * t->w + x0) * 4, *p10 = t->rgba + ((size_t)y0 * t->w + x1) * 4;
     const uint8_t *p01 = t->rgba + ((size_t)y1 * t->w + x0) * 4, *p11 = t->rgba + ((size_t)y1 * t->w + x1) * 4;
     for (int k = 0; k < 4; k++) {
-        int c = (k + 3) & 3;                /* alpha, then red, green, blue */
+        int c = (k + 3) & 3; /* alpha, then red, green, blue */
         int top = p00[c] * (256 - fx) + p10[c] * fx, bot = p01[c] * (256 - fx) + p11[c] * fx;
         int val = (top * (256 - fy) + bot * fy + 32768) >> 16;
         o[c] = tf->plain ? val : (tf->add[c] + val * tf->mul[c]) >> 8;
@@ -925,7 +977,7 @@ static inline bool texel_fixed(const texfill_t *tf, int32_t X, int32_t Y, int *o
     const uint8_t *p00 = t->rgba + ((size_t)y0 * t->w + x0) * 4, *p10 = t->rgba + ((size_t)y0 * t->w + x1) * 4;
     const uint8_t *p01 = t->rgba + ((size_t)y1 * t->w + x0) * 4, *p11 = t->rgba + ((size_t)y1 * t->w + x1) * 4;
     for (int k = 0; k < 4; k++) {
-        int c = (k + 3) & 3;                /* alpha, then red, green, blue */
+        int c = (k + 3) & 3; /* alpha, then red, green, blue */
         int top = p00[c] * (256 - fx) + p10[c] * fx, bot = p01[c] * (256 - fx) + p11[c] * fx;
         int val = (top * (256 - fy) + bot * fy + 32768) >> 16;
         o[c] = tf->plain ? val : (tf->add[c] + val * tf->mul[c]) >> 8;
@@ -954,8 +1006,9 @@ static void tri(canvas_t *cv, const fill_t *f, const vert_t *p0, const vert_t *p
     float k1 = (p2->y - p0->y) * inv, l1 = (p0->x - p2->x) * inv, m1 = (p2->x * p0->y - p0->x * p2->y) * inv;
     float du = k0 * (p0->u - p2->u) + k1 * (p1->u - p2->u), dv = k0 * (p0->v - p2->v) + k1 * (p1->v - p2->v);
     float dc[4];
-    for (int c = 0; c < 4; c++) dc[c] = k0 * (p0->c[c] - p2->c[c]) + k1 * (p1->c[c] - p2->c[c]);
-    texfill_t tf = { f->tex && f->tex->rgba && !f->glyph ? f->tex : NULL, f->wrap_s, f->wrap_t, true, { 0 }, { 0 } };
+    for (int c = 0; c < 4; c++)
+        dc[c] = k0 * (p0->c[c] - p2->c[c]) + k1 * (p1->c[c] - p2->c[c]);
+    texfill_t tf = {f->tex && f->tex->rgba && !f->glyph ? f->tex : NULL, f->wrap_s, f->wrap_t, true, {0}, {0}};
     const lmat_t *m = f->mat;
     for (int c = 0; c < 4 && m; c++) {
         tf.mul[c] = (m->white[c] - m->black[c]) * 256 / 255;
@@ -976,40 +1029,49 @@ static void tri(canvas_t *cv, const fill_t *f, const vert_t *p0, const vert_t *p
     bool uniform = fabsf(dc[0]) + fabsf(dc[1]) + fabsf(dc[2]) + fabsf(dc[3]) < 1e-6f;
     int ucol[3], ua = 0;
     if (uniform) {
-        for (int c = 0; c < 3; c++) ucol[c] = (int)(p0->c[c] * 256 + 0.5f);
+        for (int c = 0; c < 3; c++)
+            ucol[c] = (int)(p0->c[c] * 256 + 0.5f);
         ua = (int)(p0->c[3] * f->alpha * 256 + 0.5f);
         if (ua <= 0) return;
     }
-    bool flat = !f->glyph && !tf.t;         /* no texture: the material's white, or white */
-    int flat_s[4] = { 255, 255, 255, 255 };
+    bool flat = !f->glyph && !tf.t; /* no texture: the material's white, or white */
+    int flat_s[4] = {255, 255, 255, 255};
     if (flat && m)
-        for (int c = 0; c < 4; c++) flat_s[c] = m->white[c];
+        for (int c = 0; c < 4; c++)
+            flat_s[c] = m->white[c];
     for (int y = y0; y < y1; y++) {
         float py = y + 0.5f, b0 = l0 * py + m0, b1 = l1 * py + m1;
-#define INSIDE(X) (k0 * ((X) + 0.5f) + b0 >= -1e-5f && k1 * ((X) + 0.5f) + b1 >= -1e-5f && \
-                   1 - (k0 * ((X) + 0.5f) + b0) - (k1 * ((X) + 0.5f) + b1) >= -1e-5f)
+#define INSIDE(X)                                                                                                      \
+    (k0 * ((X) + 0.5f) + b0 >= -1e-5f && k1 * ((X) + 0.5f) + b1 >= -1e-5f &&                                           \
+     1 - (k0 * ((X) + 0.5f) + b0) - (k1 * ((X) + 0.5f) + b1) >= -1e-5f)
         /* the span from the three edges, then made exact against the per-pixel test at its ends */
         float lo = (float)bx0, hi = (float)bx1 - 1;
-        float kk[3] = { k0, k1, -k0 - k1 }, bb[3] = { b0, b1, 1 - b0 - b1 };
+        float kk[3] = {k0, k1, -k0 - k1}, bb[3] = {b0, b1, 1 - b0 - b1};
         bool empty = false;
         for (int e = 0; e < 3 && !empty; e++) {
-            if (kk[e] > 1e-12f) lo = fmaxf(lo, (-1e-5f - bb[e]) / kk[e] - 0.5f);
-            else if (kk[e] < -1e-12f) hi = fminf(hi, (-1e-5f - bb[e]) / kk[e] - 0.5f);
-            else if (bb[e] < -1e-5f) empty = true;
+            if (kk[e] > 1e-12f)
+                lo = fmaxf(lo, (-1e-5f - bb[e]) / kk[e] - 0.5f);
+            else if (kk[e] < -1e-12f)
+                hi = fminf(hi, (-1e-5f - bb[e]) / kk[e] - 0.5f);
+            else if (bb[e] < -1e-5f)
+                empty = true;
         }
         if (empty || lo > hi + 1) continue;
         int xs = (int)ceilf(lo) - 1, xe = (int)floorf(hi) + 1;
         if (xs < bx0) xs = bx0;
         if (xe > bx1 - 1) xe = bx1 - 1;
-        while (xs <= xe && !INSIDE(xs)) xs++;
-        while (xe >= xs && !INSIDE(xe)) xe--;
+        while (xs <= xe && !INSIDE(xs))
+            xs++;
+        while (xe >= xs && !INSIDE(xe))
+            xe--;
         if (xs > xe) continue;
 #undef INSIDE
         float px = xs + 0.5f, w0 = k0 * px + b0, w1 = k1 * px + b1, w2 = 1 - w0 - w1;
         float u = w0 * p0->u + w1 * p1->u + w2 * p2->u, v = w0 * p0->v + w1 * p1->v + w2 * p2->v, cc[4];
-        for (int c = 0; c < 4; c++) cc[c] = w0 * p0->c[c] + w1 * p1->c[c] + w2 * p2->c[c];
+        for (int c = 0; c < 4; c++)
+            cc[c] = w0 * p0->c[c] + w1 * p1->c[c] + w2 * p2->c[c];
         uint8_t *d = cv->rgb + ((size_t)y * cv->w + xs) * 3;
-        if (fixed && uniform) {             /* the common case: no float per pixel */
+        if (fixed && uniform) { /* the common case: no float per pixel */
             int32_t X = (int32_t)((u * fu - 0.5f) * 65536), Y = (int32_t)((v * fv - 0.5f) * 65536);
             for (int x = xs; x <= xe; x++, d += 3, X += dX, Y += dY) {
                 int s[4];
@@ -1034,7 +1096,8 @@ static void tri(canvas_t *cv, const fill_t *f, const vert_t *p0, const vert_t *p
             } else {
                 float fs[4];
                 sample(f, u + du * i, v + dv * i, fs);
-                for (int c = 0; c < 4; c++) s[c] = (int)(fs[c] * 255 + 0.5f);
+                for (int c = 0; c < 4; c++)
+                    s[c] = (int)(fs[c] * 255 + 0.5f);
             }
             float a = s[3] * (1 / 255.f) * (cc[3] + dc[3] * i) * f->alpha;
             if (a <= 0.002f) continue;
@@ -1065,7 +1128,8 @@ static void quad(canvas_t *cv, const mtx_t *m, const fill_t *f, const float xy[4
         }
         v[i].u = u;
         v[i].v = w;
-        for (int c = 0; c < 4; c++) v[i].c[c] = col ? col[i][c] / 255.f : 1;
+        for (int c = 0; c < 4; c++)
+            v[i].c[c] = col ? col[i][c] / 255.f : 1;
     }
     tri(cv, f, &v[0], &v[1], &v[2]);
     tri(cv, f, &v[1], &v[3], &v[2]);
@@ -1102,7 +1166,7 @@ static const ltex_t *mat_tex(const wlayout_t *l, int mat)
 
 static fill_t mat_fill(const wlayout_t *l, int mat, float alpha)
 {
-    fill_t f = { 0 };
+    fill_t f = {0};
     f.alpha = alpha;
     if (mat >= 0 && mat < l->nm) {
         f.mat = &l->m[mat];
@@ -1135,12 +1199,29 @@ static void flip_uv(float uv[4][2], int flip)
     for (int i = 0; i < 4; i++) {
         float u = uv[i][0], v = uv[i][1];
         switch (flip) {
-        case 1: u = 1 - u; break;
-        case 2: v = 1 - v; break;
-        case 3: { float t = u; u = v; v = 1 - t; break; }
-        case 4: u = 1 - u, v = 1 - v; break;
-        case 5: { float t = u; u = 1 - v; v = t; break; }
-        default: break;
+        case 1:
+            u = 1 - u;
+            break;
+        case 2:
+            v = 1 - v;
+            break;
+        case 3: {
+            float t = u;
+            u = v;
+            v = 1 - t;
+            break;
+        }
+        case 4:
+            u = 1 - u, v = 1 - v;
+            break;
+        case 5: {
+            float t = u;
+            u = 1 - v;
+            v = t;
+            break;
+        }
+        default:
+            break;
         }
         uv[i][0] = u, uv[i][1] = v;
     }
@@ -1176,8 +1257,10 @@ static void draw_window(canvas_t *cv, const wlayout_t *l, const mtx_t *m, const 
     /* the content, grown by the inflation */
     float xy[4][2], uv[4][2];
     rect_xy(L - p->infl[0], T + p->infl[2], R + p->infl[1], B - p->infl[3], xy);
-    if (p->has_uv) memcpy(uv, p->uv, sizeof(uv));
-    else rect_uv(0, 0, 1, 1, uv);
+    if (p->has_uv)
+        memcpy(uv, p->uv, sizeof(uv));
+    else
+        rect_uv(0, 0, 1, 1, uv);
     fill_t f = mat_fill(l, p->mat, alpha);
     quad(cv, m, &f, xy, uv, (const uint8_t (*)[4])p->vc);
 
@@ -1213,7 +1296,8 @@ static void draw_window(canvas_t *cv, const wlayout_t *l, const mtx_t *m, const 
     } else if (p->nframe == 8) {
         /* corners TL TR BL BR, then the sides T B L R stretched between them */
         float cw[4], ch[4];
-        for (int i = 0; i < 4; i++) frame_size(l, p, i, &cw[i], &ch[i]);
+        for (int i = 0; i < 4; i++)
+            frame_size(l, p, i, &cw[i], &ch[i]);
         draw_frame_piece(cv, l, m, p, 0, alpha, L, T, L + cw[0], T - ch[0], 0, 0, 1, 1);
         draw_frame_piece(cv, l, m, p, 1, alpha, R - cw[1], T, R, T - ch[1], 0, 0, 1, 1);
         draw_frame_piece(cv, l, m, p, 2, alpha, L, B + ch[2], L + cw[2], B, 0, 0, 1, 1);
@@ -1235,21 +1319,34 @@ static uint8_t cp437(uint16_t c)
 {
     if (c >= 0x20 && c < 0x7F) return (uint8_t)c;
     switch (c) {
-    case 0xE9: return 0x82;
-    case 0xE8: return 0x8A;
-    case 0xE0: return 0x85;
-    case 0xE7: return 0x87;
-    case 0xFC: return 0x81;
-    case 0xF6: return 0x94;
-    case 0xE4: return 0x84;
-    case 0xF1: return 0xA4;
-    case 0xB0: return 0xF8;
-    case 0x2022: case 0x30FB: return 0xF9;
-    case 0x3000: return ' ';
-    default: break;
+    case 0xE9:
+        return 0x82;
+    case 0xE8:
+        return 0x8A;
+    case 0xE0:
+        return 0x85;
+    case 0xE7:
+        return 0x87;
+    case 0xFC:
+        return 0x81;
+    case 0xF6:
+        return 0x94;
+    case 0xE4:
+        return 0x84;
+    case 0xF1:
+        return 0xA4;
+    case 0xB0:
+        return 0xF8;
+    case 0x2022:
+    case 0x30FB:
+        return 0xF9;
+    case 0x3000:
+        return ' ';
+    default:
+        break;
     }
-    if (c >= 0xFF01 && c <= 0xFF5E) return (uint8_t)(c - 0xFF01 + 0x21);   /* full width ASCII */
-    return c < 0x20 ? ' ' : 0xFE;           /* a block for the rest (CJK, symbols) */
+    if (c >= 0xFF01 && c <= 0xFF5E) return (uint8_t)(c - 0xFF01 + 0x21); /* full width ASCII */
+    return c < 0x20 ? ' ' : 0xFE;                                        /* a block for the rest (CJK, symbols) */
 }
 
 /* the text, with "\x0E" tags taken out; returns its length */
@@ -1258,7 +1355,7 @@ static int clean_text(const lpane_t *p, uint16_t *out, int max)
     int k = 0;
     for (int i = 0; i < p->tlen && k < max; i++) {
         uint16_t c = p->text[i];
-        if (c == 0x0E) {                    /* tag: group, type, byte length, data */
+        if (c == 0x0E) { /* tag: group, type, byte length, data */
             if (i + 3 < p->tlen) i += 3 + p->text[i + 3] / 2;
             continue;
         }
@@ -1306,7 +1403,7 @@ static void draw_text(canvas_t *cv, const wlayout_t *l, const mtx_t *m, const lp
     float top = py == 1 ? r[1] : py == 2 ? r[3] + bh : (r[1] + r[3]) / 2 + bh / 2;
     int la = p->talign ? p->talign : (px == 1 ? 1 : px == 2 ? 3 : 2);
 
-    fill_t f = { 0 };
+    fill_t f = {0};
     f.alpha = alpha;
     const lmat_t *mt = p->mat >= 0 && p->mat < l->nm ? &l->m[p->mat] : NULL;
     for (int li = 0; li < nl; li++) {
@@ -1363,7 +1460,7 @@ static void draw_layout(canvas_t *cv, const wlayout_t *l, const mtx_t *base, flo
         }
         float rz = p->rot[2] * 3.14159265f / 180;
         float sx = p->s[0] * cosf(p->rot[1] * 3.14159265f / 180), sy = p->s[1] * cosf(p->rot[0] * 3.14159265f / 180);
-        mtx_t loc = { cosf(rz) * sx, sinf(rz) * sx, -sinf(rz) * sy, cosf(rz) * sy, p->t[0] + ax, p->t[1] + ay };
+        mtx_t loc = {cosf(rz) * sx, sinf(rz) * sx, -sinf(rz) * sy, cosf(rz) * sy, p->t[0] + ax, p->t[1] + ay};
         world[i] = mul(pm, &loc);
 
         bool vis = (p->flags & 1) || (flags & WL_HIDDEN);
@@ -1377,8 +1474,10 @@ static void draw_layout(canvas_t *cv, const wlayout_t *l, const mtx_t *base, flo
         if (p->kind == K_PIC) {
             float xy[4][2], uv[4][2];
             rect_xy(r[0], r[1], r[2], r[3], xy);
-            if (p->has_uv) memcpy(uv, p->uv, sizeof(uv));
-            else rect_uv(0, 0, 1, 1, uv);
+            if (p->has_uv)
+                memcpy(uv, p->uv, sizeof(uv));
+            else
+                rect_uv(0, 0, 1, 1, uv);
             fill_t f = mat_fill(l, p->mat, galpha[i]);
             quad(cv, &world[i], &f, xy, uv, (const uint8_t (*)[4])p->vc);
         } else if (p->kind == K_WND) {
@@ -1386,21 +1485,22 @@ static void draw_layout(canvas_t *cv, const wlayout_t *l, const mtx_t *base, flo
         } else if (p->kind == K_TXT) {
             draw_text(cv, l, &world[i], p, galpha[i]);
         } else if (p->kind == K_PRT && p->part && depth < MAX_DEPTH) {
-            mtx_t mg = { p->mag[0], 0, 0, p->mag[1], 0, 0 };
+            mtx_t mg = {p->mag[0], 0, 0, p->mag[1], 0, 0};
             mtx_t pm2 = mul(&world[i], &mg);
             draw_layout(cv, p->part, &pm2, galpha[i], flags & ~WL_BOXES, depth + 1);
         }
         if (flags & WL_BOXES) {
-            static const uint8_t col[][3] = { { 128, 128, 128 }, { 0, 255, 255 }, { 255, 255, 0 },
-                                              { 255, 0, 255 },   { 255, 128, 0 }, { 0, 255, 0 }, { 128, 128, 255 } };
+            static const uint8_t col[][3] = {{128, 128, 128}, {0, 255, 255}, {255, 255, 0},  {255, 0, 255},
+                                             {255, 128, 0},   {0, 255, 0},   {128, 128, 255}};
             const uint8_t *c = col[p->kind];
-            float pts[4][2] = { { r[0], r[1] }, { r[2], r[1] }, { r[2], r[3] }, { r[0], r[3] } };
+            float pts[4][2] = {{r[0], r[1]}, {r[2], r[1]}, {r[2], r[3]}, {r[0], r[3]}};
             float sxy[4][2];
             for (int k = 0; k < 4; k++) {
                 sxy[k][0] = world[i].a * pts[k][0] + world[i].c * pts[k][1] + world[i].x;
                 sxy[k][1] = world[i].b * pts[k][0] + world[i].d * pts[k][1] + world[i].y;
             }
-            for (int k = 0; k < 4; k++) line(cv, sxy[k][0], sxy[k][1], sxy[(k + 1) & 3][0], sxy[(k + 1) & 3][1], c);
+            for (int k = 0; k < 4; k++)
+                line(cv, sxy[k][0], sxy[k][1], sxy[(k + 1) & 3][0], sxy[(k + 1) & 3][1], c);
         }
     }
     free(world);
@@ -1420,7 +1520,7 @@ void wlayout_render(const wlayout_t *l, uint8_t *rgb, int w, int h, float zoom, 
         }
     float fit = fminf(w / l->w, h / l->h) * (zoom > 0 ? zoom : 1);
     /* layout space (Y up, origin in the middle) to pixels */
-    mtx_t base = { fit, 0, 0, -fit, w / 2.f - pan_x * fit, h / 2.f + pan_y * fit };
-    canvas_t cv = { rgb, w, h, font };
+    mtx_t base = {fit, 0, 0, -fit, w / 2.f - pan_x * fit, h / 2.f + pan_y * fit};
+    canvas_t cv = {rgb, w, h, font};
     draw_layout(&cv, l, &base, 1, flags, 0);
 }

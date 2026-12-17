@@ -40,7 +40,7 @@ extern "C" {
  * @return A pointer to a zero-initialized memory area.
  * @since 4.0.0
  */
-PROJECTM_EXPORT char* projectm_alloc_string(unsigned int length);
+PROJECTM_EXPORT char *projectm_alloc_string(unsigned int length);
 
 /**
  * @brief Frees the memory of an allocated string.
@@ -53,7 +53,7 @@ PROJECTM_EXPORT char* projectm_alloc_string(unsigned int length);
  * @param str A pointer returned by projectm_alloc_string().
  * @since 4.0.0
  */
-PROJECTM_EXPORT void projectm_free_string(const char* str);
+PROJECTM_EXPORT void projectm_free_string(const char *str);
 
 #ifdef __cplusplus
 } // extern "C"

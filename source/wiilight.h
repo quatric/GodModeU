@@ -12,11 +12,26 @@ static inline void wiilight_init(void) {}
 static inline void wiilight_load_setting(void) {}
 static inline void wiilight_shutdown(void) {}
 static inline void wiilight_off(void) {}
-static inline void wiilight_glow(int level) { (void)level; }
+static inline void wiilight_glow(int level)
+{
+    (void)level;
+}
 static inline void wiilight_pulse(void) {}
-static inline void wiilight_pattern(int id) { (void)id; }
-static inline void wiilight_breathe(bool on) { (void)on; }
-static inline bool wiilight_enabled(void) { return false; }
-static inline void wiilight_set_enabled(bool on) { (void)on; }
+static inline void wiilight_pattern(int id)
+{
+    (void)id;
+}
+static inline void wiilight_breathe(bool on)
+{
+    (void)on;
+}
+static inline bool wiilight_enabled(void)
+{
+    return false;
+}
+static inline void wiilight_set_enabled(bool on)
+{
+    (void)on;
+}
 
 #endif

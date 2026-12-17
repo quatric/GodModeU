@@ -70,7 +70,8 @@ PROJECTM_EXPORT void projectm_opengl_render_frame_fbo(projectm_handle instance, 
  * @param height The height in screen coordinates. Negative values will flip the image vertically.
  * @since 4.2.0
  */
-PROJECTM_EXPORT void projectm_opengl_burn_texture(projectm_handle instance, uint32_t texture, int left, int top, int width, int height);
+PROJECTM_EXPORT void projectm_opengl_burn_texture(projectm_handle instance, uint32_t texture, int left, int top,
+                                                  int width, int height);
 
 #ifdef __cplusplus
 } // extern "C"

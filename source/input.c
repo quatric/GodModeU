@@ -23,7 +23,7 @@
 #include "alarm.h"
 #include "app.h"
 
-static int last_remote = -1;                    /* the Wii Remote channel that pressed something last, or -1 */
+static int last_remote = -1; /* the Wii Remote channel that pressed something last, or -1 */
 
 /* After each INPUT_Update: which controller is in use, so the system keyboard opens on its screen. */
 static void note_device(void)
@@ -31,10 +31,14 @@ static void note_device(void)
     input_device d;
     for (int i = 0; INPUT_DeviceGet(i, &d); i++)
         if (d.down)
-            last_remote = (d.kind == INPUT_DEV_WIIMOTE || d.kind == INPUT_DEV_PRO) && d.port >= 0 && d.port < 4 ? d.port : -1;
+            last_remote =
+                (d.kind == INPUT_DEV_WIIMOTE || d.kind == INPUT_DEV_PRO) && d.port >= 0 && d.port < 4 ? d.port : -1;
 }
 
-int input_last_remote(void) { return last_remote; }
+int input_last_remote(void)
+{
+    return last_remote;
+}
 
 void input_init(void)
 {
@@ -43,9 +47,9 @@ void input_init(void)
     /* a tap on the GamePad is A where the finger is: it picks a row, presses a button, draws */
     INPUT_SetTouchButton(WPAD_BUTTON_A);
 
-    INPUT_KeyboardMapSet(0x4C, 0);                  /* Delete: unused here */
-    INPUT_KeyboardMapSet(0x06, WPAD_BUTTON_PLUS);   /* C: copy */
-    INPUT_KeyboardMapSet(0x19, WPAD_BUTTON_MINUS);  /* V: cut  */
+    INPUT_KeyboardMapSet(0x4C, 0);                 /* Delete: unused here */
+    INPUT_KeyboardMapSet(0x06, WPAD_BUTTON_PLUS);  /* C: copy */
+    INPUT_KeyboardMapSet(0x19, WPAD_BUTTON_MINUS); /* V: cut  */
 }
 
 void input_shutdown(void)
@@ -74,14 +78,17 @@ static void stick_update(void)
     stick_now = d;
 }
 
-static u32 held_all(void) { return INPUT_ButtonsHeld() | stick_now; }
+static u32 held_all(void)
+{
+    return INPUT_ButtonsHeld() | stick_now;
+}
 
 bool input_stick(int which, float *x, float *y)
 {
     float sx = 0, sy = 0, len = INPUT_Stick(which, &sx, &sy, NULL), dead = 0.15f;
     *x = *y = 0;
     if (len <= dead) return false;
-    float k = (len - dead) / (1 - dead) / len;          /* from the edge of the dead zone, so slow moves stay slow */
+    float k = (len - dead) / (1 - dead) / len; /* from the edge of the dead zone, so slow moves stay slow */
     *x = sx * k;
     *y = sy * k;
     return true;
@@ -100,7 +107,10 @@ static void touch_note(void)
     touch_before = touching;
 }
 
-bool input_pointer_click(void) { return touch_a || (INPUT_MouseButtonsPressed() & INPUT_MOUSE_LEFT); }
+bool input_pointer_click(void)
+{
+    return touch_a || (INPUT_MouseButtonsPressed() & INPUT_MOUSE_LEFT);
+}
 
 /* ---------------------------------------------------------------- Aroma's plugin menu combo */
 
@@ -118,8 +128,7 @@ static bool aroma_combo(void)
     bool combo = false;
     input_device d;
     for (int i = 0; i < INPUT_DeviceCount(); i++) {
-        if (!INPUT_DeviceGet(i, &d))
-            continue;
+        if (!INPUT_DeviceGet(i, &d)) continue;
         if (d.kind == INPUT_DEV_GAMEPAD) {
             /* Aroma zeroes the GamePad sample where the combo completes, so two of its buttons held
              * just before an empty sample count too */
@@ -150,19 +159,24 @@ static u32 shot_combo(u32 down)
         sfx_play(ui_screenshot(path, sizeof(path)) ? SFX_CLICK : SFX_LONGTAP);
         return down;
     }
-    if (now && !pending) { pending = now; age = 0; return down; }
-    if (pending && ++age >= 4) { down |= pending; pending = 0; }
+    if (now && !pending) {
+        pending = now;
+        age = 0;
+        return down;
+    }
+    if (pending && ++age >= 4) {
+        down |= pending;
+        pending = 0;
+    }
     return down;
 }
 
 static u32 detect(u8 DownOrHeld, bool wait)
 {
-    ptr_overlay_update();                           /* an arrow taken away by a redraw is back before the next frame */
+    ptr_overlay_update(); /* an arrow taken away by a redraw is back before the next frame */
     ui_saver_draw();
-    if (wait)
-        VIDEO_WaitVSync();
-    if (!WHBProcIsRunning())
-        g_quit_request = true;
+    if (wait) VIDEO_WaitVSync();
+    if (!WHBProcIsRunning()) g_quit_request = true;
 
     INPUT_Update();
 
@@ -179,15 +193,13 @@ static u32 detect(u8 DownOrHeld, bool wait)
     }
     combo_down = combo;
     /* the combo is Aroma's, not a file manager command */
-    if (combo)
-        return 0;
+    if (combo) return 0;
     ui_hint_update();
     ptr_overlay_update();
     alarm_poll();
     if (ui_saver_input(INPUT_ButtonsDown() || held_all() || (INPUT_MouseButtonsPressed() & INPUT_MOUSE_LEFT)))
-        return 0;                                   /* shortcut: pointing alone doesn't count as activity */
-    if (DownOrHeld != IN_DOWN)
-        return held_all();
+        return 0; /* shortcut: pointing alone doesn't count as activity */
+    if (DownOrHeld != IN_DOWN) return held_all();
     u32 down = INPUT_ButtonsDown() | (stick_now & ~stick_before);
     down = shot_combo(down);
     /* a click on a footer hint ("B Stop") is that button */
@@ -222,12 +234,18 @@ u32 input_pressed(void)
 
     u32 down = DetectInput(IN_DOWN);
     u32 held = held_all() & DPAD;
-    if (down & WPAD_BUTTON_A) sfx_play(SFX_CLICK);
-    else if (down & WPAD_BUTTON_B) sfx_play(SFX_LONGTAP);
-    else if (down & WPAD_BUTTON_LEFT) sfx_play(SFX_PAGEUP);
-    else if (down & WPAD_BUTTON_RIGHT) sfx_play(SFX_PAGEDOWN);
-    else if (down & (WPAD_BUTTON_UP | WPAD_BUTTON_DOWN)) sfx_play(SFX_UPDOWN);   /* TiVo mode only */
-    else if (down) sfx_play(SFX_MOVEPAGE);                                       /* 1, 2, +, -, HOME */
+    if (down & WPAD_BUTTON_A)
+        sfx_play(SFX_CLICK);
+    else if (down & WPAD_BUTTON_B)
+        sfx_play(SFX_LONGTAP);
+    else if (down & WPAD_BUTTON_LEFT)
+        sfx_play(SFX_PAGEUP);
+    else if (down & WPAD_BUTTON_RIGHT)
+        sfx_play(SFX_PAGEDOWN);
+    else if (down & (WPAD_BUTTON_UP | WPAD_BUTTON_DOWN))
+        sfx_play(SFX_UPDOWN); /* TiVo mode only */
+    else if (down)
+        sfx_play(SFX_MOVEPAGE); /* 1, 2, +, -, HOME */
 
     if (!held || (down & DPAD)) {
         hold_frames = 0;
@@ -238,7 +256,7 @@ u32 input_pressed(void)
     hold_frames++;
     if (hold_frames > 22 && (hold_frames % 3) == 0) {
         down |= held & repeat_mask;
-        if (down & (WPAD_BUTTON_UP | WPAD_BUTTON_DOWN)) sfx_play(SFX_UPDOWN);   /* a tick a step, like TiVo */
+        if (down & (WPAD_BUTTON_UP | WPAD_BUTTON_DOWN)) sfx_play(SFX_UPDOWN); /* a tick a step, like TiVo */
     }
     return down;
 }
@@ -247,8 +265,7 @@ bool input_cancel_held(void)
 {
     INPUT_Update();
     note_device();
-    if (!WHBProcIsRunning())
-        g_quit_request = true;
+    if (!WHBProcIsRunning()) g_quit_request = true;
     return (INPUT_ButtonsHeld() & WPAD_BUTTON_B) != 0;
 }
 

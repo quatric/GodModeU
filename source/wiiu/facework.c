@@ -15,11 +15,11 @@
 #include "pointer.h"
 #include "ui.h"
 
-#define CACHE_MAX 128                   /* 9 MB: every expression of 18 Miis */
+#define CACHE_MAX 128 /* 9 MB: every expression of 18 Miis */
 #define AHEAD_MAX 16
-#define REC_MAX 96
-#define MAX_OPEN 4
-#define STACK (512 * 1024)                /* the renderers need about 20 KB: room to spare, as milkdrop.c has */
+#define REC_MAX   96
+#define MAX_OPEN  4
+#define STACK     (512 * 1024) /* the renderers need about 20 KB: room to spare, as milkdrop.c has */
 
 typedef struct {
     u8 rec[REC_MAX];
@@ -28,7 +28,7 @@ typedef struct {
 
 typedef struct {
     want_t key;
-    u32 *yuy2;                          /* NULL: this Mii can't be drawn */
+    u32 *yuy2; /* NULL: this Mii can't be drawn */
 } entry_t;
 
 struct facework {
@@ -36,7 +36,7 @@ struct facework {
     facework_render render;
     entry_t cache[CACHE_MAX];
     int ncache;
-    want_t now;                         /* the one on the screen */
+    want_t now; /* the one on the screen */
     bool has_now;
     want_t ahead[AHEAD_MAX];
     int nahead;
@@ -49,7 +49,7 @@ static OSCondition wake, done;
 static bool running, quit;
 static facework *open_fw[MAX_OPEN];
 static int nopen;
-static facework *busy;                  /* whose picture the thread is drawing, and which */
+static facework *busy; /* whose picture the thread is drawing, and which */
 static want_t doing;
 
 static bool same(const facework *fw, const want_t *a, const u8 *rec, int expression)
@@ -70,7 +70,7 @@ static void insert(facework *fw, const want_t *w, u32 *yuy2)
         free(yuy2);
         return;
     }
-    if (fw->ncache == CACHE_MAX) {                  /* full: the oldest goes */
+    if (fw->ncache == CACHE_MAX) { /* full: the oldest goes */
         free(fw->cache[0].yuy2);
         memmove(fw->cache, fw->cache + 1, (CACHE_MAX - 1) * sizeof(entry_t));
         fw->ncache--;
@@ -135,8 +135,8 @@ facework *facework_new(int rec_size, facework_render render)
         OSInitCond(&done);
         if (!stack) stack = memalign(16, STACK);
         quit = false;
-        if (!stack || !OSCreateThread(&thread, worker, 0, NULL, stack + STACK, STACK, 20,
-                                      OS_THREAD_ATTRIB_AFFINITY_CPU2)) {
+        if (!stack ||
+            !OSCreateThread(&thread, worker, 0, NULL, stack + STACK, STACK, 20, OS_THREAD_ATTRIB_AFFINITY_CPU2)) {
             free(fw);
             return NULL;
         }
@@ -173,7 +173,8 @@ void facework_free(facework *fw)
         OSJoinThread(&thread, &r);
         running = false;
     }
-    for (int i = 0; i < fw->ncache; i++) free(fw->cache[i].yuy2);
+    for (int i = 0; i < fw->ncache; i++)
+        free(fw->cache[i].yuy2);
     free(fw);
 }
 
@@ -183,7 +184,7 @@ static void blit(const u32 *src, int x, int y)
     u8 *fb = ui_framebuffer(&fw, &fh);
     ptr_hide();
     if (!fb) return;
-    x &= ~1;                                        /* YUY2: pixels go out in pairs */
+    x &= ~1; /* YUY2: pixels go out in pairs */
     for (int dy = 0; dy < MIIFACE_HEIGHT; dy++) {
         int sy = y + dy;
         if (sy < 0 || sy >= fh) continue;
@@ -201,7 +202,7 @@ int facework_draw(facework *fw, const u8 *rec, int expression, int x, int y)
     if (!fw) return FACE_NONE;
     OSLockMutex(&mtx);
     int i = find(fw, rec, expression);
-    blit(i >= 0 ? fw->cache[i].yuy2 : NULL, x, y);  /* under the lock: the thread can't drop it meanwhile */
+    blit(i >= 0 ? fw->cache[i].yuy2 : NULL, x, y); /* under the lock: the thread can't drop it meanwhile */
     int r = i < 0 ? FACE_LATER : fw->cache[i].yuy2 ? FACE_SHOWN : FACE_NONE;
     if (i < 0 && !(busy == fw && same(fw, &doing, rec, expression))) {
         memcpy(fw->now.rec, rec, fw->rec_size);

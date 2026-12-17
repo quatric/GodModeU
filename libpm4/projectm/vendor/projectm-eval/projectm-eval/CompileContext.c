@@ -10,10 +10,10 @@
 #include <stdlib.h>
 #include <string.h>
 
-prjm_eval_compiler_context_t* prjm_eval_create_compile_context(projectm_eval_mem_buffer global_memory,
+prjm_eval_compiler_context_t *prjm_eval_create_compile_context(projectm_eval_mem_buffer global_memory,
                                                                PRJM_EVAL_F (*global_variables)[100])
 {
-    prjm_eval_compiler_context_t* cctx = calloc(1, sizeof(prjm_eval_compiler_context_t));
+    prjm_eval_compiler_context_t *cctx = calloc(1, sizeof(prjm_eval_compiler_context_t));
 
     prjm_eval_intrinsic_function_list intrinsics;
     uint32_t intrinsics_count = 0;
@@ -22,11 +22,10 @@ prjm_eval_compiler_context_t* prjm_eval_create_compile_context(projectm_eval_mem
     assert(intrinsics);
     assert(intrinsics_count);
 
-    prjm_eval_function_list_item_t* last_func = NULL;
-    for (int32_t index = (int32_t)intrinsics_count - 1; index >= 0; --index)
-    {
+    prjm_eval_function_list_item_t *last_func = NULL;
+    for (int32_t index = (int32_t)intrinsics_count - 1; index >= 0; --index) {
         assert(&intrinsics[index]);
-        prjm_eval_function_list_item_t* func = malloc(sizeof(prjm_eval_function_list_item_t));
+        prjm_eval_function_list_item_t *func = malloc(sizeof(prjm_eval_function_list_item_t));
         func->function = malloc(sizeof(prjm_eval_function_def_t));
         memcpy(func->function, &intrinsics[index], sizeof(prjm_eval_function_def_t));
         func->function->name = strdup(intrinsics[index].name);
@@ -37,12 +36,9 @@ prjm_eval_compiler_context_t* prjm_eval_create_compile_context(projectm_eval_mem
 
     cctx->memory = prjm_eval_memory_create_buffer();
 
-    if (global_memory)
-    {
+    if (global_memory) {
         cctx->global_memory = global_memory;
-    }
-    else
-    {
+    } else {
         cctx->global_memory = prjm_eval_memory_global();
     }
 
@@ -51,14 +47,13 @@ prjm_eval_compiler_context_t* prjm_eval_create_compile_context(projectm_eval_mem
     return cctx;
 }
 
-void prjm_eval_destroy_compile_context(prjm_eval_compiler_context_t* cctx)
+void prjm_eval_destroy_compile_context(prjm_eval_compiler_context_t *cctx)
 {
     assert(cctx);
 
-    prjm_eval_function_list_item_t* func = cctx->functions.first;
-    while (func)
-    {
-        prjm_eval_function_list_item_t* free_func = func;
+    prjm_eval_function_list_item_t *func = cctx->functions.first;
+    while (func) {
+        prjm_eval_function_list_item_t *free_func = func;
         func = func->next;
 
         free(free_func->function->name);
@@ -66,10 +61,9 @@ void prjm_eval_destroy_compile_context(prjm_eval_compiler_context_t* cctx)
         free(free_func);
     }
 
-    prjm_eval_variable_entry_t* var = cctx->variables.first;
-    while (var)
-    {
-        prjm_eval_variable_entry_t* free_var = var;
+    prjm_eval_variable_entry_t *var = cctx->variables.first;
+    while (var) {
+        prjm_eval_variable_entry_t *free_var = var;
         var = var->next;
 
         free(free_var->variable->name);
@@ -85,7 +79,7 @@ void prjm_eval_destroy_compile_context(prjm_eval_compiler_context_t* cctx)
     free(cctx);
 }
 
-prjm_eval_program_t* prjm_eval_compile_code(prjm_eval_compiler_context_t* cctx, const char* code)
+prjm_eval_program_t *prjm_eval_compile_code(prjm_eval_compiler_context_t *cctx, const char *code)
 {
     yyscan_t scanner;
 
@@ -100,14 +94,13 @@ prjm_eval_program_t* prjm_eval_compile_code(prjm_eval_compiler_context_t* cctx, 
     prjm_eval__delete_buffer(bufferState, scanner);
     prjm_eval_lex_destroy(scanner);
 
-    if (result > 0)
-    {
+    if (result > 0) {
         prjm_eval_destroy_exptreenode(cctx->compile_result);
         cctx->compile_result = NULL;
         return NULL;
     }
 
-    prjm_eval_program_t* program = malloc(sizeof(prjm_eval_program_t));
+    prjm_eval_program_t *program = malloc(sizeof(prjm_eval_program_t));
     program->cctx = cctx;
     program->program = cctx->compile_result;
     cctx->compile_result = NULL;
@@ -115,10 +108,9 @@ prjm_eval_program_t* prjm_eval_compile_code(prjm_eval_compiler_context_t* cctx, 
     return program;
 }
 
-void prjm_eval_destroy_code(prjm_eval_program_t* program)
+void prjm_eval_destroy_code(prjm_eval_program_t *program)
 {
-    if (!program)
-    {
+    if (!program) {
         return;
     }
 
@@ -126,35 +118,31 @@ void prjm_eval_destroy_code(prjm_eval_program_t* program)
     free(program);
 }
 
-void prjm_eval_reset_context_vars(prjm_eval_compiler_context_t* cctx)
+void prjm_eval_reset_context_vars(prjm_eval_compiler_context_t *cctx)
 {
     assert(cctx);
 
-    prjm_eval_variable_entry_t* var = cctx->variables.first;
-    while (var)
-    {
+    prjm_eval_variable_entry_t *var = cctx->variables.first;
+    while (var) {
         var->variable->value = .0f;
         var = var->next;
     }
 }
 
-const char* prjm_eval_compiler_get_error(prjm_eval_compiler_context_t* cctx, int* line, int* column_start,
-                                         int* column_end)
+const char *prjm_eval_compiler_get_error(prjm_eval_compiler_context_t *cctx, int *line, int *column_start,
+                                         int *column_end)
 {
     assert(cctx);
 
-    if (line)
-    {
+    if (line) {
         *line = cctx->error.line;
     }
 
-    if (column_start)
-    {
+    if (column_start) {
         *column_start = cctx->error.column_start;
     }
 
-    if (column_end)
-    {
+    if (column_end) {
         *column_end = cctx->error.column_end;
     }
 

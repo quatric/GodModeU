@@ -14,14 +14,14 @@
  * @param list A pointer which will receive the list reference.
  * @param count The number of elements inserted into the list.
  */
-void prjm_eval_intrinsic_functions(prjm_eval_intrinsic_function_list_ptr list, uint32_t* count);
+void prjm_eval_intrinsic_functions(prjm_eval_intrinsic_function_list_ptr list, uint32_t *count);
 
 /**
  * @brief Abbreviates parser function declaration.
  * @param func The name of the function, appended to "prjm_eval_func_".
  */
-#define prjm_eval_function_decl(func) \
-    void prjm_eval_func_ ## func(struct prjm_eval_exptreenode* ctx, PRJM_EVAL_F** ret_val)
+#define prjm_eval_function_decl(func)                                                                                  \
+    void prjm_eval_func_##func(struct prjm_eval_exptreenode *ctx, PRJM_EVAL_F **ret_val)
 
 /* Variable and constant access */
 prjm_eval_function_decl(const);

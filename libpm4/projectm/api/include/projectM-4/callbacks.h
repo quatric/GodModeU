@@ -40,7 +40,7 @@ extern "C" {
  *                   e.g. context information.
  * @since 4.0.0
  */
-typedef void (*projectm_preset_switch_requested_event)(bool is_hard_cut, void* user_data);
+typedef void (*projectm_preset_switch_requested_event)(bool is_hard_cut, void *user_data);
 
 /**
  * @brief Callback function that is executed if a preset change failed.
@@ -54,8 +54,7 @@ typedef void (*projectm_preset_switch_requested_event)(bool is_hard_cut, void* u
  *                  e.g. context information.
  * @since 4.0.0
  */
-typedef void (*projectm_preset_switch_failed_event)(const char* preset_filename,
-                                                    const char* message, void* user_data);
+typedef void (*projectm_preset_switch_failed_event)(const char *preset_filename, const char *message, void *user_data);
 
 
 /**
@@ -69,9 +68,9 @@ typedef void (*projectm_preset_switch_failed_event)(const char* preset_filename,
  *                  information.
  * @since 4.0.0
  */
-PROJECTM_EXPORT void projectm_set_preset_switch_requested_event_callback(projectm_handle instance,
-                                                                         projectm_preset_switch_requested_event callback,
-                                                                         void* user_data);
+PROJECTM_EXPORT void
+projectm_set_preset_switch_requested_event_callback(projectm_handle instance,
+                                                    projectm_preset_switch_requested_event callback, void *user_data);
 
 /**
  * @brief Sets a callback function that will be called when a preset change failed.
@@ -86,7 +85,7 @@ PROJECTM_EXPORT void projectm_set_preset_switch_requested_event_callback(project
  */
 PROJECTM_EXPORT void projectm_set_preset_switch_failed_event_callback(projectm_handle instance,
                                                                       projectm_preset_switch_failed_event callback,
-                                                                      void* user_data);
+                                                                      void *user_data);
 
 /**
  * @brief Structure containing texture data returned by the texture load callback.
@@ -107,11 +106,12 @@ PROJECTM_EXPORT void projectm_set_preset_switch_failed_event_callback(projectm_h
  * @since 4.2.0
  */
 typedef struct projectm_texture_load_data {
-    const unsigned char* data; /**< Pointer to raw pixel data in standard OpenGL format (first row is bottom of image). Can be NULL. */
-    unsigned int width;        /**< Width of the texture in pixels. Must be > 0 when providing data or texture_id. */
-    unsigned int height;       /**< Height of the texture in pixels. Must be > 0 when providing data or texture_id. */
-    unsigned int channels;     /**< Number of color channels (3 for RGB, 4 for RGBA). */
-    unsigned int texture_id;   /**< An existing OpenGL texture ID to use. Set to 0 if not used. */
+    const unsigned char
+        *data; /**< Pointer to raw pixel data in standard OpenGL format (first row is bottom of image). Can be NULL. */
+    unsigned int width;      /**< Width of the texture in pixels. Must be > 0 when providing data or texture_id. */
+    unsigned int height;     /**< Height of the texture in pixels. Must be > 0 when providing data or texture_id. */
+    unsigned int channels;   /**< Number of color channels (3 for RGB, 4 for RGBA). */
+    unsigned int texture_id; /**< An existing OpenGL texture ID to use. Set to 0 if not used. */
 } projectm_texture_load_data;
 
 /**
@@ -141,9 +141,8 @@ typedef struct projectm_texture_load_data {
  * @param user_data A user-defined data pointer that was provided when registering the callback.
  * @since 4.2.0
  */
-typedef void (*projectm_texture_load_event)(const char* texture_name,
-                                            projectm_texture_load_data* data,
-                                            void* user_data);
+typedef void (*projectm_texture_load_event)(const char *texture_name, projectm_texture_load_data *data,
+                                            void *user_data);
 
 /**
  * @brief Sets a callback function that will be called when projectM needs to load a texture.
@@ -158,8 +157,7 @@ typedef void (*projectm_texture_load_event)(const char* texture_name,
  * @since 4.2.0
  */
 PROJECTM_EXPORT void projectm_set_texture_load_event_callback(projectm_handle instance,
-                                                              projectm_texture_load_event callback,
-                                                              void* user_data);
+                                                              projectm_texture_load_event callback, void *user_data);
 
 #ifdef __cplusplus
 } // extern "C"

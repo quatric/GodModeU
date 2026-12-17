@@ -12,31 +12,31 @@
 /* The same file builds for the Wii and the Wii U: only the button names and
  * the way text reaches the screen differ. */
 #ifdef BTN_UP
-#define K_UP    BTN_UP
-#define K_DOWN  BTN_DOWN
-#define K_LEFT  BTN_LEFT
-#define K_RIGHT BTN_RIGHT
-#define K_PLUS  BTN_PLUS
-#define K_MINUS BTN_MINUS
-#define K_A     BTN_A
-#define K_B     BTN_B
-#define K_1     BTN_1
-#define K_2     BTN_2
-#define K_HOME  BTN_HOME
+#define K_UP      BTN_UP
+#define K_DOWN    BTN_DOWN
+#define K_LEFT    BTN_LEFT
+#define K_RIGHT   BTN_RIGHT
+#define K_PLUS    BTN_PLUS
+#define K_MINUS   BTN_MINUS
+#define K_A       BTN_A
+#define K_B       BTN_B
+#define K_1       BTN_1
+#define K_2       BTN_2
+#define K_HOME    BTN_HOME
 #define ed_printf ui_printf
 #define ed_putc   ui_putc
 #else
-#define K_UP    WPAD_BUTTON_UP
-#define K_DOWN  WPAD_BUTTON_DOWN
-#define K_LEFT  WPAD_BUTTON_LEFT
-#define K_RIGHT WPAD_BUTTON_RIGHT
-#define K_PLUS  WPAD_BUTTON_PLUS
-#define K_MINUS WPAD_BUTTON_MINUS
-#define K_A     WPAD_BUTTON_A
-#define K_B     WPAD_BUTTON_B
-#define K_1     WPAD_BUTTON_1
-#define K_2     WPAD_BUTTON_2
-#define K_HOME  WPAD_BUTTON_HOME
+#define K_UP      WPAD_BUTTON_UP
+#define K_DOWN    WPAD_BUTTON_DOWN
+#define K_LEFT    WPAD_BUTTON_LEFT
+#define K_RIGHT   WPAD_BUTTON_RIGHT
+#define K_PLUS    WPAD_BUTTON_PLUS
+#define K_MINUS   WPAD_BUTTON_MINUS
+#define K_A       WPAD_BUTTON_A
+#define K_B       WPAD_BUTTON_B
+#define K_1       WPAD_BUTTON_1
+#define K_2       WPAD_BUTTON_2
+#define K_HOME    WPAD_BUTTON_HOME
 #define ed_printf printf
 #define ed_putc   putchar
 #endif
@@ -45,13 +45,12 @@
 #define HEX_MAX_BYTES  (4u * 1024 * 1024)
 #define TEXT_MAX_BYTES (1024u * 1024)
 #define TEXT_MAX_LINES 20000
-#define LINE_EDIT_MAX  400     /* longest line the roller will take */
+#define LINE_EDIT_MAX  400 /* longest line the roller will take */
 
 static bool editable_here(const char *path)
 {
     if (vfs_is_readonly(path)) {
-        ui_message("READ-ONLY", C_YELLOW,
-                   "This file is read-only. Copy it to the SD card or a USB drive to edit it.");
+        ui_message("READ-ONLY", C_YELLOW, "This file is read-only. Copy it to the SD card or a USB drive to edit it.");
         return false;
     }
 #ifndef BTN_UP
@@ -79,11 +78,8 @@ static bool write_back(const char *path, const u8 *data, u32 len)
         ok = vfs_write(&f, data + done, n) == (s32)n;
         done += n;
     }
-    if (!vfs_close_checked(&f))
-        ok = false;
-    if (!ok)
-        ui_message("ERROR", C_RED,
-                   g_write_err ? g_write_err : "Writing failed. The file may be incomplete.");
+    if (!vfs_close_checked(&f)) ok = false;
+    if (!ok) ui_message("ERROR", C_RED, g_write_err ? g_write_err : "Writing failed. The file may be incomplete.");
     return ok;
 }
 
@@ -116,8 +112,7 @@ static u8 *load_file(const char *path, u32 max, u32 *len, size_t extra)
     while (got < size) {
         u32 n = size - got > 32768 ? 32768 : size - got;
         s32 r = vfs_read(&f, buf + got, n);
-        if (r <= 0)
-            break;
+        if (r <= 0) break;
         got += r;
     }
     vfs_close(&f);
@@ -135,12 +130,10 @@ static u8 *load_file(const char *path, u32 max, u32 *len, size_t extra)
 
 void editor_hex(const char *path)
 {
-    if (!editable_here(path))
-        return;
+    if (!editable_here(path)) return;
     u32 size;
     u8 *buf = load_file(path, HEX_MAX_BYTES, &size, 0);
-    if (!buf)
-        return;
+    if (!buf) return;
     if (size == 0) {
         free(buf);
         ui_message("EMPTY FILE", C_YELLOW,
@@ -222,29 +215,26 @@ void editor_hex(const char *path)
             char tsz[24];
             ui_fmt_size(tsz, sizeof(tsz), size);
             ui_color(C_CYAN, true);
-            ui_field(rows - 3, 1, cols - 2, "Offset %08X / %s   Byte %02X (was %02X)   %u changed",
-                     (unsigned)cur, tsz, buf[cur], orig[cur], (unsigned)changed);
+            ui_field(rows - 3, 1, cols - 2, "Offset %08X / %s   Byte %02X (was %02X)   %u changed", (unsigned)cur, tsz,
+                     buf[cur], orig[cur], (unsigned)changed);
 
             if (editing)
-                ui_field(rows - 2, 1, cols - 2,
-                         "U/D +-1  L/R +-16  +/- +-128  A Keep  B Undo byte");
+                ui_field(rows - 2, 1, cols - 2, "U/D +-1  L/R +-16  +/- +-128  A Keep  B Undo byte");
             else
-                ui_field(rows - 2, 1, cols - 2,
-                         "Arrows Move  +/- Page  A Edit byte  1 Save  B Close");
+                ui_field(rows - 2, 1, cols - 2, "Arrows Move  +/- Page  A Edit byte  1 Save  B Close");
             ui_reset();
             redraw = false;
         }
 
         u32 p = input_pressed();
-        if (!p)
-            continue;
+        if (!p) continue;
         if (editing) {
             int d = 0;
-            if (p & K_UP)    d = 1;
-            if (p & K_DOWN)  d = -1;
+            if (p & K_UP) d = 1;
+            if (p & K_DOWN) d = -1;
             if (p & K_RIGHT) d = 16;
-            if (p & K_LEFT)  d = -16;
-            if (p & K_PLUS)  d = 128;
+            if (p & K_LEFT) d = -16;
+            if (p & K_PLUS) d = 128;
             if (p & K_MINUS) d = -128;
             if (d) {
                 bool was = buf[cur] != orig[cur];
@@ -267,10 +257,10 @@ void editor_hex(const char *path)
 
         u32 c = cur;
         if (p & K_RIGHT) c = cur + 1 < size ? cur + 1 : cur;
-        if (p & K_LEFT)  c = cur ? cur - 1 : 0;
-        if (p & K_DOWN)  c = cur + per < size ? cur + per : size - 1;
-        if (p & K_UP)    c = cur >= (u32)per ? cur - per : cur;
-        if (p & K_PLUS)  c = cur + page < size ? cur + page : size - 1;
+        if (p & K_LEFT) c = cur ? cur - 1 : 0;
+        if (p & K_DOWN) c = cur + per < size ? cur + per : size - 1;
+        if (p & K_UP) c = cur >= (u32)per ? cur - per : cur;
+        if (p & K_PLUS) c = cur + page < size ? cur + page : size - 1;
         if (p & K_MINUS) c = cur >= page ? cur - page : 0;
 
         if (c != cur) {
@@ -294,9 +284,7 @@ void editor_hex(const char *path)
             redraw = true;
         }
         if (p & (K_B | K_HOME)) {
-            if (!changed ||
-                ui_confirm("DISCARD CHANGES", C_YELLOW, "Close without saving the changed bytes?"))
-                break;
+            if (!changed || ui_confirm("DISCARD CHANGES", C_YELLOW, "Close without saving the changed bytes?")) break;
             redraw = true;
         }
     }
@@ -313,8 +301,7 @@ typedef struct {
 
 static bool doc_insert(doc *d, int at, const char *s, size_t len)
 {
-    if (d->n >= TEXT_MAX_LINES)
-        return false;
+    if (d->n >= TEXT_MAX_LINES) return false;
     if (d->n == d->cap) {
         int nc = d->cap ? d->cap * 2 : 256;
         char **nl = realloc(d->line, nc * sizeof(char *));
@@ -334,14 +321,16 @@ static bool doc_insert(doc *d, int at, const char *s, size_t len)
 
 static void doc_free(doc *d)
 {
-    for (int i = 0; i < d->n; i++) free(d->line[i]);
+    for (int i = 0; i < d->n; i++)
+        free(d->line[i]);
     free(d->line);
 }
 
 static bool save_doc(const char *path, const doc *d, bool crlf, bool final_nl)
 {
     size_t total = 0;
-    for (int i = 0; i < d->n; i++) total += strlen(d->line[i]) + (crlf ? 2 : 1);
+    for (int i = 0; i < d->n; i++)
+        total += strlen(d->line[i]) + (crlf ? 2 : 1);
     u8 *out = memalign(32, total + 32);
     if (!out) {
         ui_message("ERROR", C_RED, "Out of memory.");
@@ -364,20 +353,18 @@ static bool save_doc(const char *path, const doc *d, bool crlf, bool final_nl)
 
 void editor_text(const char *path)
 {
-    if (!editable_here(path))
-        return;
+    if (!editable_here(path)) return;
     u32 size;
     u8 *buf = load_file(path, TEXT_MAX_BYTES, &size, 0);
-    if (!buf)
-        return;
+    if (!buf) return;
 
     u32 probe = size < 1024 ? size : 1024, odd = 0;
     for (u32 i = 0; i < probe; i++)
-        if (buf[i] == 0 || (buf[i] < 32 && buf[i] != '\n' && buf[i] != '\r' && buf[i] != '\t'))
-            odd++;
+        if (buf[i] == 0 || (buf[i] < 32 && buf[i] != '\n' && buf[i] != '\r' && buf[i] != '\t')) odd++;
     if (probe && odd * 10 > probe &&
-        !ui_confirm("BINARY FILE", C_YELLOW,
-                    "This doesn't look like text, and saving it as text could damage it. Edit it anyway?\n\nThe hex editor is the safe way to change it.")) {
+        !ui_confirm(
+            "BINARY FILE", C_YELLOW,
+            "This doesn't look like text, and saving it as text could damage it. Edit it anyway?\n\nThe hex editor is the safe way to change it.")) {
         free(buf);
         return;
     }
@@ -390,8 +377,7 @@ void editor_text(const char *path)
     bool ok = true;
     for (u32 i = 0; i <= size && ok; i++) {
         if (i == size || buf[i] == '\n') {
-            if (i == size && s == size && size > 0)
-                break;                       /* text ended with a newline */
+            if (i == size && s == size && size > 0) break; /* text ended with a newline */
             u32 e = i;
             if (e > s && buf[e - 1] == '\r') {
                 e--;
@@ -402,8 +388,7 @@ void editor_text(const char *path)
         }
     }
     free(buf);
-    if (ok && d.n == 0)
-        ok = doc_insert(&d, 0, "", 0);
+    if (ok && d.n == 0) ok = doc_insert(&d, 0, "", 0);
     if (!ok) {
         doc_free(&d);
         ui_message("ERROR", C_RED, "Out of memory, or the file has too many lines (limit 20000).");
@@ -447,23 +432,20 @@ void editor_text(const char *path)
             ui_reset();
 
             ui_color(C_CYAN, true);
-            ui_field(rows - 3, 1, cols - 2, "Line %d / %d   %s", cur + 1, d.n,
-                     crlf ? "CRLF" : "LF");
-            ui_field(rows - 2, 1, cols - 2,
-                     "U/D Line  L/R Page  A Edit  2 Insert  1 Delete  + Save  B Close");
+            ui_field(rows - 3, 1, cols - 2, "Line %d / %d   %s", cur + 1, d.n, crlf ? "CRLF" : "LF");
+            ui_field(rows - 2, 1, cols - 2, "U/D Line  L/R Page  A Edit  2 Insert  1 Delete  + Save  B Close");
             ui_reset();
             redraw = false;
         }
 
         u32 p = input_pressed();
-        if (!p)
-            continue;
+        if (!p) continue;
 
         int c = cur;
-        if (p & K_DOWN)  c = cur + 1 < d.n ? cur + 1 : cur;
-        if (p & K_UP)    c = cur ? cur - 1 : 0;
+        if (p & K_DOWN) c = cur + 1 < d.n ? cur + 1 : cur;
+        if (p & K_UP) c = cur ? cur - 1 : 0;
         if (p & K_RIGHT) c = cur + L - 1 < d.n ? cur + L - 1 : d.n - 1;
-        if (p & K_LEFT)  c = cur >= L - 1 ? cur - (L - 1) : 0;
+        if (p & K_LEFT) c = cur >= L - 1 ? cur - (L - 1) : 0;
         if (c != cur) {
             cur = c;
             redraw = true;
@@ -475,8 +457,7 @@ void editor_text(const char *path)
                            "This line is longer than 400 characters, too long to edit with the roller.");
             } else {
                 strcpy(edit_buf, d.line[cur]);
-                if (ui_text_edit("EDIT LINE", edit_buf, LINE_EDIT_MAX) &&
-                    strcmp(edit_buf, d.line[cur])) {
+                if (ui_text_edit("EDIT LINE", edit_buf, LINE_EDIT_MAX) && strcmp(edit_buf, d.line[cur])) {
                     char *copy = strdup(edit_buf);
                     if (copy) {
                         free(d.line[cur]);
@@ -488,7 +469,7 @@ void editor_text(const char *path)
             redraw = true;
         }
 
-        if (p & K_2) {                       /* new empty line below, then edit it */
+        if (p & K_2) { /* new empty line below, then edit it */
             if (doc_insert(&d, cur + 1, "", 0)) {
                 cur++;
                 dirty = true;
@@ -521,9 +502,7 @@ void editor_text(const char *path)
         }
 
         if (p & (K_B | K_HOME)) {
-            if (!dirty ||
-                ui_confirm("DISCARD CHANGES", C_YELLOW, "Close without saving your changes?"))
-                break;
+            if (!dirty || ui_confirm("DISCARD CHANGES", C_YELLOW, "Close without saving your changes?")) break;
             redraw = true;
         }
     }

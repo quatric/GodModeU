@@ -40,7 +40,7 @@ struct projectm_eval_code;
 /**
  * @brief Buffer pointer for megabuf/gmegabuf memory.
  */
-typedef PRJM_EVAL_F** projectm_eval_mem_buffer;
+typedef PRJM_EVAL_F **projectm_eval_mem_buffer;
 
 
 /**
@@ -86,24 +86,25 @@ void projectm_eval_memory_global_destroy();
  *                         the special reg00 to reg99 variables. If NULL, a built-in global storage will be used.
  * @return A handle to the new execution context, or NULL if the context could not be created.
  */
-struct projectm_eval_context* projectm_eval_context_create(projectm_eval_mem_buffer global_mem,
-                                                           PRJM_EVAL_F (* global_variables)[100]);
+struct projectm_eval_context *projectm_eval_context_create(projectm_eval_mem_buffer global_mem,
+                                                           PRJM_EVAL_F (*global_variables)[100]);
 
 /**
  * @brief Destroys an execution context and frees all associated resources.
  * Any code and variable references associated with the destroyed context will become invalid
  * and must not be used after calling this function.
- * @note This will not destroy any remaining code handles. Call @a projectm_eval_code_destroy() on each handle separately.
+ * @note This will not destroy any remaining code handles. Call @a projectm_eval_code_destroy() on each handle
+ * separately.
  * @param ctx The context to destroy.
  */
-void projectm_eval_context_destroy(struct projectm_eval_context* ctx);
+void projectm_eval_context_destroy(struct projectm_eval_context *ctx);
 
 /**
  * @brief Frees the allocated memory of the context-local buffer, effectively resetting it.
  * This will not clear the global memory buffer associated with the context.
  * @param ctx The context which memory should be freed.
  */
-void projectm_eval_context_free_memory(struct projectm_eval_context* ctx);
+void projectm_eval_context_free_memory(struct projectm_eval_context *ctx);
 
 /**
  * @brief Sets all context variables to 0.0.
@@ -111,7 +112,7 @@ void projectm_eval_context_free_memory(struct projectm_eval_context* ctx);
  * will also stay unchanged.
  * @param ctx The context in which to reset the variables.
  */
-void projectm_eval_context_reset_variables(struct projectm_eval_context* ctx);
+void projectm_eval_context_reset_variables(struct projectm_eval_context *ctx);
 
 /**
  * @brief Registers a variable and returns the value pointer.
@@ -122,7 +123,7 @@ void projectm_eval_context_reset_variables(struct projectm_eval_context* ctx);
  * @param var_name The name of the variable. Case-insensitive.
  * @return A pointer to the actual value of the variable.
  */
-PRJM_EVAL_F* projectm_eval_context_register_variable(struct projectm_eval_context* ctx, const char* var_name);
+PRJM_EVAL_F *projectm_eval_context_register_variable(struct projectm_eval_context *ctx, const char *var_name);
 
 /**
  * @brief Compiled the given code into an executable program.
@@ -131,7 +132,7 @@ PRJM_EVAL_F* projectm_eval_context_register_variable(struct projectm_eval_contex
  * @param code The code to compile.
  * @return A handle for the compiled program or NULL if compilation failed.
  */
-struct projectm_eval_code* projectm_eval_code_compile(struct projectm_eval_context* ctx, const char* code);
+struct projectm_eval_code *projectm_eval_code_compile(struct projectm_eval_context *ctx, const char *code);
 
 /**
  * @brief Destroys a previously compiled code handle.
@@ -140,14 +141,14 @@ struct projectm_eval_code* projectm_eval_code_compile(struct projectm_eval_conte
  * the state. Do not use the code handle after destroying it.
  * @param code_handle The code handle to destroy.
  */
-void projectm_eval_code_destroy(struct projectm_eval_code* code_handle);
+void projectm_eval_code_destroy(struct projectm_eval_code *code_handle);
 
 /**
  * @brief Executes the code in the given handle.
  * @param code_handle The compiled code to execute.
  * @return The return value of the last expression on the top-level instruction list of the program.
  */
-PRJM_EVAL_F projectm_eval_code_execute(struct projectm_eval_code* code_handle);
+PRJM_EVAL_F projectm_eval_code_execute(struct projectm_eval_code *code_handle);
 
 /**
  * @brief Returns the error message of the last failed compile operation in the given context.
@@ -159,7 +160,7 @@ PRJM_EVAL_F projectm_eval_code_execute(struct projectm_eval_code* code_handle);
  *               Pass NULL if the value is of no interest.
  * @return A pointer to an error message. The context keeps ownership of the pointer, do not free it.
  */
-const char* projectm_eval_get_error(struct projectm_eval_context* ctx, int* line, int* column);
+const char *projectm_eval_get_error(struct projectm_eval_context *ctx, int *line, int *column);
 
 #ifdef __cplusplus
 };

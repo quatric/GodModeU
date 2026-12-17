@@ -19,8 +19,8 @@
 #include "wiiufmt.h"
 #include "wiiufmt/wlayout.h"
 
-#define TOP    48                           /* the two text lines above */
-#define BOTTOM 32                           /* and the key strip below */
+#define TOP      48 /* the two text lines above */
+#define BOTTOM   32 /* and the key strip below */
 #define MAX_FILE (32u << 20)
 
 extern const uint8_t console_font_8x16[4096];
@@ -57,8 +57,8 @@ typedef struct {
 static u8 *fetch(void *ctx, const char *name, uint32_t *len)
 {
     where_t *w = ctx;
-    const char *tries[] = { "%s/timg/%s", "%s/%s", "%s/timg/%s", "%s/blyt/%s", "%s/%s" };
-    const char *base[] = { w->up, w->dir, w->dir, w->up, w->up };
+    const char *tries[] = {"%s/timg/%s", "%s/%s", "%s/timg/%s", "%s/blyt/%s", "%s/%s"};
+    const char *base[] = {w->up, w->dir, w->dir, w->up, w->up};
     char p[1024];
     for (int i = 0; i < 5; i++) {
         if (!base[i][0]) continue;
@@ -130,11 +130,13 @@ static void show(const u8 *rgb, int w, int h, bool half)
         u32 *row = (u32 *)(fb + (TOP + y) * fw * 2);
         if (half) {
             const u8 *s = rgb + (size_t)(y / 2) * (w / 2) * 3;
-            for (int x = 0; x + 1 < w && x + 1 < fw; x += 2) row[x / 2] = yuy2_pair(s + x / 2 * 3, s + x / 2 * 3);
+            for (int x = 0; x + 1 < w && x + 1 < fw; x += 2)
+                row[x / 2] = yuy2_pair(s + x / 2 * 3, s + x / 2 * 3);
             continue;
         }
         const u8 *s = rgb + (size_t)y * w * 3;
-        for (int x = 0; x + 1 < w && x + 1 < fw; x += 2) row[x / 2] = yuy2_pair(s + x * 3, s + x * 3 + 3);
+        for (int x = 0; x + 1 < w && x + 1 < fw; x += 2)
+            row[x / 2] = yuy2_pair(s + x * 3, s + x * 3 + 3);
     }
 }
 
@@ -142,10 +144,14 @@ static void show(const u8 *rgb, int w, int h, bool half)
 static int next_flags(int f)
 {
     switch (f & (WL_BOXES | WL_HIDDEN)) {
-    case 0: return WL_BOXES;
-    case WL_BOXES: return WL_BOXES | WL_HIDDEN;
-    case WL_BOXES | WL_HIDDEN: return WL_HIDDEN;
-    default: return 0;
+    case 0:
+        return WL_BOXES;
+    case WL_BOXES:
+        return WL_BOXES | WL_HIDDEN;
+    case WL_BOXES | WL_HIDDEN:
+        return WL_HIDDEN;
+    default:
+        return 0;
     }
 }
 
@@ -178,7 +184,7 @@ static bool layout_of_anim(const char *anim_path, const u8 *b, u32 len, char *ou
             snprintf(p, sizeof(p), "%s/%s", dir, e[i].name);
             u32 ll;
             u8 *lb = load_all(p, &ll, 0x14);
-            wlayout_t *l = lb ? wlayout_load(lb, ll, NULL, NULL, &err) : NULL;   /* no textures: only its panes */
+            wlayout_t *l = lb ? wlayout_load(lb, ll, NULL, NULL, &err) : NULL; /* no textures: only its panes */
             free(lb);
             if (!l) continue;
             int m = wlayout_anim_matches(l, a);
@@ -230,17 +236,21 @@ static bool view(const char *path, const char *play)
     where_t w;
     snprintf(w.dir, sizeof(w.dir), "%s", path);
     char *slash = strrchr(w.dir, '/');
-    if (slash) *slash = 0;
-    else w.dir[0] = 0;
+    if (slash)
+        *slash = 0;
+    else
+        w.dir[0] = 0;
     snprintf(w.up, sizeof(w.up), "%s", w.dir);
     slash = strrchr(w.up, '/');
-    if (slash && !strcmp(slash, "/blyt")) *slash = 0;
-    else w.up[0] = 0;
+    if (slash && !strcmp(slash, "/blyt"))
+        *slash = 0;
+    else
+        w.up[0] = 0;
 
     const char *err = NULL;
     wlayout_t *l = wlayout_load(b, len, fetch, &w, &err);
     free(b);
-    if (!l) return false;                   /* the text dump instead */
+    if (!l) return false; /* the text dump instead */
 
     int fw, fh;
     ui_framebuffer(&fw, &fh);
@@ -254,7 +264,7 @@ static bool view(const char *path, const char *play)
 
     wlanim_t *anims[MAX_ANIMS];
     static char anim_names[MAX_ANIMS][64];
-    int nanim = 0, anim = -1;               /* the animation playing, or none */
+    int nanim = 0, anim = -1; /* the animation playing, or none */
     {
         ui_splash("Looking for animations...");
         nanim = find_anims(&w, l, anims, anim_names, MAX_ANIMS);
@@ -273,7 +283,7 @@ static bool view(const char *path, const char *play)
     bool redraw = true;
     /* slow: a whole frame took long enough to lag, so while it moves it is drawn at half size, then whole */
     bool slow = false, last_half = false, active = false;
-    ptr_drag drag = { 0 };
+    ptr_drag drag = {0};
     ptr_begin();
     ui_clear();
 
@@ -291,7 +301,7 @@ static bool view(const char *path, const char *play)
             wlayout_render(l, rgb, half ? vw / 2 : vw, half ? vh / 2 : vh, zoom, px, py, flags, console_font_8x16);
             if (!half) slow = OSTicksToMilliseconds(OSGetSystemTime() - t) > 50;
             last_half = half;
-            screen_hold(true);              /* shown half copied, a moving picture tears */
+            screen_hold(true); /* shown half copied, a moving picture tears */
             show(rgb, vw, vh, half);
             if (!(in.pictures + in.texts + in.windows + in.parts) && !(flags & WL_BOXES)) {
                 /* over the picture, which ui_field's cache doesn't know it covered */
@@ -303,20 +313,23 @@ static bool view(const char *path, const char *play)
             }
             ui_color(C_WHITE, true);
             ui_field(0, 0, ui_cols() - 1, " LAYOUT  %s  %gx%g  x%.2g%s%s", vfs_basename(path), (double)in.w,
-                     (double)in.h, (double)zoom, flags & WL_HIDDEN ? "  +hidden" : "", flags & WL_BOXES ? "  +boxes" : "");
+                     (double)in.h, (double)zoom, flags & WL_HIDDEN ? "  +hidden" : "",
+                     flags & WL_BOXES ? "  +boxes" : "");
             if (anim >= 0) {
                 int fr = wlanim_frames(anims[anim]);
                 ui_field(1, 0, ui_cols() - 1, " BFLAN  animation %d/%d  %s  frame %d/%d%s", anim + 1, nanim,
                          wlanim_name(anims[anim]), fr > 0 ? (int)frame % fr : 0, fr, "");
             } else {
-                ui_field(1, 0, ui_cols() - 1, " BFLYT  %d panes: %d pictures, %d texts, %d windows, %d parts (%d hidden)  %d/%d textures%s",
+                ui_field(1, 0, ui_cols() - 1,
+                         " BFLYT  %d panes: %d pictures, %d texts, %d windows, %d parts (%d hidden)  %d/%d textures%s",
                          in.panes, in.pictures, in.texts, in.windows, in.parts, in.hidden, in.textures - in.missing,
                          in.textures, nanim ? "  (not animated)" : "");
             }
             ui_color(C_CYAN, true);
             ui_field(ui_rows() - 1, 0, ui_cols() - 1,
-                     nanim ? " D-Pad/L stick/drag Move  +/- Zoom  A Outlines / hidden  1 Animation  2 Pane list  B Close"
-                           : " D-Pad/L stick/drag Move  +/- Zoom  A Outlines  1 Hidden panes  2 Pane list  B Close");
+                     nanim
+                         ? " D-Pad/L stick/drag Move  +/- Zoom  A Outlines / hidden  1 Animation  2 Pane list  B Close"
+                         : " D-Pad/L stick/drag Move  +/- Zoom  A Outlines  1 Hidden panes  2 Pane list  B Close");
             ui_reset();
             screen_hold(false);
             redraw = false;
@@ -333,7 +346,7 @@ static bool view(const char *path, const char *play)
         active = pev == PD_MOVE || stick ||
                  (held & (WPAD_BUTTON_LEFT | WPAD_BUTTON_RIGHT | WPAD_BUTTON_UP | WPAD_BUTTON_DOWN | WPAD_BUTTON_PLUS |
                           WPAD_BUTTON_MINUS));
-        if (stick) {                        /* moves the view as the D-Pad does */
+        if (stick) { /* moves the view as the D-Pad does */
             px += sx * 12 / fit;
             py += sy * 12 / fit;
             redraw = true;
@@ -393,7 +406,8 @@ static bool view(const char *path, const char *play)
     ptr_hide();
     free(rgb);
     wlayout_free(l);
-    for (int i = 0; i < nanim; i++) wlanim_free(anims[i]);
+    for (int i = 0; i < nanim; i++)
+        wlanim_free(anims[i]);
     ui_clear();
     return true;
 }

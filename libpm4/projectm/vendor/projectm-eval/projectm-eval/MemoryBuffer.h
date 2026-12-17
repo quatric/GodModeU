@@ -53,7 +53,7 @@ void prjm_eval_memory_free_block(projectm_eval_mem_buffer buffer, int block);
  * @param index The memory index (offset) to allocate and return a pointer to.
  * @return A pointer to the newly allocated value, or NULL if the allocation failed.
  */
-PRJM_EVAL_F* prjm_eval_memory_allocate(projectm_eval_mem_buffer buffer, int index);
+PRJM_EVAL_F *prjm_eval_memory_allocate(projectm_eval_mem_buffer buffer, int index);
 
 /**
  * @brief Copies a continuous block of values from one location to another.
@@ -63,10 +63,8 @@ PRJM_EVAL_F* prjm_eval_memory_allocate(projectm_eval_mem_buffer buffer, int inde
  * @param count A pointer to a value with the number of values to copy from src to dest.
  * @return Returns @a offset_dest.
  */
-PRJM_EVAL_F* prjm_eval_memory_copy(projectm_eval_mem_buffer buffer,
-                                   PRJM_EVAL_F* dest,
-                                   PRJM_EVAL_F* src,
-                                   PRJM_EVAL_F* len);
+PRJM_EVAL_F *prjm_eval_memory_copy(projectm_eval_mem_buffer buffer, PRJM_EVAL_F *dest, PRJM_EVAL_F *src,
+                                   PRJM_EVAL_F *len);
 
 /**
  * @brief Sets a continuous block to a single value.
@@ -76,7 +74,5 @@ PRJM_EVAL_F* prjm_eval_memory_copy(projectm_eval_mem_buffer buffer,
  * @param count The number of values to set.
  *
  */
-PRJM_EVAL_F* prjm_eval_memory_set(projectm_eval_mem_buffer buffer,
-                                  PRJM_EVAL_F* dest,
-                                  PRJM_EVAL_F* value,
-                                  PRJM_EVAL_F* len);
+PRJM_EVAL_F *prjm_eval_memory_set(projectm_eval_mem_buffer buffer, PRJM_EVAL_F *dest, PRJM_EVAL_F *value,
+                                  PRJM_EVAL_F *len);

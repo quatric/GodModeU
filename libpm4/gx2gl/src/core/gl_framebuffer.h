@@ -26,10 +26,12 @@ void _gl_FramebufferTexture2D(GLenum target, GLenum attachment, GLenum textarget
 void _gl_FramebufferTextureLayer(GLenum target, GLenum attachment, GLuint texture, GLint level, GLint layer);
 void _gl_FramebufferRenderbuffer(GLenum target, GLenum attachment, GLenum renderbuffertarget, GLuint renderbuffer);
 void _gl_RenderbufferStorage(GLenum target, GLenum internalformat, GLsizei width, GLsizei height);
-void _gl_RenderbufferStorageMultisample(GLenum target, GLsizei samples, GLenum internalformat, GLsizei width, GLsizei height);
+void _gl_RenderbufferStorageMultisample(GLenum target, GLsizei samples, GLenum internalformat, GLsizei width,
+                                        GLsizei height);
 void _gl_GetRenderbufferParameteriv(GLenum target, GLenum pname, GLint *params);
 void _gl_GetFramebufferAttachmentParameteriv(GLenum target, GLenum attachment, GLenum pname, GLint *params);
-void _gl_BlitFramebuffer(GLint srcX0, GLint srcY0, GLint srcX1, GLint srcY1, GLint dstX0, GLint dstY0, GLint dstX1, GLint dstY1, GLbitfield mask, GLenum filter);
+void _gl_BlitFramebuffer(GLint srcX0, GLint srcY0, GLint srcX1, GLint srcY1, GLint dstX0, GLint dstY0, GLint dstX1,
+                         GLint dstY1, GLbitfield mask, GLenum filter);
 void _gl_DrawBuffer(GLenum buf);
 void _gl_DrawBuffers(GLsizei n, const GLenum *bufs);
 void _gl_ReadBuffer(GLenum src);

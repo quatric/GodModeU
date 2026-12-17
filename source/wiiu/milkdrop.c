@@ -16,7 +16,7 @@
 #include "screen.h"
 #include "vfs.h"
 
-#define AUTO_SECONDS 30                 /* the next preset comes by itself after this */
+#define AUTO_SECONDS 30 /* the next preset comes by itself after this */
 
 static bool open_, failed;
 static int skip;
@@ -40,7 +40,7 @@ static u8 full[PM_W * PM_H * 4];
 
 static void cut(const u8 *src, int w, int h, u8 *dst)
 {
-    float k = (float)PM_W / w;          /* the width fits; the height is the middle band at the same scale */
+    float k = (float)PM_W / w; /* the width fits; the height is the middle band at the same scale */
     for (int y = 0; y < h; y++) {
         int sy = (int)(PM_H / 2 + (y - h / 2) * k);
         if (sy < 0) sy = 0;
@@ -56,10 +56,8 @@ static void cut(const u8 *src, int w, int h, u8 *dst)
 
 bool md_frame(const s16 *pcm, int frames, int w, int h, u8 *rgba)
 {
-    if (w > PM_W || h > PM_H)
-        return false;
-    if (failed || !screen_gx2_lock())
-        return false;
+    if (w > PM_W || h > PM_H) return false;
+    if (failed || !screen_gx2_lock()) return false;
     if (!open_) {
         char err[128] = "";
         if (pm4_open(PM_W, PM_H, AUTO_SECONDS, GMW_REAL "/pm4.log", err, sizeof(err)) != 0) {
@@ -75,8 +73,7 @@ bool md_frame(const s16 *pcm, int frames, int w, int h, u8 *rgba)
         skip = 0;
     }
     bool ok = pm4_frame(pcm, frames, w == PM_W && h == PM_H ? rgba : full) == 0;
-    if (ok && (w != PM_W || h != PM_H))
-        cut(full, w, h, rgba);
+    if (ok && (w != PM_W || h != PM_H)) cut(full, w, h, rgba);
     pm4_status(status, sizeof(status));
     screen_gx2_unlock();
     return ok;

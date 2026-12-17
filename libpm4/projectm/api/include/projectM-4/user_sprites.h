@@ -52,9 +52,7 @@ extern "C" {
  *         unrecognized or the code couldn't be parsed.
  * @since 4.2.0
  */
-PROJECTM_EXPORT uint32_t projectm_sprite_create(projectm_handle instance,
-                                                 const char* type,
-                                                 const char* code);
+PROJECTM_EXPORT uint32_t projectm_sprite_create(projectm_handle instance, const char *type, const char *code);
 
 /**
  * @brief Destroys a single sprite.
@@ -100,7 +98,7 @@ PROJECTM_EXPORT uint32_t projectm_sprite_get_sprite_count(projectm_handle instan
  *                   to zero.
  * @since 4.2.0
  */
-PROJECTM_EXPORT void projectm_sprite_get_sprite_ids(projectm_handle instance, uint32_t* sprite_ids);
+PROJECTM_EXPORT void projectm_sprite_get_sprite_ids(projectm_handle instance, uint32_t *sprite_ids);
 
 /**
  * @brief Sets the limit of concurrently displayed sprites.
@@ -111,8 +109,7 @@ PROJECTM_EXPORT void projectm_sprite_get_sprite_ids(projectm_handle instance, ui
  * @param max_sprites Maximum number of sprites to be displayed at once. Defaults to 16.
  * @since 4.2.0
  */
-PROJECTM_EXPORT void projectm_sprite_set_max_sprites(projectm_handle instance,
-                                                      uint32_t max_sprites);
+PROJECTM_EXPORT void projectm_sprite_set_max_sprites(projectm_handle instance, uint32_t max_sprites);
 
 /**
  * @brief Returns the currently set limit of concurrently displayed sprites.
@@ -132,7 +129,7 @@ PROJECTM_EXPORT uint32_t projectm_sprite_get_max_sprites(projectm_handle instanc
  * @return The current value of the requested variable. Returns 0.0 if the variable is not defined.
  * @since 4.2.0
  */
-PROJECTM_EXPORT double projectm_sprite_get_var(projectm_handle instance, uint32_t sprite_id, const char* var_name);
+PROJECTM_EXPORT double projectm_sprite_get_var(projectm_handle instance, uint32_t sprite_id, const char *var_name);
 
 /**
  * @brief Sets the value of the given variable for a single sprite instance.
@@ -143,7 +140,8 @@ PROJECTM_EXPORT double projectm_sprite_get_var(projectm_handle instance, uint32_
  * @param value The new value.
  * @since 4.2.0
  */
-PROJECTM_EXPORT void projectm_sprite_set_var(projectm_handle instance, uint32_t sprite_id, const char* var_name, double value);
+PROJECTM_EXPORT void projectm_sprite_set_var(projectm_handle instance, uint32_t sprite_id, const char *var_name,
+                                             double value);
 
 #ifdef __cplusplus
 } // extern "C"

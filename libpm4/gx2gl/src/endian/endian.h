@@ -4,10 +4,9 @@
 #include <stdint.h>
 
 
-
-#define swap16(v) __builtin_bswap16(v)
-#define swap32(v) __builtin_bswap32(v)
-#define swap64(v) __builtin_bswap64(v)
+#define swap16(v)        __builtin_bswap16(v)
+#define swap32(v)        __builtin_bswap32(v)
+#define swap64(v)        __builtin_bswap64(v)
 
 
 #define CPU_TO_GPU_16(v) swap16(v)

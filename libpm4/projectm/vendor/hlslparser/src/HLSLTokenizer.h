@@ -1,15 +1,13 @@
 #ifndef HLSL_TOKENIZER_H
 #define HLSL_TOKENIZER_H
 
-namespace M4
-{
+namespace M4 {
 
 /** In addition to the values in this enum, all of the ASCII characters are
 valid tokens. */
-enum HLSLToken
-{
+enum HLSLToken {
     // Built-in types.
-    HLSLToken_Float         = 256,
+    HLSLToken_Float = 256,
     HLSLToken_Float1,
     HLSLToken_Float1x1,
     HLSLToken_Float2,
@@ -39,7 +37,7 @@ enum HLSLToken
     HLSLToken_Half4x1,
     HLSLToken_Half2x4,
     HLSLToken_Half2x3,
-	HLSLToken_Half2x2,
+    HLSLToken_Half2x2,
     HLSLToken_Half3x4,
     HLSLToken_Half3x3,
     HLSLToken_Half3x2,
@@ -67,9 +65,9 @@ enum HLSLToken
     HLSLToken_Double4x2,
 
     HLSLToken_Bool,
-	HLSLToken_Bool2,
-	HLSLToken_Bool3,
-	HLSLToken_Bool4,
+    HLSLToken_Bool2,
+    HLSLToken_Bool3,
+    HLSLToken_Bool4,
     HLSLToken_Int,
     HLSLToken_Int2,
     HLSLToken_Int3,
@@ -133,9 +131,9 @@ enum HLSLToken
     HLSLToken_MinusEqual,
     HLSLToken_TimesEqual,
     HLSLToken_DivideEqual,
-    HLSLToken_AndAnd,       // &&
-    HLSLToken_BarBar,       // ||
-    
+    HLSLToken_AndAnd, // &&
+    HLSLToken_BarBar, // ||
+
     // Other token types.
     HLSLToken_FloatLiteral,
     HLSLToken_IntLiteral,
@@ -146,17 +144,15 @@ enum HLSLToken
     HLSLToken_EndOfStream,
 };
 
-class HLSLTokenizer
-{
-
-public:
-    HLSLTokenizer() { }
+class HLSLTokenizer {
+  public:
+    HLSLTokenizer() {}
 
     /// Maximum string length of an identifier.
     static const int s_maxIdentifier = 255 + 1;
 
     /** The file name is only used for error reporting. */
-    HLSLTokenizer(const char* fileName, const char* buffer, size_t length);
+    HLSLTokenizer(const char *fileName, const char *buffer, size_t length);
 
     /** Advances to the next token in the stream. */
     void Next(const bool EOLSkipping = true);
@@ -166,23 +162,23 @@ public:
 
     /** Returns the number of the current token. */
     float GetFloat() const;
-    int   GetInt() const;
+    int GetInt() const;
 
     /** Returns the identifier for the current token. */
-    const char* GetIdentifier() const;
+    const char *GetIdentifier() const;
 
     /** Returns the line number where the current token began. */
     int GetLineNumber() const;
 
     /** Returns the file name where the current token began. */
-    const char* GetFileName() const;
+    const char *GetFileName() const;
 
     /** Gets a human readable text description of the current token. */
     void GetTokenName(char buffer[s_maxIdentifier]) const;
 
     /** Reports an error using printf style formatting. The current line number
     is included. Only the first error reported will be output. */
-    void Error(const char* format, ...);
+    void Error(const char *format, ...);
 
     /** Gets a human readable text description of the specified token. */
     static void GetTokenName(int token, char buffer[s_maxIdentifier]);
@@ -190,37 +186,37 @@ public:
     /** Returns true if the next caracterer is a whitespace. */
     bool NextIsWhitespace();
 
-    const char* getLastPos(const bool trimmed);
-    const char* getCurrentPos()  { return m_buffer; }
+    const char *getLastPos(const bool trimmed);
+    const char *getCurrentPos()
+    {
+        return m_buffer;
+    }
 
-    void ReturnToPos(const char * pos);
+    void ReturnToPos(const char *pos);
 
-private:
-
+  private:
     bool SkipWhitespace(const bool EOLSkipping);
     bool SkipComment(const char **buffer, const bool EOLSkipping);
-	bool SkipPragmaDirective();
+    bool SkipPragmaDirective();
     bool ScanNumber();
     bool ScanLineDirective();
 
-private:
+  private:
+    const char *m_fileName;
+    const char *m_buffer;
+    const char *m_bufferPrevious;
+    const char *m_bufferEnd;
+    int m_lineNumber;
+    bool m_error;
 
-    const char*         m_fileName;
-    const char*         m_buffer;
-    const char*         m_bufferPrevious;
-    const char*         m_bufferEnd;
-    int                 m_lineNumber;
-    bool                m_error;
-
-    int                 m_token;
-    float               m_fValue;
-    int                 m_iValue;
-    char                m_identifier[s_maxIdentifier];
-    char                m_lineDirectiveFileName[s_maxIdentifier];
-    int                 m_tokenLineNumber;
-
+    int m_token;
+    float m_fValue;
+    int m_iValue;
+    char m_identifier[s_maxIdentifier];
+    char m_lineDirectiveFileName[s_maxIdentifier];
+    int m_tokenLineNumber;
 };
 
-}
+} // namespace M4
 
 #endif

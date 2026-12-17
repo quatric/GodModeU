@@ -37,24 +37,19 @@ extern "C" {
 #include <stdint.h>
 
 struct projectm;                          //!< Opaque projectM instance type.
-typedef struct projectm* projectm_handle; //!< A pointer to the opaque projectM instance.
+typedef struct projectm *projectm_handle; //!< A pointer to the opaque projectM instance.
 
 /**
  * For specifying audio data format.
  * @since 4.0.0
  */
-typedef enum
-{
-    PROJECTM_MONO = 1,
-    PROJECTM_STEREO = 2
-} projectm_channels;
+typedef enum { PROJECTM_MONO = 1, PROJECTM_STEREO = 2 } projectm_channels;
 
 /**
  * Placeholder values that can be used to address channel indices in PCM data arrays.
  * @since 4.0.0
  */
-typedef enum
-{
+typedef enum {
     PROJECTM_CHANNEL_L = 0, //!< Left audio channel.
     PROJECTM_CHANNEL_0 = 0, //!< Left audio channel.
     PROJECTM_CHANNEL_R = 1, //!< Right audio channel.
@@ -65,8 +60,7 @@ typedef enum
  * Waveform render types used in the touch start method.
  * @since 4.0.0
  */
-typedef enum
-{
+typedef enum {
     PROJECTM_TOUCH_TYPE_RANDOM,          //!< Random waveform type.
     PROJECTM_TOUCH_TYPE_CIRCLE,          //!< Draws a circular waveform.
     PROJECTM_TOUCH_TYPE_RADIAL_BLOB,     //!< Draws a radial blob waveform.
@@ -82,8 +76,7 @@ typedef enum
  * Log level constants for use with the logging API functions.
  * @since 4.2.0
  */
-typedef enum
-{
+typedef enum {
     PROJECTM_LOG_LEVEL_NOTSET = 0, //!< No specific log level, use default (INFO).
     PROJECTM_LOG_LEVEL_TRACE = 1,  //!< Verbose trace logging. Only enabled in debug builds by default.
     PROJECTM_LOG_LEVEL_DEBUG = 2,  //!< Development-related debug logging. Only enabled in debug builds by default.

@@ -19,13 +19,19 @@
 
 #define HDR_MAX (16u * 1024 * 1024)
 
-static bool head(const src_t *f, uint8_t *h, uint32_t n) { return f->size >= n && src_read_full(f, 0, h, n); }
+static bool head(const src_t *f, uint8_t *h, uint32_t n)
+{
+    return f->size >= n && src_read_full(f, 0, h, n);
+}
 
 static uint32_t r32(const uint8_t *p, bool le)
 {
     return le ? (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24 : be32(p);
 }
-static uint16_t r16(const uint8_t *p, bool le) { return le ? (uint16_t)(p[0] | p[1] << 8) : be16(p); }
+static uint16_t r16(const uint8_t *p, bool le)
+{
+    return le ? (uint16_t)(p[0] | p[1] << 8) : be16(p);
+}
 
 static int32_t raw_read(archive_t *a, const tnode *n, uint64_t off, void *buf, uint32_t len)
 {
@@ -34,7 +40,10 @@ static int32_t raw_read(archive_t *a, const tnode *n, uint64_t off, void *buf, u
     return a->src.read(a->src.ctx, n->a + off, buf, len);
 }
 
-static void raw_destroy(archive_t *a) { (void)a; }
+static void raw_destroy(archive_t *a)
+{
+    (void)a;
+}
 
 static archive_t *raw_new(const char *kind, const src_t *f)
 {
@@ -73,14 +82,15 @@ static uint8_t *read_head(const src_t *f, uint32_t n)
 /* An extension for a member, from its magic. */
 static const char *ext_of(const uint8_t *m)
 {
-    static const struct { const char *magic, *ext; } t[] = {
-        { "FWAV", "bfwav" }, { "FSTM", "bfstm" }, { "FSTP", "bfstp" }, { "FSEQ", "bfseq" },
-        { "FBNK", "bfbnk" }, { "FWAR", "bfwar" }, { "FWSD", "bfwsd" }, { "FGRP", "bfgrp" },
-        { "FSAR", "bfsar" }, { "FLYT", "bflyt" }, { "FLAN", "bflan" }, { "FLIM", "bflim" },
-        { "FRES", "bfres" }, { "FFNT", "bffnt" }, { "Gfx2", "gtx" },   { "SARC", "sarc" },
-        { "Yaz0", "szs" },   { "IDSP", "idsp" },  { "OPUS", "lopus" }, { "BNSF", "bnsf" },
-        { "AMTA", "amta" },  { "BARS", "bars" },  { "BY\0\x01", "byml" }, { "BY\0\x02", "byml" },
-        { "MsgS", "msbt" },  { "RFRM", "rfrm" },  { NULL, NULL },
+    static const struct {
+        const char *magic, *ext;
+    } t[] = {
+        {"FWAV", "bfwav"}, {"FSTM", "bfstm"}, {"FSTP", "bfstp"},    {"FSEQ", "bfseq"},    {"FBNK", "bfbnk"},
+        {"FWAR", "bfwar"}, {"FWSD", "bfwsd"}, {"FGRP", "bfgrp"},    {"FSAR", "bfsar"},    {"FLYT", "bflyt"},
+        {"FLAN", "bflan"}, {"FLIM", "bflim"}, {"FRES", "bfres"},    {"FFNT", "bffnt"},    {"Gfx2", "gtx"},
+        {"SARC", "sarc"},  {"Yaz0", "szs"},   {"IDSP", "idsp"},     {"OPUS", "lopus"},    {"BNSF", "bnsf"},
+        {"AMTA", "amta"},  {"BARS", "bars"},  {"BY\0\x01", "byml"}, {"BY\0\x02", "byml"}, {"MsgS", "msbt"},
+        {"RFRM", "rfrm"},  {NULL, NULL},
     };
     for (int i = 0; t[i].magic; i++)
         if (!memcmp(m, t[i].magic, 4)) return t[i].ext;
@@ -130,11 +140,12 @@ archive_t *arc_sarc_open(const src_t *f, const char *name)
             memcpy(nm, b + at, l);
             nm[l] = 0;
         } else {
-            uint8_t m[4] = { 0 };
+            uint8_t m[4] = {0};
             if (e - s >= 4) src_read_full(f, data + s, m, 4);
             snprintf(nm, sizeof(nm), "%08X.%s", (unsigned)r32(n, le), ext_of(m));
         }
-        while (nm[0] == '/') memmove(nm, nm + 1, strlen(nm));
+        while (nm[0] == '/')
+            memmove(nm, nm + 1, strlen(nm));
         if (!nm[0]) continue;
         if (tree_add_path(&a->tree, nm, false, e - s, data + s, 0, 0) < 0) {
             a = raw_fail(a);
@@ -206,7 +217,7 @@ archive_t *arc_bars_open(const src_t *f, const char *name)
                 /* Switch-style AMTA: a relative name pointer at +0x24 */
                 uint64_t at = amta + 0x24ull + r32(am + 0x24, ale);
                 if (at < f->size) {
-                    uint8_t s[64] = { 0 };
+                    uint8_t s[64] = {0};
                     src_read_full(f, at, s, at + sizeof(s) <= f->size ? sizeof(s) : (uint32_t)(f->size - at));
                     s[sizeof(s) - 1] = 0;
                     snprintf(nm, sizeof(nm), "%s", (char *)s);
@@ -216,7 +227,7 @@ archive_t *arc_bars_open(const src_t *f, const char *name)
         tree_clean_name(nm);
         if (!nm[0]) snprintf(nm, sizeof(nm), "audio_%04u", (unsigned)i);
         if (audio != 0xFFFFFFFF && audio < f->size) {
-            uint8_t m[4] = { 0 };
+            uint8_t m[4] = {0};
             src_read_full(f, audio, m, 4);
             uint32_t sz = member_size(f, audio, le, f->size);
             char full[160];
@@ -249,8 +260,10 @@ archive_t *arc_bfwar_open(const src_t *f, const char *name)
     for (int i = 0; i < nb && i < 4; i++) {
         uint16_t id = r16(h + 0x14 + i * 12, le);
         uint32_t off = r32(h + 0x18 + i * 12, le);
-        if (id == 0x6800) info = off;
-        else if (id == 0x6801) file = off;
+        if (id == 0x6800)
+            info = off;
+        else if (id == 0x6801)
+            file = off;
     }
     if (!info || !file || info + 12ull > f->size) return NULL;
     uint8_t ih[12];
@@ -286,12 +299,15 @@ bool arc_bfsar_probe(const src_t *f, const char *name)
 }
 
 typedef struct {
-    const uint8_t *b;     /* the STRG and INFO blocks, read whole */
+    const uint8_t *b; /* the STRG and INFO blocks, read whole */
     uint32_t len;
     bool le;
 } blk_t;
 
-static bool in(const blk_t *k, const uint8_t *p, uint32_t n) { return p >= k->b && p + n <= k->b + k->len; }
+static bool in(const blk_t *k, const uint8_t *p, uint32_t n)
+{
+    return p >= k->b && p + n <= k->b + k->len;
+}
 
 /* STRG: the name of an item id (type << 24 | index), through the lookup tree's leaves. */
 static void strg_name(const blk_t *s, uint32_t id, char *out, size_t n)
@@ -325,7 +341,7 @@ static void strg_name(const blk_t *s, uint32_t id, char *out, size_t n)
  * open at a time. */
 typedef struct {
     char dir[512];
-    char (*path)[160];                      /* each one's path under dir */
+    char (*path)[160]; /* each one's path under dir */
     int n;
     int cur;
     src_t cache;
@@ -386,13 +402,19 @@ archive_t *arc_bfsar_open(const src_t *f, const char *name)
     for (int i = 0; i < nb && i < 6; i++) {
         uint32_t off = r32(h + 0x18 + i * 12, le), sz = r32(h + 0x1C + i * 12, le);
         switch (r16(h + 0x14 + i * 12, le)) {
-        case 0x2000: so = off, ss = sz; break;
-        case 0x2001: io = off, is = sz; break;
-        case 0x2002: fo = off; break;
+        case 0x2000:
+            so = off, ss = sz;
+            break;
+        case 0x2001:
+            io = off, is = sz;
+            break;
+        case 0x2002:
+            fo = off;
+            break;
         }
     }
     if (!io || !fo || is < 0x48 || is > HDR_MAX || io + (uint64_t)is > f->size) return NULL;
-    blk_t S = { 0 }, I = { 0 };
+    blk_t S = {0}, I = {0};
     I.le = S.le = le;
     I.len = is;
     I.b = malloc(is);
@@ -419,7 +441,10 @@ archive_t *arc_bfsar_open(const src_t *f, const char *name)
         }
     }
     char (*names)[96] = nfiles ? calloc(nfiles, 96) : NULL;
-    static const struct { int sect; uint32_t type; } owners[] = { { 3, 0x05 }, { 2, 0x03 }, { 4, 0x06 }, { 0, 0x01 } };
+    static const struct {
+        int sect;
+        uint32_t type;
+    } owners[] = {{3, 0x05}, {2, 0x03}, {4, 0x06}, {0, 0x01}};
     for (int o = 0; names && o < 4; o++) {
         int32_t off = (int32_t)r32(begin + owners[o].sect * 8 + 4, le);
         if (off == -1 || !in(&I, begin + off, 4)) continue;
@@ -440,18 +465,20 @@ archive_t *arc_bfsar_open(const src_t *f, const char *name)
         int32_t eo = (int32_t)r32(ftab + 4 + i * 8 + 4, le);
         if (eo == -1 || !in(&I, ftab + eo, 24)) continue;
         const uint8_t *rec = ftab + eo;
-        if (r16(rec, le) != 0x220C) continue;                  /* external files live elsewhere */
+        if (r16(rec, le) != 0x220C) continue; /* external files live elsewhere */
         uint32_t off = r32(rec + 16, le), sz = r32(rec + 20, le);
         uint64_t at = (uint64_t)fo + 8 + off;
         if (off == 0xFFFFFFFF || !sz || at + sz > f->size) continue;
-        uint8_t m[4] = { 0 };
+        uint8_t m[4] = {0};
         src_read_full(f, at, m, 4);
         char nm[128];
         char base[96];
         snprintf(base, sizeof(base), "%s", names ? names[i] : "");
         tree_clean_name(base);
-        if (base[0]) snprintf(nm, sizeof(nm), "%s.%s", base, ext_of(m));
-        else snprintf(nm, sizeof(nm), "file_%04u.%s", (unsigned)i, ext_of(m));
+        if (base[0])
+            snprintf(nm, sizeof(nm), "%s.%s", base, ext_of(m));
+        else
+            snprintf(nm, sizeof(nm), "file_%04u.%s", (unsigned)i, ext_of(m));
         if (tree_find_child(&a->tree, 0, nm) >= 0)
             snprintf(nm, sizeof(nm), "%s_%04u.%s", base[0] ? base : "file", (unsigned)i, ext_of(m));
         if (tree_add(&a->tree, 0, nm, false, sz, at, 0, 0) < 0) a = raw_fail(a);
@@ -476,8 +503,10 @@ archive_t *arc_bfsar_open(const src_t *f, const char *name)
         if (off == 0xFFFFFFFF || !sz || at + sz > f->size) continue;
         char sn[96], nm[128];
         strg_name(&S, 0x01000000u | i, sn, sizeof(sn));
-        if (sn[0]) snprintf(nm, sizeof(nm), "%s.seq", sn);
-        else snprintf(nm, sizeof(nm), "sound%04u.seq", (unsigned)i);
+        if (sn[0])
+            snprintf(nm, sizeof(nm), "%s.seq", sn);
+        else
+            snprintf(nm, sizeof(nm), "sound%04u.seq", (unsigned)i);
         tree_clean_name(nm);
         if (seqdir < 0 && (seqdir = tree_add(&a->tree, 0, "Sequences", true, 0, 0, 0, 0)) < 0) break;
         tree_add(&a->tree, seqdir, nm, false, sz, at, 0, 0);
@@ -492,10 +521,11 @@ archive_t *arc_bfsar_open(const src_t *f, const char *name)
             if (eo == -1 || !in(&I, ftab + eo, 8) || r16(ftab + eo, le) != 0x220D) continue;
             const char *path = bfsar_ext_path(&I, ftab + eo);
             if (!path) continue;
-            while (*path == '/') path++;
+            while (*path == '/')
+                path++;
             /* its path under the archive's folder, else just its name there */
             const char *base = strrchr(path, '/');
-            const char *tries[2] = { path, base ? base + 1 : NULL };
+            const char *tries[2] = {path, base ? base + 1 : NULL};
             const char *use = NULL;
             uint64_t sz = 0;
             for (int t = 0; t < 2 && !use; t++) {
@@ -558,12 +588,16 @@ archive_t *arc_nus3_open(const src_t *f, const char *name)
     for (uint32_t pos = 8; pos + 8 <= len;) {
         uint32_t tl = pos + 12 <= len && !memcmp(b + pos, "AUDIINDX", 8) ? 8 : 4;
         uint32_t cs = r32(b + pos + tl, true), pl = pos + tl + 4;
-        if (!memcmp(b + pos, "PACK", 4)) break;                /* the payloads: not needed here */
+        if (!memcmp(b + pos, "PACK", 4)) break; /* the payloads: not needed here */
         if (cs > len - pl) break;
-        if (tl == 8 && cs >= 4) nt = r32(b + pl, true);
-        else if (!memcmp(b + pos, "NMOF", 4)) nmof = b + pl, nmofn = cs;
-        else if (!memcmp(b + pos, "ADOF", 4)) adof = b + pl, adofn = cs;
-        else if (!memcmp(b + pos, "TNNM", 4)) tnnm = b + pl, tnnmn = cs;
+        if (tl == 8 && cs >= 4)
+            nt = r32(b + pl, true);
+        else if (!memcmp(b + pos, "NMOF", 4))
+            nmof = b + pl, nmofn = cs;
+        else if (!memcmp(b + pos, "ADOF", 4))
+            adof = b + pl, adofn = cs;
+        else if (!memcmp(b + pos, "TNNM", 4))
+            tnnm = b + pl, tnnmn = cs;
         pos = pl + cs;
     }
     archive_t *a = NULL;
@@ -584,7 +618,7 @@ archive_t *arc_nus3_open(const src_t *f, const char *name)
         }
         tree_clean_name(nm);
         if (!nm[0]) snprintf(nm, sizeof(nm), "track_%04u", (unsigned)i);
-        uint8_t m[4] = { 0 };
+        uint8_t m[4] = {0};
         src_read_full(f, off, m, 4);
         char full[160];
         snprintf(full, sizeof(full), "%s.%s", nm, ext_of(m));

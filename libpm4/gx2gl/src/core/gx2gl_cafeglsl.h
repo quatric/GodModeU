@@ -18,14 +18,10 @@ bool gx2gl_cafeglsl_init(void);
 void gx2gl_cafeglsl_shutdown(void);
 bool gx2gl_cafeglsl_is_available(void);
 
-GX2VertexShader *gx2gl_cafeglsl_compile_vertex_shader(const char *shader_source,
-                                                      char *info_log_out,
-                                                      int info_log_max_length,
-                                                      gx2gl_cafeglsl_flag_t flags);
-GX2PixelShader *gx2gl_cafeglsl_compile_pixel_shader(const char *shader_source,
-                                                    char *info_log_out,
-                                                    int info_log_max_length,
-                                                    gx2gl_cafeglsl_flag_t flags);
+GX2VertexShader *gx2gl_cafeglsl_compile_vertex_shader(const char *shader_source, char *info_log_out,
+                                                      int info_log_max_length, gx2gl_cafeglsl_flag_t flags);
+GX2PixelShader *gx2gl_cafeglsl_compile_pixel_shader(const char *shader_source, char *info_log_out,
+                                                    int info_log_max_length, gx2gl_cafeglsl_flag_t flags);
 void gx2gl_cafeglsl_free_vertex_shader(GX2VertexShader *shader);
 void gx2gl_cafeglsl_free_pixel_shader(GX2PixelShader *shader);
 

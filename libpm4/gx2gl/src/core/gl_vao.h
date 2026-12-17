@@ -38,10 +38,10 @@ void _gl_VertexAttrib2f(GLuint index, GLfloat x, GLfloat y);
 void _gl_VertexAttrib2fv(GLuint index, const GLfloat *v);
 void _gl_VertexAttrib3f(GLuint index, GLfloat x, GLfloat y, GLfloat z);
 void _gl_VertexAttrib3fv(GLuint index, const GLfloat *v);
-void _gl_VertexAttrib4f(GLuint index, GLfloat x, GLfloat y, GLfloat z,
-                        GLfloat w);
+void _gl_VertexAttrib4f(GLuint index, GLfloat x, GLfloat y, GLfloat z, GLfloat w);
 void _gl_VertexAttrib4fv(GLuint index, const GLfloat *v);
-void _gl_VertexAttribPointer(GLuint index, GLint size, GLenum type, GLboolean normalized, GLsizei stride, const GLvoid *pointer);
+void _gl_VertexAttribPointer(GLuint index, GLint size, GLenum type, GLboolean normalized, GLsizei stride,
+                             const GLvoid *pointer);
 void _gl_VertexAttribIPointer(GLuint index, GLint size, GLenum type, GLsizei stride, const GLvoid *pointer);
 void _gl_GetVertexAttribIiv(GLuint index, GLenum pname, GLint *params);
 void _gl_GetVertexAttribIuiv(GLuint index, GLenum pname, GLuint *params);

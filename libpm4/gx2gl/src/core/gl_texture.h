@@ -24,14 +24,22 @@ GLboolean _gl_IsSampler(GLuint sampler);
 void _gl_BindTexture(GLenum target, GLuint texture);
 void _gl_BindSampler(GLuint unit, GLuint sampler);
 void _gl_ActiveTexture(GLenum texture);
-void _gl_TexImage2D(GLenum target, GLint level, GLint internalformat, GLsizei width, GLsizei height, GLint border, GLenum format, GLenum type, const GLvoid *pixels);
-void _gl_TexImage3D(GLenum target, GLint level, GLint internalformat, GLsizei width, GLsizei height, GLsizei depth, GLint border, GLenum format, GLenum type, const GLvoid *pixels);
-void _gl_TexSubImage2D(GLenum target, GLint level, GLint xoffset, GLint yoffset, GLsizei width, GLsizei height, GLenum format, GLenum type, const GLvoid *pixels);
-void _gl_TexSubImage3D(GLenum target, GLint level, GLint xoffset, GLint yoffset, GLint zoffset, GLsizei width, GLsizei height, GLsizei depth, GLenum format, GLenum type, const GLvoid *pixels);
-void _gl_CopyTexImage2D(GLenum target, GLint level, GLenum internalformat, GLint x, GLint y, GLsizei width, GLsizei height, GLint border);
-void _gl_CopyTexSubImage2D(GLenum target, GLint level, GLint xoffset, GLint yoffset, GLint x, GLint y, GLsizei width, GLsizei height);
-void _gl_CompressedTexImage2D(GLenum target, GLint level, GLenum internalformat, GLsizei width, GLsizei height, GLint border, GLsizei imageSize, const GLvoid *data);
-void _gl_CompressedTexSubImage2D(GLenum target, GLint level, GLint xoffset, GLint yoffset, GLsizei width, GLsizei height, GLenum format, GLsizei imageSize, const GLvoid *data);
+void _gl_TexImage2D(GLenum target, GLint level, GLint internalformat, GLsizei width, GLsizei height, GLint border,
+                    GLenum format, GLenum type, const GLvoid *pixels);
+void _gl_TexImage3D(GLenum target, GLint level, GLint internalformat, GLsizei width, GLsizei height, GLsizei depth,
+                    GLint border, GLenum format, GLenum type, const GLvoid *pixels);
+void _gl_TexSubImage2D(GLenum target, GLint level, GLint xoffset, GLint yoffset, GLsizei width, GLsizei height,
+                       GLenum format, GLenum type, const GLvoid *pixels);
+void _gl_TexSubImage3D(GLenum target, GLint level, GLint xoffset, GLint yoffset, GLint zoffset, GLsizei width,
+                       GLsizei height, GLsizei depth, GLenum format, GLenum type, const GLvoid *pixels);
+void _gl_CopyTexImage2D(GLenum target, GLint level, GLenum internalformat, GLint x, GLint y, GLsizei width,
+                        GLsizei height, GLint border);
+void _gl_CopyTexSubImage2D(GLenum target, GLint level, GLint xoffset, GLint yoffset, GLint x, GLint y, GLsizei width,
+                           GLsizei height);
+void _gl_CompressedTexImage2D(GLenum target, GLint level, GLenum internalformat, GLsizei width, GLsizei height,
+                              GLint border, GLsizei imageSize, const GLvoid *data);
+void _gl_CompressedTexSubImage2D(GLenum target, GLint level, GLint xoffset, GLint yoffset, GLsizei width,
+                                 GLsizei height, GLenum format, GLsizei imageSize, const GLvoid *data);
 void _gl_TexParameteri(GLenum target, GLenum pname, GLint param);
 void _gl_TexParameterf(GLenum target, GLenum pname, GLfloat param);
 void _gl_TexParameteriv(GLenum target, GLenum pname, const GLint *params);
@@ -45,40 +53,39 @@ void _gl_SamplerParameterf(GLuint sampler, GLenum pname, GLfloat param);
 void _gl_GetSamplerParameteriv(GLuint sampler, GLenum pname, GLint *params);
 void _gl_GetSamplerParameterfv(GLuint sampler, GLenum pname, GLfloat *params);
 void _gl_GenerateMipmap(GLenum target);
-void _gl_TexImage2DMultisample(GLenum target, GLsizei samples,
-                               GLenum internalformat, GLsizei width,
-                               GLsizei height, GLboolean fixedsamplelocations);
-void _gl_TexImage3DMultisample(GLenum target, GLsizei samples,
-                               GLenum internalformat, GLsizei width,
-                               GLsizei height, GLsizei depth,
+void _gl_TexImage2DMultisample(GLenum target, GLsizei samples, GLenum internalformat, GLsizei width, GLsizei height,
                                GLboolean fixedsamplelocations);
+void _gl_TexImage3DMultisample(GLenum target, GLsizei samples, GLenum internalformat, GLsizei width, GLsizei height,
+                               GLsizei depth, GLboolean fixedsamplelocations);
 void _gl_TexBuffer(GLenum target, GLenum internalformat, GLuint buffer);
 
-void _gl_TexImage1D(GLenum target, GLint level, GLint internalformat, GLsizei width, GLint border, GLenum format, GLenum type, const GLvoid *pixels);
-void _gl_TexSubImage1D(GLenum target, GLint level, GLint xoffset, GLsizei width, GLenum format, GLenum type, const GLvoid *pixels);
-void _gl_CopyTexImage1D(GLenum target, GLint level, GLenum internalformat, GLint x, GLint y, GLsizei width, GLint border);
+void _gl_TexImage1D(GLenum target, GLint level, GLint internalformat, GLsizei width, GLint border, GLenum format,
+                    GLenum type, const GLvoid *pixels);
+void _gl_TexSubImage1D(GLenum target, GLint level, GLint xoffset, GLsizei width, GLenum format, GLenum type,
+                       const GLvoid *pixels);
+void _gl_CopyTexImage1D(GLenum target, GLint level, GLenum internalformat, GLint x, GLint y, GLsizei width,
+                        GLint border);
 void _gl_CopyTexSubImage1D(GLenum target, GLint level, GLint xoffset, GLint x, GLint y, GLsizei width);
-void _gl_CopyTexSubImage3D(GLenum target, GLint level, GLint xoffset, GLint yoffset, GLint zoffset, GLint x, GLint y, GLsizei width, GLsizei height);
-void _gl_CompressedTexImage1D(GLenum target, GLint level, GLenum internalformat, GLsizei width, GLint border, GLsizei imageSize, const GLvoid *data);
-void _gl_CompressedTexImage3D(GLenum target, GLint level, GLenum internalformat, GLsizei width, GLsizei height, GLsizei depth, GLint border, GLsizei imageSize, const GLvoid *data);
-void _gl_CompressedTexSubImage1D(GLenum target, GLint level, GLint xoffset, GLsizei width, GLenum format, GLsizei imageSize, const GLvoid *data);
-void _gl_CompressedTexSubImage3D(GLenum target, GLint level, GLint xoffset, GLint yoffset, GLint zoffset, GLsizei width, GLsizei height, GLsizei depth, GLenum format, GLsizei imageSize, const GLvoid *data);
+void _gl_CopyTexSubImage3D(GLenum target, GLint level, GLint xoffset, GLint yoffset, GLint zoffset, GLint x, GLint y,
+                           GLsizei width, GLsizei height);
+void _gl_CompressedTexImage1D(GLenum target, GLint level, GLenum internalformat, GLsizei width, GLint border,
+                              GLsizei imageSize, const GLvoid *data);
+void _gl_CompressedTexImage3D(GLenum target, GLint level, GLenum internalformat, GLsizei width, GLsizei height,
+                              GLsizei depth, GLint border, GLsizei imageSize, const GLvoid *data);
+void _gl_CompressedTexSubImage1D(GLenum target, GLint level, GLint xoffset, GLsizei width, GLenum format,
+                                 GLsizei imageSize, const GLvoid *data);
+void _gl_CompressedTexSubImage3D(GLenum target, GLint level, GLint xoffset, GLint yoffset, GLint zoffset, GLsizei width,
+                                 GLsizei height, GLsizei depth, GLenum format, GLsizei imageSize, const GLvoid *data);
 void _gl_GetTexLevelParameteriv(GLenum target, GLint level, GLenum pname, GLint *params);
 void _gl_GetTexLevelParameterfv(GLenum target, GLint level, GLenum pname, GLfloat *params);
 void _gl_GetTexImage(GLenum target, GLint level, GLenum format, GLenum type, GLvoid *pixels);
 void _gl_GetCompressedTexImage(GLenum target, GLint level, GLvoid *pixels);
 
 GLsizei gl_texture_packed_pixel_size(GLenum format, GLenum type);
-GLboolean gl_texture_pack_integer_pixel(uint8_t *Destination,
-                                         const int64_t Components[4],
-                                         GLenum Format, GLenum Type);
-GLboolean gl_texture_pack_float_pixel(uint8_t *Destination,
-                                       const float Channels[4],
-                                       GLenum Format, GLenum Type);
-GLboolean gl_texture_pack_normalized_pixel(uint8_t *dst, const uint8_t *rgba,
-                                           GLenum format, GLenum type);
-GLboolean gl_texture_pack_normalized_pixel16(uint8_t *dst, const uint16_t *rgba,
-                                             GLenum format, GLenum type);
+GLboolean gl_texture_pack_integer_pixel(uint8_t *Destination, const int64_t Components[4], GLenum Format, GLenum Type);
+GLboolean gl_texture_pack_float_pixel(uint8_t *Destination, const float Channels[4], GLenum Format, GLenum Type);
+GLboolean gl_texture_pack_normalized_pixel(uint8_t *dst, const uint8_t *rgba, GLenum format, GLenum type);
+GLboolean gl_texture_pack_normalized_pixel16(uint8_t *dst, const uint16_t *rgba, GLenum format, GLenum type);
 
 void gl_bind_textures(void);
 

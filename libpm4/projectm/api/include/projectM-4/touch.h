@@ -46,8 +46,8 @@ extern "C" {
  * @param touch_type The waveform type that will be rendered on touch.
  * @since 4.0.0
  */
-PROJECTM_EXPORT void projectm_touch(projectm_handle instance, float x, float y,
-                                    int pressure, projectm_touch_type touch_type);
+PROJECTM_EXPORT void projectm_touch(projectm_handle instance, float x, float y, int pressure,
+                                    projectm_touch_type touch_type);
 
 /**
  * @brief Centers any waveforms under the coordinates to simulate dragging.

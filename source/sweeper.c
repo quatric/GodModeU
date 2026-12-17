@@ -11,15 +11,15 @@
 #include "pointer.h"
 #include "sfx.h"
 
-#define CONSOLE "Wii U"
-#define FLAG_KEY "Y"                /* the buttons as the GamePad labels them (Y is 1, X is 2) */
+#define CONSOLE  "Wii U"
+#define FLAG_KEY "Y" /* the buttons as the GamePad labels them (Y is 1, X is 2) */
 #define OPEN_KEY "X"
 
 /* ---------------------------------------------------------------- the game */
 
-#define N 16
-#define MINES 40
-#define CW 3                                        /* columns a square */
+#define N        16
+#define MINES    40
+#define CW       3 /* columns a square */
 
 enum { HIDDEN, SHOWN, FLAGGED };
 
@@ -62,16 +62,20 @@ static void place_mines(int fx, int fy)
         want--;
     }
     for (int y = 0; y < N; y++)
-        for (int x = 0; x < N; x++) near_[y][x] = (u8)count_near(x, y);
+        for (int x = 0; x < N; x++)
+            near_[y][x] = (u8)count_near(x, y);
     placed = true;
     started = gettime();
 }
 
-static int total_mines(void) { return MINES; }
+static int total_mines(void)
+{
+    return MINES;
+}
 
 static void draw_cell(int x, int y)
 {
-    static const int num_color[9] = { C_WHITE, C_CYAN, C_GREEN, C_RED, C_BLUE, C_YELLOW, C_MAGENTA, C_WHITE, C_WHITE };
+    static const int num_color[9] = {C_WHITE, C_CYAN, C_GREEN, C_RED, C_BLUE, C_YELLOW, C_MAGENTA, C_WHITE, C_WHITE};
     bool cur = x == cx && y == cy && !over;
     char t[CW + 1] = "   ";
     int fg = C_WHITE, bg = C_BLUE;
@@ -79,7 +83,10 @@ static void draw_cell(int x, int y)
     if (state[y][x] == FLAGGED) {
         t[1] = 'F';
         fg = C_RED;
-        if (over && !mine[y][x]) { t[1] = 'x'; fg = C_YELLOW; }   /* flagged wrongly */
+        if (over && !mine[y][x]) {
+            t[1] = 'x';
+            fg = C_YELLOW;
+        } /* flagged wrongly */
     } else if (state[y][x] == SHOWN || (over && mine[y][x])) {
         bg = C_BLACK;
         if (mine[y][x]) {
@@ -94,7 +101,11 @@ static void draw_cell(int x, int y)
         fg = C_WHITE;
         bold = false;
     }
-    if (cur) { bg = C_CYAN; fg = fg == C_CYAN ? C_BLUE : C_BLACK; bold = false; }
+    if (cur) {
+        bg = C_CYAN;
+        fg = fg == C_CYAN ? C_BLUE : C_BLACK;
+        bold = false;
+    }
     ui_bg(bg);
     ui_color(fg, bold);
     ui_goto(y0 + y, x0 + x * CW);
@@ -120,7 +131,8 @@ static void draw_all(void)
     x0 = (cols - N * CW) / 2;
     y0 = 4;
     for (int y = 0; y < N; y++)
-        for (int x = 0; x < N; x++) draw_cell(x, y);
+        for (int x = 0; x < N; x++)
+            draw_cell(x, y);
     ui_reset();
     draw_status();
     ui_color(C_WHITE, false);
@@ -165,7 +177,8 @@ static void lose(int x, int y)
     over = true;
     ended = gettime();
     for (int yy = 0; yy < N; yy++)
-        for (int xx = 0; xx < N; xx++) draw_cell(xx, yy);
+        for (int xx = 0; xx < N; xx++)
+            draw_cell(xx, yy);
     draw_status();
     ui_message("BAD BLOCK!", C_RED, quips[(x * 7 + y * 3 + (int)(ended & 0xff)) % 3]);
 }
@@ -177,9 +190,13 @@ static void check_win(void)
     ended = gettime();
     for (int y = 0; y < N; y++)
         for (int x = 0; x < N; x++)
-            if (mine[y][x] && state[y][x] != FLAGGED) { state[y][x] = FLAGGED; flags++; }
+            if (mine[y][x] && state[y][x] != FLAGGED) {
+                state[y][x] = FLAGGED;
+                flags++;
+            }
     for (int y = 0; y < N; y++)
-        for (int x = 0; x < N; x++) draw_cell(x, y);
+        for (int x = 0; x < N; x++)
+            draw_cell(x, y);
     draw_status();
     char msg[200];
     snprintf(msg, sizeof(msg), "You steered clear of every bad block in %u seconds. The " CONSOLE " thanks you!",
@@ -191,7 +208,7 @@ static void dig(int x, int y)
 {
     if (over || state[y][x] == FLAGGED) return;
     if (!placed) place_mines(x, y);
-    if (state[y][x] == SHOWN) {                     /* a number with its flags all down: open the rest */
+    if (state[y][x] == SHOWN) { /* a number with its flags all down: open the rest */
         int f = 0;
         for (int dy = -1; dy <= 1; dy++)
             for (int dx = -1; dx <= 1; dx++) {
@@ -203,13 +220,18 @@ static void dig(int x, int y)
             for (int dx = -1; dx <= 1 && !over; dx++) {
                 int nx = x + dx, ny = y + dy;
                 if (nx < 0 || ny < 0 || nx >= N || ny >= N || state[ny][nx] != HIDDEN) continue;
-                if (mine[ny][nx]) lose(nx, ny);
-                else reveal(nx, ny);
+                if (mine[ny][nx])
+                    lose(nx, ny);
+                else
+                    reveal(nx, ny);
             }
         check_win();
         return;
     }
-    if (mine[y][x]) { lose(x, y); return; }
+    if (mine[y][x]) {
+        lose(x, y);
+        return;
+    }
     reveal(x, y);
     check_win();
 }
@@ -251,19 +273,25 @@ void sweeper_run(void)
         if (ok && (pr != last_r || pc != last_c)) {
             last_r = pr;
             last_c = pc;
-            if (on_board) { cx = hx; cy = hy; }
+            if (on_board) {
+                cx = hx;
+                cy = hy;
+            }
         }
-        if (p & WPAD_BUTTON_UP)    cy = (cy + N - 1) % N;
-        if (p & WPAD_BUTTON_DOWN)  cy = (cy + 1) % N;
-        if (p & WPAD_BUTTON_LEFT)  cx = (cx + N - 1) % N;
+        if (p & WPAD_BUTTON_UP) cy = (cy + N - 1) % N;
+        if (p & WPAD_BUTTON_DOWN) cy = (cy + 1) % N;
+        if (p & WPAD_BUTTON_LEFT) cx = (cx + N - 1) % N;
         if (p & WPAD_BUTTON_RIGHT) cx = (cx + 1) % N;
-        if (ox != cx || oy != cy) { draw_cell(ox, oy); draw_cell(cx, cy); }
+        if (ox != cx || oy != cy) {
+            draw_cell(ox, oy);
+            draw_cell(cx, cy);
+        }
 
         bool redraw = false;
         if (p & WPAD_BUTTON_A) {
             bool was_over = over;
             dig(cx, cy);
-            redraw = over || was_over;              /* a dialog went over the board */
+            redraw = over || was_over; /* a dialog went over the board */
         }
         if ((p & WPAD_BUTTON_2) && !over && state[cy][cx] == SHOWN) {
             dig(cx, cy);
@@ -276,11 +304,17 @@ void sweeper_run(void)
             draw_cell(cx, cy);
             draw_status();
         }
-        if (p & WPAD_BUTTON_PLUS) { new_board(); redraw = true; }
+        if (p & WPAD_BUTTON_PLUS) {
+            new_board();
+            redraw = true;
+        }
         if (p & (WPAD_BUTTON_B | WPAD_BUTTON_HOME)) break;
         if (redraw) draw_all();
         unsigned secs = placed && !over ? (unsigned)(ticks_to_millisecs(gettime() - started) / 1000) : 0;
-        if (secs != last_secs) { last_secs = secs; draw_status(); }
+        if (secs != last_secs) {
+            last_secs = secs;
+            draw_status();
+        }
         ui_reset();
     }
     ui_clear();

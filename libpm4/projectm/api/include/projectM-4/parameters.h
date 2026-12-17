@@ -43,8 +43,7 @@ extern "C" {
  * @param count The number of paths in the list.
  * @since 4.0.0
  */
-PROJECTM_EXPORT void projectm_set_texture_search_paths(projectm_handle instance,
-                                                       const char** texture_search_paths,
+PROJECTM_EXPORT void projectm_set_texture_search_paths(projectm_handle instance, const char **texture_search_paths,
                                                        size_t count);
 
 /**
@@ -64,7 +63,8 @@ PROJECTM_EXPORT void projectm_set_texture_search_paths(projectm_handle instance,
  * If using this feature, it is further recommended to set the time to 0.0 on the first frame.
  *
  * @param instance The projectM instance handle.
- * @param seconds_since_first_frame Any value >= 0 to use user-specified timestamps, values < 0 will use the system clock. Default: -1.0
+ * @param seconds_since_first_frame Any value >= 0 to use user-specified timestamps, values < 0 will use the system
+ * clock. Default: -1.0
  * @since 4.2.0
  */
 PROJECTM_EXPORT void projectm_set_frame_time(projectm_handle instance, double seconds_since_first_frame);
@@ -208,8 +208,8 @@ PROJECTM_EXPORT double projectm_get_preset_duration(projectm_handle instance);
 /**
  * @brief Sets the per-pixel equation mesh size in units.
  *
- * Will internally be clamped to [8,300] in each axis. If any dimension is set to an odd value, it will be incremented by 1
- * so only multiples of two are used.
+ * Will internally be clamped to [8,300] in each axis. If any dimension is set to an odd value, it will be incremented
+ * by 1 so only multiples of two are used.
  *
  * @param instance The projectM instance handle.
  * @param width The new width of the mesh. Default: 32
@@ -225,7 +225,7 @@ PROJECTM_EXPORT void projectm_set_mesh_size(projectm_handle instance, size_t wid
  * @param height The height of the mesh.
  * @since 4.0.0
  */
-PROJECTM_EXPORT void projectm_get_mesh_size(projectm_handle instance, size_t* width, size_t* height);
+PROJECTM_EXPORT void projectm_get_mesh_size(projectm_handle instance, size_t *width, size_t *height);
 
 /**
  * @brief Applies a sub-texel offset for main texture lookups in the warp shader.
@@ -253,7 +253,7 @@ PROJECTM_EXPORT void projectm_set_texel_offset(projectm_handle instance, float o
  * @param offset_y A valid pointer to a float variable that will receive the currently set vertical texel offset.
  * @since 4.2.0
  */
-PROJECTM_EXPORT void projectm_get_texel_offset(projectm_handle instance, float* offset_X, float* offset_y);
+PROJECTM_EXPORT void projectm_get_texel_offset(projectm_handle instance, float *offset_X, float *offset_y);
 
 /**
  * @brief Sets the current/average frames per second.
@@ -309,7 +309,8 @@ PROJECTM_EXPORT bool projectm_get_aspect_correction(projectm_handle instance);
  * <p>See function sampledPresetDuration() of the TimeKeeper class on how it is used.</p>
  *
  * @param instance The projectM instance handle.
- * @param value The new "easter egg" value. Must be greater than zero, otherwise a default sigma value of 1.0 will be used. Default: 1.0
+ * @param value The new "easter egg" value. Must be greater than zero, otherwise a default sigma value of 1.0 will be
+ * used. Default: 1.0
  * @since 4.0.0
  */
 PROJECTM_EXPORT void projectm_set_easter_egg(projectm_handle instance, float value);
@@ -368,7 +369,7 @@ PROJECTM_EXPORT void projectm_set_window_size(projectm_handle instance, size_t w
  * @param height Valid pointer to a size_t variable that will receive the window height value.
  * @since 4.0.0
  */
-PROJECTM_EXPORT void projectm_get_window_size(projectm_handle instance, size_t* width, size_t* height);
+PROJECTM_EXPORT void projectm_get_window_size(projectm_handle instance, size_t *width, size_t *height);
 
 /**
  * @brief Sets whether newly loaded presets should start with a clean (black) canvas.

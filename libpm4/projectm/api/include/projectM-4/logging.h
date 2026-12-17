@@ -34,18 +34,18 @@ extern "C" {
 #endif
 
 /**
-   * @brief Callback function that is executed if projectM wants to log a message.
-   *
-   * The message pointer is only valid inside the callback. Make a copy of the string inside the
-   * function to use it after the callback returns. Applications must not free the message pointer.
-   *
-   * @param message The message to be logged.
-   * @param log_level The log level this message was created for.
-   * @param user_data A user-defined data pointer that was provided when registering the callback,
-   *                  e.g. context information.
-   * @since 4.2.0
-   */
-typedef void (*projectm_log_callback)(const char* message, projectm_log_level log_level, void* user_data);
+ * @brief Callback function that is executed if projectM wants to log a message.
+ *
+ * The message pointer is only valid inside the callback. Make a copy of the string inside the
+ * function to use it after the callback returns. Applications must not free the message pointer.
+ *
+ * @param message The message to be logged.
+ * @param log_level The log level this message was created for.
+ * @param user_data A user-defined data pointer that was provided when registering the callback,
+ *                  e.g. context information.
+ * @since 4.2.0
+ */
+typedef void (*projectm_log_callback)(const char *message, projectm_log_level log_level, void *user_data);
 
 
 /**
@@ -75,19 +75,18 @@ typedef void (*projectm_log_callback)(const char* message, projectm_log_level lo
  * @since 4.2.0
  * @note Log messages can contain line breaks.
  */
-PROJECTM_EXPORT void projectm_set_log_callback(projectm_log_callback callback,
-                                               bool current_thread_only,
-                                               void* user_data);
+PROJECTM_EXPORT void projectm_set_log_callback(projectm_log_callback callback, bool current_thread_only,
+                                               void *user_data);
 
 /**
  * Sets the minimum log level for which the callback should be called.
  * @param instance The projectM instance handle.
- * @param log_level The new log level to set. If set to PROJECTM_LOG_LEVEL_NOTSET, the global or default setting will be used.
+ * @param log_level The new log level to set. If set to PROJECTM_LOG_LEVEL_NOTSET, the global or default setting will be
+ * used.
  * @param current_thread_only If true, the log level is only set for the thread calling the function.
  * @since 4.2.0
  */
-PROJECTM_EXPORT void projectm_set_log_level(projectm_log_level log_level,
-                                            bool current_thread_only);
+PROJECTM_EXPORT void projectm_set_log_level(projectm_log_level log_level, bool current_thread_only);
 
 #ifdef __cplusplus
 } // extern "C"

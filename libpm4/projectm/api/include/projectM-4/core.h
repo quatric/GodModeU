@@ -42,7 +42,7 @@ extern "C" {
  *                  e.g. context information.
  * @since 4.2.0
  */
-typedef void* (*projectm_load_proc)(const char* name, void* user_data);
+typedef void *(*projectm_load_proc)(const char *name, void *user_data);
 
 /**
  * @brief Creates a new projectM instance.
@@ -50,8 +50,8 @@ typedef void* (*projectm_load_proc)(const char* name, void* user_data);
  * If this function returns NULL, in most cases the OpenGL context is not initialized, not made
  * current or insufficient to render projectM visuals.
  *
- * The OpenGL resolver is initialized on the first call to either projectm_create() or projectm_create_with_opengl_load_proc().
- * All projectM instances share the same resolver.
+ * The OpenGL resolver is initialized on the first call to either projectm_create() or
+ * projectm_create_with_opengl_load_proc(). All projectM instances share the same resolver.
  *
  * @return A projectM handle for the newly created instance that must be used in subsequent API calls.
  *         NULL if the instance could not be created successfully.
@@ -66,16 +66,18 @@ PROJECTM_EXPORT projectm_handle projectm_create();
  * If this function returns NULL, in most cases the OpenGL context is not initialized, not made
  * current or insufficient to render projectM visuals.
  *
- * The OpenGL resolver is initialized on the first call to either projectm_create() or projectm_create_with_opengl_load_proc().
- * All projectM instances share the same resolver, and subsequent calls ignore the provided load_proc.
+ * The OpenGL resolver is initialized on the first call to either projectm_create() or
+ * projectm_create_with_opengl_load_proc(). All projectM instances share the same resolver, and subsequent calls ignore
+ * the provided load_proc.
  *
  * @param load_proc Callback function used to resolve OpenGL function pointers. Optional, may be NULL.
- * @param user_data Custom user data pointer to pass along to the load_proc call, e.g. context information. Optional, may be NULL.
+ * @param user_data Custom user data pointer to pass along to the load_proc call, e.g. context information. Optional,
+ * may be NULL.
  * @return A projectM handle for the newly created instance that must be used in subsequent API calls.
  *         NULL if the instance could not be created successfully.
  * @since 4.2.0
  */
-PROJECTM_EXPORT projectm_handle projectm_create_with_opengl_load_proc(projectm_load_proc load_proc, void* user_data);
+PROJECTM_EXPORT projectm_handle projectm_create_with_opengl_load_proc(projectm_load_proc load_proc, void *user_data);
 
 /**
  * @brief Destroys the given instance and frees the resources.
@@ -105,8 +107,7 @@ PROJECTM_EXPORT void projectm_destroy(projectm_handle instance);
  * @param smooth_transition If true, the new preset is smoothly blended over.
  * @since 4.0.0
  */
-PROJECTM_EXPORT void projectm_load_preset_file(projectm_handle instance, const char* filename,
-                                               bool smooth_transition);
+PROJECTM_EXPORT void projectm_load_preset_file(projectm_handle instance, const char *filename, bool smooth_transition);
 
 /**
  * @brief Loads a preset from the data pointer.
@@ -122,8 +123,7 @@ PROJECTM_EXPORT void projectm_load_preset_file(projectm_handle instance, const c
  * @param smooth_transition If true, the new preset is smoothly blended over.
  * @since 4.0.0
  */
-PROJECTM_EXPORT void projectm_load_preset_data(projectm_handle instance, const char* data,
-                                               bool smooth_transition);
+PROJECTM_EXPORT void projectm_load_preset_data(projectm_handle instance, const char *data, bool smooth_transition);
 
 /**
  * @brief Reloads all textures.
@@ -146,7 +146,7 @@ PROJECTM_EXPORT void projectm_reset_textures(projectm_handle instance);
  * @param patch A pointer to an int that will be set to the patch version.
  * @since 4.0.0
  */
-PROJECTM_EXPORT void projectm_get_version_components(int* major, int* minor, int* patch);
+PROJECTM_EXPORT void projectm_get_version_components(int *major, int *minor, int *patch);
 
 /**
  * @brief Returns the runtime library version as a string.
@@ -157,7 +157,7 @@ PROJECTM_EXPORT void projectm_get_version_components(int* major, int* minor, int
  * @return The library version in the format major.minor.patch.
  * @since 4.0.0
  */
-PROJECTM_EXPORT char* projectm_get_version_string();
+PROJECTM_EXPORT char *projectm_get_version_string();
 
 /**
  * @brief Returns the VCS revision from which the projectM library was built.
@@ -170,7 +170,7 @@ PROJECTM_EXPORT char* projectm_get_version_string();
  * @return The VCS revision number the projectM library was built from.
  * @since 4.0.0
  */
-PROJECTM_EXPORT char* projectm_get_vcs_version_string();
+PROJECTM_EXPORT char *projectm_get_vcs_version_string();
 
 #ifdef __cplusplus
 } // extern "C"

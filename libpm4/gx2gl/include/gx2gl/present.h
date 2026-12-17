@@ -5,7 +5,7 @@
 extern "C" {
 #endif
 
-typedef void* GX2GL_Context;
+typedef void *GX2GL_Context;
 
 int GX2GL_LoadLibrary(const char *path);
 void GX2GL_UnloadLibrary(void);

@@ -10,8 +10,8 @@
  * 720, centered), on the GamePad 1:1 (centered in 854 x 480). Only the rows that changed are converted
  * again. 852 rather than 854 keeps whole YUY2 pixel pairs and an even 1.5 scale. */
 
-#define SCREEN_W 852
-#define SCREEN_H 480
+#define SCREEN_W      852
+#define SCREEN_H      480
 /* where the picture sits on the GamePad's 854 x 480 screen */
 #define SCREEN_DRC_X0 ((854 - SCREEN_W) / 2)
 

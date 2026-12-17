@@ -21,7 +21,7 @@ void virt_refresh(int dev);
 bool virt_list(int dev, const char *rel, vfs_entry **out, int *count);
 bool virt_stat(int dev, const char *rel, bool *is_dir, u64 *size);
 bool virt_open(vfs_file *f, int dev, const char *rel);
-s32  virt_read(vfs_file *f, void *buf, u32 len);
+s32 virt_read(vfs_file *f, void *buf, u32 len);
 bool virt_seek(vfs_file *f, u64 off);
 void virt_close(vfs_file *f);
 void virt_shutdown(void);
@@ -29,8 +29,8 @@ void virt_shutdown(void);
 /* While on, unreadable disc sectors are zero-filled instead of failing the read,
  * and their byte ranges are collected (offsets relative to the file being read). */
 void virt_disc_tolerate(bool on, bool (*cancel)(void));
-u32  virt_disc_error_count(void);
-u64  virt_disc_error_bytes(void);
+u32 virt_disc_error_count(void);
+u64 virt_disc_error_bytes(void);
 bool virt_disc_error_overflow(void);
 bool virt_disc_error_get(u32 i, u64 *file_off, u64 *disc_off, u64 *len);
 

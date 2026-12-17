@@ -18,7 +18,7 @@
 static GX2ContextState *t_ctx;
 static GX2ColorBuffer *t_color;
 static GX2DepthBuffer *t_depth;
-static GX2ColorBuffer no_color;          /* surface.image NULL: "not there" to gx2gl */
+static GX2ColorBuffer no_color; /* surface.image NULL: "not there" to gx2gl */
 static GX2DepthBuffer no_depth;
 
 void pm4_whb_set_target(GX2ContextState *ctx, GX2ColorBuffer *color, GX2DepthBuffer *depth)
@@ -28,11 +28,20 @@ void pm4_whb_set_target(GX2ContextState *ctx, GX2ColorBuffer *color, GX2DepthBuf
     t_depth = depth;
 }
 
-BOOL WHBGfxInit(void) { return t_ctx != NULL; }
+BOOL WHBGfxInit(void)
+{
+    return t_ctx != NULL;
+}
 void WHBGfxShutdown(void) {}
 void WHBGfxBeginRender(void) {}
 void WHBGfxFinishRender(void) {}
-void WHBGfxClearColor(float r, float g, float b, float a) { (void)r; (void)g; (void)b; (void)a; }
+void WHBGfxClearColor(float r, float g, float b, float a)
+{
+    (void)r;
+    (void)g;
+    (void)b;
+    (void)a;
+}
 
 void WHBGfxBeginRenderTV(void)
 {
@@ -45,20 +54,44 @@ void WHBGfxFinishRenderTV(void) {}
 void WHBGfxBeginRenderDRC(void) {}
 void WHBGfxFinishRenderDRC(void) {}
 
-GX2ColorBuffer *WHBGfxGetTVColourBuffer(void) { return t_color ? t_color : &no_color; }
-GX2DepthBuffer *WHBGfxGetTVDepthBuffer(void) { return t_depth ? t_depth : &no_depth; }
-GX2ContextState *WHBGfxGetTVContextState(void) { return t_ctx; }
-GX2ColorBuffer *WHBGfxGetDRCColourBuffer(void) { return &no_color; }
-GX2DepthBuffer *WHBGfxGetDRCDepthBuffer(void) { return &no_depth; }
-GX2ContextState *WHBGfxGetDRCContextState(void) { return NULL; }
+GX2ColorBuffer *WHBGfxGetTVColourBuffer(void)
+{
+    return t_color ? t_color : &no_color;
+}
+GX2DepthBuffer *WHBGfxGetTVDepthBuffer(void)
+{
+    return t_depth ? t_depth : &no_depth;
+}
+GX2ContextState *WHBGfxGetTVContextState(void)
+{
+    return t_ctx;
+}
+GX2ColorBuffer *WHBGfxGetDRCColourBuffer(void)
+{
+    return &no_color;
+}
+GX2DepthBuffer *WHBGfxGetDRCDepthBuffer(void)
+{
+    return &no_depth;
+}
+GX2ContextState *WHBGfxGetDRCContextState(void)
+{
+    return NULL;
+}
 
 /* gx2gl only uses these for precompiled .gsh shader groups, which projectM never hands it */
 BOOL WHBGfxLoadGFDShaderGroup(WHBGfxShaderGroup *group, uint32_t index, const void *file)
 {
-    (void)group; (void)index; (void)file;
+    (void)group;
+    (void)index;
+    (void)file;
     return FALSE;
 }
-BOOL WHBGfxFreeShaderGroup(WHBGfxShaderGroup *group) { (void)group; return TRUE; }
+BOOL WHBGfxFreeShaderGroup(WHBGfxShaderGroup *group)
+{
+    (void)group;
+    return TRUE;
+}
 
 /* No WHBProc* here: these would replace libwut's for GodModeU's own main loop too (ProcUI never started, and
  * the exit loop on WHBProcIsRunning() never ended). gx2gl leaves ProcUI to GodModeU (gx2gl_sdl.cpp). */
