@@ -18,8 +18,8 @@
 #include "screen.h"
 #include "wiiufmt/wmodel.h"
 
-#define TOP    48                           /* the two text lines above */
-#define BOTTOM 32                           /* and the key strip below */
+#define TOP      48 /* the two text lines above */
+#define BOTTOM   32 /* and the key strip below */
 #define MAX_FILE (48u << 20)
 
 static u8 *load_all(const char *path, u32 *len)
@@ -66,7 +66,8 @@ static void show(const u8 *rgb, int w, int h)
         /* uncached: whole words only (see image.c) */
         u32 *row = (u32 *)(fb + (TOP + y) * fw * 2);
         const u8 *s = rgb + (size_t)y * w * 3;
-        for (int x = 0; x + 1 < w && x + 1 < fw; x += 2) row[x / 2] = yuy2_pair(s + x * 3, s + x * 3 + 3);
+        for (int x = 0; x + 1 < w && x + 1 < fw; x += 2)
+            row[x / 2] = yuy2_pair(s + x * 3, s + x * 3 + 3);
     }
 }
 
@@ -79,7 +80,7 @@ bool model_view(const char *path)
     int count = wmodel_count(b, len);
     if (!count) {
         free(b);
-        return false;                       /* textures only: the image viewer */
+        return false; /* textures only: the image viewer */
     }
 
     int cur = 0;
@@ -104,11 +105,11 @@ bool model_view(const char *path)
 
     float yaw = 30, pitch = 15, dist = 2.6f, pan_x = 0, pan_y = 0;
     int shade = WM_LIT;
-    int anim = -1;                          /* the bind pose, or the animation playing (30 frames a second) */
+    int anim = -1; /* the bind pose, or the animation playing (30 frames a second) */
     OSTime t0 = OSGetSystemTime();
     float frame = 0;
     bool redraw = true;
-    ptr_drag drag = { 0 };
+    ptr_drag drag = {0};
     ptr_begin();
     ui_clear();
 
@@ -121,7 +122,7 @@ bool model_view(const char *path)
         if (redraw) {
             ptr_hide();
             wmodel_render(m, rgb, w, h, yaw, pitch, dist, pan_x, pan_y, shade);
-            screen_hold(true);              /* shown half copied, a moving picture tears */
+            screen_hold(true); /* shown half copied, a moving picture tears */
             show(rgb, w, h);
             wmodel_info_t in;
             wmodel_info(m, &in);
@@ -129,19 +130,24 @@ bool model_view(const char *path)
             ui_field(0, 0, ui_cols() - 1, " MODEL  %s  [%d/%d] %s", vfs_basename(path), cur + 1, count, in.name);
             const char *sh = shade == WM_LIT ? "lit" : shade == WM_FLAT ? "unlit" : "wireframe";
             if (anim >= 0)
-                ui_field(1, 0, ui_cols() - 1, " BFRES  animation %d/%d  %s  frame %d/%d  %d bones  %s", anim + 1,
-                         wmodel_anim_count(m), wmodel_anim_name(m, anim),
-                         (int)fmodf(frame, (float)(wmodel_anim_frames(m, anim) > 1 ? wmodel_anim_frames(m, anim) - 1 : 1)),
-                         wmodel_anim_frames(m, anim), in.bones, sh);
+                ui_field(
+                    1, 0, ui_cols() - 1, " BFRES  animation %d/%d  %s  frame %d/%d  %d bones  %s", anim + 1,
+                    wmodel_anim_count(m), wmodel_anim_name(m, anim),
+                    (int)fmodf(frame, (float)(wmodel_anim_frames(m, anim) > 1 ? wmodel_anim_frames(m, anim) - 1 : 1)),
+                    wmodel_anim_frames(m, anim), in.bones, sh);
             else
-                ui_field(1, 0, ui_cols() - 1, " BFRES  %u triangles  %d shapes (%d textured, %d textures)  %d bones  %s%s",
+                ui_field(1, 0, ui_cols() - 1,
+                         " BFRES  %u triangles  %d shapes (%d textured, %d textures)  %d bones  %s%s",
                          (unsigned)in.triangles, in.shapes, in.textured, in.textures, in.bones, sh,
                          wmodel_anim_count(m) ? "  (bind pose)" : "");
             ui_color(C_CYAN, true);
-            ui_field(ui_rows() - 1, 0, ui_cols() - 1,
-                     wmodel_anim_count(m) ? " D-Pad/R stick/drag Rotate  L stick Move  +/- Zoom  A Shading  1 Animation  2 Textures  B Close"
-                     : count > 1          ? " D-Pad/R stick/drag Rotate  L stick Move  +/- Zoom  A Shading  1 Next  2 Textures  B Close"
-                                          : " D-Pad/R stick/drag Rotate  L stick Move  +/- Zoom  A Shading  2 Textures  B Close");
+            ui_field(
+                ui_rows() - 1, 0, ui_cols() - 1,
+                wmodel_anim_count(m)
+                    ? " D-Pad/R stick/drag Rotate  L stick Move  +/- Zoom  A Shading  1 Animation  2 Textures  B Close"
+                : count > 1
+                    ? " D-Pad/R stick/drag Rotate  L stick Move  +/- Zoom  A Shading  1 Next  2 Textures  B Close"
+                    : " D-Pad/R stick/drag Rotate  L stick Move  +/- Zoom  A Shading  2 Textures  B Close");
             ui_reset();
             screen_hold(false);
             redraw = false;
@@ -177,12 +183,12 @@ bool model_view(const char *path)
             redraw = true;
         }
         float sx, sy;
-        if (input_stick(INPUT_STICK_RIGHT, &sx, &sy)) {     /* turns it as the D-Pad does */
+        if (input_stick(INPUT_STICK_RIGHT, &sx, &sy)) { /* turns it as the D-Pad does */
             yaw += sx * 4;
             pitch -= sy * 4;
             redraw = true;
         }
-        if (input_stick(INPUT_STICK_LEFT, &sx, &sy)) {      /* moves the view, further when zoomed out */
+        if (input_stick(INPUT_STICK_LEFT, &sx, &sy)) { /* moves the view, further when zoomed out */
             pan_x += sx * 0.03f * dist;
             pan_y += sy * 0.03f * dist;
             redraw = true;

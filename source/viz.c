@@ -14,28 +14,28 @@
 #include "milkdrop.h"
 #endif
 
-#define RING 8192                       /* stereo frames kept (a power of two) */
-#define FFT 1024
-#define BARS 40
+#define RING  8192 /* stereo frames kept (a power of two) */
+#define FFT   1024
+#define BARS  40
 #define SCALE 2
 
 static s16 ring[RING * 2];
-static u64 ring_end;                    /* frames written since the last reset */
+static u64 ring_end; /* frames written since the last reset */
 static float win[FFT], cosv[FFT / 2], sinv[FFT / 2], mag[FFT / 2];
 static float bar[BARS], peak[BARS], lvl[2], lvl_peak[2];
 static u8 *pix;
-static int pw, ph;                      /* the picture, in its own pixels */
+static int pw, ph; /* the picture, in its own pixels */
 static int last_mode = -1;
 
 #ifdef GMU
-static const char *names[VIZ_MODES] = { "off", "spectrum", "scope", "spectrogram", "stereo", "MilkDrop" };
+static const char *names[VIZ_MODES] = {"off", "spectrum", "scope", "spectrogram", "stereo", "MilkDrop"};
 #else
-static const char *names[VIZ_MODES] = { "off", "spectrum", "scope", "spectrogram", "stereo" };
+static const char *names[VIZ_MODES] = {"off", "spectrum", "scope", "spectrogram", "stereo"};
 #endif
 const char *viz_name(int mode)
 {
 #ifdef GMU
-    if (mode == VIZ_MILKDROP) {         /* with the preset playing, or why there isn't one */
+    if (mode == VIZ_MILKDROP) { /* with the preset playing, or why there isn't one */
         static char s[200];
         char st[160];
         md_status(st, sizeof(st));
@@ -47,16 +47,28 @@ const char *viz_name(int mode)
 }
 
 #ifdef GMU
-static int cell_x(int col) { return 16 + col * 8; }
-static int cell_y(int row) { return 16 + row * 16; }
+static int cell_x(int col)
+{
+    return 16 + col * 8;
+}
+static int cell_y(int row)
+{
+    return 16 + row * 16;
+}
 #else
-static int cell_x(int col) { return ui_cell_x(col); }
-static int cell_y(int row) { return ui_cell_y(row); }
+static int cell_x(int col)
+{
+    return ui_cell_x(col);
+}
+static int cell_y(int row)
+{
+    return ui_cell_y(row);
+}
 #endif
 
 void viz_feed(const s16 *st, u32 n, u64 start)
 {
-    if (start != ring_end) {            /* a seek or a new track: what is in the ring is stale */
+    if (start != ring_end) { /* a seek or a new track: what is in the ring is stale */
         memset(ring, 0, sizeof(ring));
         ring_end = start;
     }
@@ -85,7 +97,8 @@ static void window(u64 at, int n, float *l, float *r)
 static void fft_init(void)
 {
     if (win[FFT / 2] != 0) return;
-    for (int i = 0; i < FFT; i++) win[i] = 0.5f - 0.5f * cosf(2 * (float)M_PI * i / (FFT - 1));
+    for (int i = 0; i < FFT; i++)
+        win[i] = 0.5f - 0.5f * cosf(2 * (float)M_PI * i / (FFT - 1));
     for (int i = 0; i < FFT / 2; i++) {
         cosv[i] = cosf(2 * (float)M_PI * i / FFT);
         sinv[i] = -sinf(2 * (float)M_PI * i / FFT);
@@ -98,11 +111,14 @@ static void spectrum(u64 at)
     static float re[FFT], im[FFT], l[FFT], r[FFT];
     fft_init();
     window(at, FFT, l, r);
-    for (int i = 0, j = 0; i < FFT; i++) {          /* bit-reversed load */
+    for (int i = 0, j = 0; i < FFT; i++) { /* bit-reversed load */
         re[j] = (l[i] + r[i]) * 0.5f * win[i];
         im[j] = 0;
         int b = FFT >> 1;
-        while (j & b) { j ^= b; b >>= 1; }
+        while (j & b) {
+            j ^= b;
+            b >>= 1;
+        }
         j |= b;
     }
     for (int len = 2; len <= FFT; len <<= 1) {
@@ -118,7 +134,8 @@ static void spectrum(u64 at)
                 im[i + k] += xi;
             }
     }
-    for (int i = 0; i < FFT / 2; i++) mag[i] = sqrtf(re[i] * re[i] + im[i] * im[i]) / (FFT / 4);
+    for (int i = 0; i < FFT / 2; i++)
+        mag[i] = sqrtf(re[i] * re[i] + im[i] * im[i]) / (FFT / 4);
 }
 
 /* a magnitude to 0..1 on a 60 dB scale */
@@ -140,18 +157,24 @@ static void px(int x, int y, u8 r, u8 g, u8 b)
 {
     if (x < 0 || y < 0 || x >= pw || y >= ph) return;
     u8 *p = pix + (y * pw + x) * 4;
-    p[0] = r; p[1] = g; p[2] = b; p[3] = 255;
+    p[0] = r;
+    p[1] = g;
+    p[2] = b;
+    p[3] = 255;
 }
 
 static void clear(void)
 {
     for (int i = 0; i < pw * ph; i++) {
         u8 *p = pix + i * 4;
-        p[0] = 8; p[1] = 10; p[2] = 22; p[3] = 255;
+        p[0] = 8;
+        p[1] = 10;
+        p[2] = 22;
+        p[3] = 255;
     }
 }
 
-static void heat(float v, u8 *r, u8 *g, u8 *b)      /* dark blue, purple, orange, yellow, white */
+static void heat(float v, u8 *r, u8 *g, u8 *b) /* dark blue, purple, orange, yellow, white */
 {
     v = v < 0 ? 0 : v > 1 ? 1 : v;
     *r = (u8)(255 * (v < 0.5f ? v * 1.6f : 0.8f + v * 0.2f));
@@ -166,46 +189,60 @@ static void draw_bars(u64 at, u32 rate)
     int bw = pw / BARS, left = (pw - bw * BARS) / 2;
     for (int b = 0; b < BARS; b++) {
         float f0 = bin_at((float)b / BARS, rate), f1 = bin_at((float)(b + 1) / BARS, rate), m = 0;
-        if (f1 - f0 < 1) {                              /* narrower than a bin (the bass): between two bins */
+        if (f1 - f0 < 1) { /* narrower than a bin (the bass): between two bins */
             float c = (f0 + f1) / 2;
             int k = (int)c;
             if (k + 1 < FFT / 2) m = mag[k] + (mag[k + 1] - mag[k]) * (c - k);
         } else {
-            for (int k = (int)f0; k < (int)f1 && k < FFT / 2; k++) if (mag[k] > m) m = mag[k];
+            for (int k = (int)f0; k < (int)f1 && k < FFT / 2; k++)
+                if (mag[k] > m) m = mag[k];
         }
         float v = db(m);
-        bar[b] = v > bar[b] ? v : bar[b] - 0.035f;      /* up at once, down gently */
+        bar[b] = v > bar[b] ? v : bar[b] - 0.035f; /* up at once, down gently */
         if (bar[b] < 0) bar[b] = 0;
         peak[b] = bar[b] > peak[b] ? bar[b] : peak[b] - 0.008f;
         int h = (int)(bar[b] * (ph - 2)), x0 = left + b * bw + 1;
         for (int y = 0; y < h; y++) {
-            float t = (float)y / ph;                    /* green at the bottom, through yellow to red */
+            float t = (float)y / ph; /* green at the bottom, through yellow to red */
             u8 r = (u8)(t < 0.5f ? 510 * t : 255), g = (u8)(t < 0.5f ? 220 : 220 - 400 * (t - 0.5f));
-            for (int x = x0; x < x0 + bw - 1; x++) px(x, ph - 1 - y, r, g, 40);
+            for (int x = x0; x < x0 + bw - 1; x++)
+                px(x, ph - 1 - y, r, g, 40);
         }
         int py = ph - 1 - (int)(peak[b] * (ph - 2));
-        for (int x = x0; x < x0 + bw - 1; x++) px(x, py, 230, 230, 255);
+        for (int x = x0; x < x0 + bw - 1; x++)
+            px(x, py, 230, 230, 255);
     }
 }
 
 static void line(int x, int y0, int y1, u8 r, u8 g, u8 b)
 {
-    if (y0 > y1) { int t = y0; y0 = y1; y1 = t; }
-    for (int y = y0; y <= y1; y++) px(x, y, r, g, b);
+    if (y0 > y1) {
+        int t = y0;
+        y0 = y1;
+        y1 = t;
+    }
+    for (int y = y0; y <= y1; y++)
+        px(x, y, r, g, b);
 }
 
 static void draw_scope(u64 at)
 {
     static float l[2048], r[2048];
-    int n = pw * 2;                                     /* a sample every half pixel: about 12 ms */
+    int n = pw * 2; /* a sample every half pixel: about 12 ms */
     if (n > 1024) n = 1024;
     window(at, n + 1024, l, r);
-    int start = 0;                                      /* a rising zero crossing keeps a steady tone still */
+    int start = 0; /* a rising zero crossing keeps a steady tone still */
     for (int i = 1; i < 1024; i++)
-        if (l[i - 1] + r[i - 1] < 0 && l[i] + r[i] >= 0) { start = i; break; }
+        if (l[i - 1] + r[i - 1] < 0 && l[i] + r[i] >= 0) {
+            start = i;
+            break;
+        }
     clear();
     int mid1 = ph / 4, mid2 = ph * 3 / 4, amp = ph / 4 - 2;
-    for (int x = 0; x < pw; x++) { px(x, mid1, 30, 40, 70); px(x, mid2, 30, 40, 70); }
+    for (int x = 0; x < pw; x++) {
+        px(x, mid1, 30, 40, 70);
+        px(x, mid2, 30, 40, 70);
+    }
     int pl = mid1, pr = mid2;
     for (int x = 0; x < pw; x++) {
         int i = start + x * n / pw;
@@ -221,11 +258,12 @@ static void draw_spectrogram(u64 at, u32 rate, bool fresh)
 {
     spectrum(at);
     if (fresh) clear();
-    for (int y = 0; y < ph; y++)                        /* everything one pixel left */
+    for (int y = 0; y < ph; y++) /* everything one pixel left */
         memmove(pix + y * pw * 4, pix + (y * pw + 1) * 4, (pw - 1) * 4);
     for (int y = 0; y < ph; y++) {
         float b0 = bin_at(1 - (float)(y + 1) / ph, rate), b1 = bin_at(1 - (float)y / ph, rate), m = 0;
-        for (int k = (int)b0; k <= (int)b1 && k < FFT / 2; k++) if (mag[k] > m) m = mag[k];
+        for (int k = (int)b0; k <= (int)b1 && k < FFT / 2; k++)
+            if (mag[k] > m) m = mag[k];
         u8 r, g, b;
         heat(db(m), &r, &g, &b);
         px(pw - 1, y, r, g, b);
@@ -236,7 +274,7 @@ static void draw_stereo(u64 at)
 {
     static float l[1024], r[1024];
     window(at, 1024, l, r);
-    for (int i = 0; i < pw * ph; i++) {                 /* the old trace fades */
+    for (int i = 0; i < pw * ph; i++) { /* the old trace fades */
         u8 *p = pix + i * 4;
         p[0] = (u8)(8 + (p[0] - 8) * 3 / 4);
         p[1] = (u8)(10 + (p[1] - 10) * 3 / 4);
@@ -244,7 +282,7 @@ static void draw_stereo(u64 at)
     }
     /* goniometer: mid up, side across, in a square in the middle */
     int s = ph - 4, cx = pw / 2, cy = ph / 2;
-    float sum[2] = { 0, 0 }, pk[2] = { 0, 0 };
+    float sum[2] = {0, 0}, pk[2] = {0, 0};
     for (int i = 0; i < 1024; i++) {
         float m = (l[i] + r[i]) * 0.7071f, d = (l[i] - r[i]) * 0.7071f;
         px(cx + (int)(d * s / 2), cy - (int)(m * s / 2), 120, 255, 160);
@@ -269,7 +307,8 @@ static void draw_stereo(u64 at)
                 px(x, ph - 3 - y, on ? (u8)(t < 0.6f ? 60 : 255) : 20, on ? (u8)(t < 0.85f ? 220 : 60) : 24,
                    on ? 60 : 40);
             }
-        for (int x = x0; x < x0 + 20; x++) px(x, ph - 3 - hp, 255, 255, 255);
+        for (int x = x0; x < x0 + 20; x++)
+            px(x, ph - 3 - hp, 255, 255, 255);
     }
 }
 
@@ -290,11 +329,13 @@ static void draw_milkdrop(u64 at, bool fresh)
             st[i * 2 + 1] = (s16)(r[i] * 32767);
         }
     }
-    if (!md_frame(st, n, pw, ph, pix) && fresh)
-        clear();
+    if (!md_frame(st, n, pw, ph, pix) && fresh) clear();
 }
 
-void viz_next_preset(void) { md_skip(1); }
+void viz_next_preset(void)
+{
+    md_skip(1);
+}
 #endif
 
 /* The picture at framebuffer pixel (x, y), w x h of its own pixels (each SCALE x SCALE on screen). */
@@ -307,7 +348,10 @@ static void draw_at(int mode, int x, int y, int w, int h, u64 at, u32 rate)
     if (w != pw || h != ph || !pix) {
         free(pix);
         pix = calloc((size_t)w * h, 4);
-        if (!pix) { pw = ph = 0; return; }
+        if (!pix) {
+            pw = ph = 0;
+            return;
+        }
         pw = w;
         ph = h;
     }
@@ -317,13 +361,18 @@ static void draw_at(int mode, int x, int y, int w, int h, u64 at, u32 rate)
         clear();
     }
     last_mode = mode;
-    if (mode == VIZ_BARS) draw_bars(at, rate);
-    else if (mode == VIZ_SCOPE) draw_scope(at);
-    else if (mode == VIZ_SPECTROGRAM) draw_spectrogram(at, rate, fresh);
+    if (mode == VIZ_BARS)
+        draw_bars(at, rate);
+    else if (mode == VIZ_SCOPE)
+        draw_scope(at);
+    else if (mode == VIZ_SPECTROGRAM)
+        draw_spectrogram(at, rate, fresh);
 #ifdef GMU
-    else if (mode == VIZ_MILKDROP) draw_milkdrop(at, fresh);
+    else if (mode == VIZ_MILKDROP)
+        draw_milkdrop(at, fresh);
 #endif
-    else draw_stereo(at);
+    else
+        draw_stereo(at);
     ui_blit_rgba(x, y, pix, pw, ph, SCALE);
 }
 

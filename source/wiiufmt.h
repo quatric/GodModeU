@@ -14,18 +14,18 @@
 
 /* One texture, described (pointing into the file's buffer) until it is shown. */
 typedef struct {
-    unsigned fmt, w, h, tile, swizzle, pitch;  /* GX2 surface */
+    unsigned fmt, w, h, tile, swizzle, pitch; /* GX2 surface */
     const uint8_t *data;
     uint32_t size;
-    uint8_t *own;                              /* data this texture owns (decompressed), or NULL */
+    uint8_t *own; /* data this texture owns (decompressed), or NULL */
     bool has_sel;
-    uint8_t sel[4];                            /* GX2 component selectors */
+    uint8_t sel[4]; /* GX2 component selectors */
     /* linear data (DDS, NTP3) instead of a GX2 surface */
     bool linear;
-    int bc;                                    /* 1-5: BCn blocks */
-    unsigned lin_bpp;                          /* bytes per pixel otherwise */
-    int rgb565;                                /* 1: little endian RGB565, 2: big endian */
-    int chan[4];                               /* byte of R, G, B, A in a pixel (-1: 255) */
+    int bc;           /* 1-5: BCn blocks */
+    unsigned lin_bpp; /* bytes per pixel otherwise */
+    int rgb565;       /* 1: little endian RGB565, 2: big endian */
+    int chan[4];      /* byte of R, G, B, A in a pixel (-1: 255) */
 } wtex_t;
 
 /* Takes the texture (frees it with wtex_free when done); false: no room, stop. */

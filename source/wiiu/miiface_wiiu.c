@@ -19,35 +19,43 @@
 #include "pointer.h"
 #include "vfs.h"
 
-#define MASK_SIZE 256                   /* the face texture: sharp at this size */
-#define U8_MAGIC 0x55aa382du
-#define MAX_TABLE (256u * 1024)
-#define MAX_PART (8u * 1024 * 1024)
+#define MASK_SIZE    256 /* the face texture: sharp at this size */
+#define U8_MAGIC     0x55aa382du
+#define MAX_TABLE    (256u * 1024)
+#define MAX_PART     (8u * 1024 * 1024)
 #define MENU_CONTENT "nand:/title/00000001/00000002/content"
-#define SHARED "nand:/shared1"
-#define MII_CHANNEL "nand:/title/00010002/484143"   /* "HAC" and a region letter */
+#define SHARED       "nand:/shared1"
+#define MII_CHANNEL  "nand:/title/00010002/484143" /* "HAC" and a region letter */
 
 static mii_res res;
 static mii_body male, female;
 static bool have_res, have_bodies;
-static int body_users;                  /* the vWii faces and the Wii U ones share the bodies */
+static int body_users; /* the vWii faces and the Wii U ones share the bodies */
 static facework *work;
 
-static const char *const EXPRESSIONS[MIIFACE_EXPRESSIONS] = {
-    "Normal", "Smile", "Angry", "Sad", "Surprised", "Blink", "Open mouth"
-};
+static const char *const EXPRESSIONS[MIIFACE_EXPRESSIONS] = {"Normal",    "Smile", "Angry",     "Sad",
+                                                             "Surprised", "Blink", "Open mouth"};
 
 const char *miiface_expression_name(int expression)
 {
     return expression >= 0 && expression < MIIFACE_EXPRESSIONS ? EXPRESSIONS[expression] : "?";
 }
 
-bool miiface_dolphin_blank(void) { return false; }
+bool miiface_dolphin_blank(void)
+{
+    return false;
+}
 
 /* ---- Reading the console's files --------------------------------------------------------- */
 
-static u32 be32(const u8 *p) { return (u32)p[0] << 24 | (u32)p[1] << 16 | (u32)p[2] << 8 | p[3]; }
-static u32 be16(const u8 *p) { return (u32)p[0] << 8 | p[1]; }
+static u32 be32(const u8 *p)
+{
+    return (u32)p[0] << 24 | (u32)p[1] << 16 | (u32)p[2] << 8 | p[3];
+}
+static u32 be16(const u8 *p)
+{
+    return (u32)p[0] << 8 | p[1];
+}
 
 static bool read_at(vfs_file *f, u64 off, void *buf, u32 len)
 {
@@ -107,7 +115,8 @@ static u8 *u8_file(const char *path, const char *name, u32 *len)
     u32 root = be32(head + 4), table_len = be32(head + 8), off, size;
     if (table_len < 12 || table_len > MAX_TABLE || (u64)root + table_len > f.size) goto done;
     if (!(table = malloc(table_len)) || !read_at(&f, root, table, table_len)) goto done;
-    if (!u8_find(table, table_len, name, &off, &size) || !size || size > MAX_PART || (u64)off + size > f.size) goto done;
+    if (!u8_find(table, table_len, name, &off, &size) || !size || size > MAX_PART || (u64)off + size > f.size)
+        goto done;
     if ((out = memalign(32, (size + 31) & ~31u)) && !read_at(&f, off, out, size)) {
         free(out);
         out = NULL;
@@ -181,11 +190,15 @@ static u8 *yaz0_decode(const u8 *in, u32 in_len, u32 *out_len)
             if (i + 2 > in_len) goto bad;
             u32 dist = ((in[i] & 0x0f) << 8 | in[i + 1]) + 1, count = in[i] >> 4;
             i += 2;
-            if (count) count += 2;
-            else if (i < in_len) count = in[i++] + 0x12;
-            else goto bad;
+            if (count)
+                count += 2;
+            else if (i < in_len)
+                count = in[i++] + 0x12;
+            else
+                goto bad;
             if (dist > o || count > n - o) goto bad;
-            for (; count; count--, o++) out[o] = out[o - dist];
+            for (; count; count--, o++)
+                out[o] = out[o - dist];
         }
     }
     *out_len = n;
@@ -263,8 +276,10 @@ static int load_res(const char *where)
     }
     if (!b) return MII_E_NO_FILE;
     int r = mii_res_attach(&res, b, len);
-    if (r < 0) free(b);
-    else res.owned = b;
+    if (r < 0)
+        free(b);
+    else
+        res.owned = b;
     return r;
 }
 
@@ -280,8 +295,10 @@ bool miiface_open(char *err, size_t errsz)
     /* without the Mii Channel's bodies, MiiKit builds a plainer one of its own */
     if (have_res) miiface_bodies_open();
     if (!have_res)
-        snprintf(err, errsz, "Couldn't read the Mii face models (RFL_Res.dat) from the vWii's Wii Menu "
-                 "(error %d) or from " MII_RES_PATH " (error %d), so the Miis are shown without pictures.", nand, sd);
+        snprintf(err, errsz,
+                 "Couldn't read the Mii face models (RFL_Res.dat) from the vWii's Wii Menu "
+                 "(error %d) or from " MII_RES_PATH " (error %d), so the Miis are shown without pictures.",
+                 nand, sd);
     return have_res;
 }
 
@@ -321,7 +338,7 @@ facework *miiface_work(void)
 
 void miiface_close(void)
 {
-    facework_free(work);                            /* first: it may be drawing with the models */
+    facework_free(work); /* first: it may be drawing with the models */
     work = NULL;
     if (have_res) {
         mii_res_free(&res);
@@ -358,13 +375,13 @@ static u32 *render(const u8 *rec, int expression)
 {
     mii m;
     mii_model model;
-    mii_pose pose = { 0 };
+    mii_pose pose = {0};
     mii_unpack(rec, &m);
-    mii_model_opts o = { MASK_SIZE, MII_EXPR_BIT(expression), NULL, 0, 0 };
+    mii_model_opts o = {MASK_SIZE, MII_EXPR_BIT(expression), NULL, 0, 0};
     if (mii_model_build(&res, &m, &o, &model) != MII_OK) return NULL;
     if (have_bodies) {
         const mii_body *body = m.sex == MII_FEMALE ? &female : &male;
-        int wait = mii_body_anim(body, "bodyWait");  /* standing as in the Mii Channel, arms down */
+        int wait = mii_body_anim(body, "bodyWait"); /* standing as in the Mii Channel, arms down */
         if (mii_model_set_body(&model, body) == MII_OK && wait >= 0) pose.anim = 1 + wait;
     }
     pose.expression = expression;

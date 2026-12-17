@@ -20,7 +20,7 @@ void viz_draw(int mode, int row0, int row1, int col0, int col1, u64 at, u32 rate
 void viz_draw_full(int mode, u64 at, u32 rate);
 const char *viz_name(int mode);
 #ifdef GMU
-void viz_next_preset(void);             /* MilkDrop: the next preset now */
+void viz_next_preset(void); /* MilkDrop: the next preset now */
 #endif
 /* Frees the picture, and stops MilkDrop's thread: call it when the player closes. */
 void viz_free(void);

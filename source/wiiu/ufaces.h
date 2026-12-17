@@ -6,7 +6,7 @@
 #include <stddef.h>
 #include "gmu_types.h"
 
-#define UFACES_REC 0x5C                 /* a Mii in FFL_ODB.dat */
+#define UFACES_REC 0x5C /* a Mii in FFL_ODB.dat */
 
 /* Opens the face library. False with err set when it can't be read; the Miis then go without pictures. Call
  * ufaces_close after, either way. */
