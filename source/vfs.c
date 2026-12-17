@@ -24,26 +24,26 @@
 #include <sys/statvfs.h>
 
 vfs_dev g_devs[DEV_COUNT] = {
-    { "sd:",   "sd:/",   "SD Card",          "SD",   true,  false, false, 0, 0 },
-    { "usb1:", "usb1:/", "USB Drive 1",      "USB1", false, false, false, 0, 0 },
-    { "usb2:", "usb2:/", "USB Drive 2",      "USB2", false, false, false, 0, 0 },
-    { "usb3:", "usb3:/", "USB Drive 3",      "USB3", false, false, false, 0, 0 },
-    { "usb4:", "usb4:/", "USB Drive 4",      "USB4", false, false, false, 0, 0 },
-    { "usb5:", "usb5:/", "USB Drive 5",      "USB5", false, false, false, 0, 0 },
-    { "usb6:", "usb6:/", "USB Drive 6",      "USB6", false, false, false, 0, 0 },
-    { "usb7:", "usb7:/", "USB Drive 7",      "USB7", false, false, false, 0, 0 },
-    { "usb8:", "usb8:/", "USB Drive 8",      "USB8", false, false, false, 0, 0 },
-    { "mlc:",  "mlc:/",  "Wii U Storage (MLC)", "MLC",  true,  false, false, 0, 0 },
-    { "nand:", "nand:/", "vWii NAND (SLCCMPT)", "NAND", true,  false, false, 0, 0 },
-    { "slc:",  "slc:/",  "Wii U NAND (SLC)", "SLC",  true,  false, false, 0, 0 },
+    {"sd:", "sd:/", "SD Card", "SD", true, false, false, 0, 0},
+    {"usb1:", "usb1:/", "USB Drive 1", "USB1", false, false, false, 0, 0},
+    {"usb2:", "usb2:/", "USB Drive 2", "USB2", false, false, false, 0, 0},
+    {"usb3:", "usb3:/", "USB Drive 3", "USB3", false, false, false, 0, 0},
+    {"usb4:", "usb4:/", "USB Drive 4", "USB4", false, false, false, 0, 0},
+    {"usb5:", "usb5:/", "USB Drive 5", "USB5", false, false, false, 0, 0},
+    {"usb6:", "usb6:/", "USB Drive 6", "USB6", false, false, false, 0, 0},
+    {"usb7:", "usb7:/", "USB Drive 7", "USB7", false, false, false, 0, 0},
+    {"usb8:", "usb8:/", "USB Drive 8", "USB8", false, false, false, 0, 0},
+    {"mlc:", "mlc:/", "Wii U Storage (MLC)", "MLC", true, false, false, 0, 0},
+    {"nand:", "nand:/", "vWii NAND (SLCCMPT)", "NAND", true, false, false, 0, 0},
+    {"slc:", "slc:/", "Wii U NAND (SLC)", "SLC", true, false, false, 0, 0},
     /* GodModeWii's Wii-only drives: never mounted on the Wii U */
-    [DEV_GCA]     = { "gca:",     "gca:/",     "SD Gecko A",     "GCA" },
-    [DEV_GCB]     = { "gcb:",     "gcb:/",     "SD Gecko B",     "GCB" },
-    [DEV_SEEPROM] = { "seeprom:", "seeprom:/", "SEEPROM",        "SEEP" },
-    [DEV_DISC]    = { "disc:",    "disc:/",    "Wii U Disc",     "DISC" },
-    [DEV_MCA]     = { "mca:",     "mca:/",     "Memory Card A",  "MCA" },
-    [DEV_MCB]     = { "mcb:",     "mcb:/",     "Memory Card B",  "MCB" },
-    [DEV_KEYS]    = { "keys:",    "keys:/",    "Console keys",   "KEYS" },
+    [DEV_GCA] = {"gca:", "gca:/", "SD Gecko A", "GCA"},
+    [DEV_GCB] = {"gcb:", "gcb:/", "SD Gecko B", "GCB"},
+    [DEV_SEEPROM] = {"seeprom:", "seeprom:/", "SEEPROM", "SEEP"},
+    [DEV_DISC] = {"disc:", "disc:/", "Wii U Disc", "DISC"},
+    [DEV_MCA] = {"mca:", "mca:/", "Memory Card A", "MCA"},
+    [DEV_MCB] = {"mcb:", "mcb:/", "Memory Card B", "MCB"},
+    [DEV_KEYS] = {"keys:", "keys:/", "Console keys", "KEYS"},
 };
 
 bool g_is_vwii, g_is_dolphin, g_nand_full = true;
@@ -52,15 +52,14 @@ const char *g_write_err;
 static FSAClientHandle fsa_client;
 static bool fsa_ready;
 static bool mocha_ready;
-static char mocha_name[DEV_COUNT][32];  /* the Mocha devoptab a drive is reached through, if any */
+static char mocha_name[DEV_COUNT][32]; /* the Mocha devoptab a drive is reached through, if any */
 
 /* ---------------------------------------------------------------- paths */
 
 int vfs_dev_of(const char *path)
 {
     for (int i = 0; i < DEV_COUNT; i++)
-        if (strncmp(path, g_devs[i].prefix, strlen(g_devs[i].prefix)) == 0)
-            return i;
+        if (strncmp(path, g_devs[i].prefix, strlen(g_devs[i].prefix)) == 0) return i;
     return -1;
 }
 
@@ -69,8 +68,16 @@ bool vfs_is_protected(int dev)
     return dev == DEV_MLC || dev == DEV_NAND || dev == DEV_SLC;
 }
 
-bool vfs_is_virtual(int dev) { (void)dev; return false; }
-bool vfs_is_card(int dev) { (void)dev; return false; }
+bool vfs_is_virtual(int dev)
+{
+    (void)dev;
+    return false;
+}
+bool vfs_is_card(int dev)
+{
+    (void)dev;
+    return false;
+}
 
 void vfs_shown_path(const char *path, char *out, size_t n)
 {
@@ -107,8 +114,7 @@ bool vfs_is_root(const char *path)
 static bool to_real(const char *path, char *out, size_t outsz)
 {
     int d = vfs_dev_of(path);
-    if (d < 0 || !g_devs[d].real[0])
-        return false;
+    if (d < 0 || !g_devs[d].real[0]) return false;
     const char *rel = path + strlen(g_devs[d].prefix);
     int n = snprintf(out, outsz, "%s%s", g_devs[d].real, rel);
     return n > 0 && (size_t)n < outsz;
@@ -118,11 +124,9 @@ static bool to_real(const char *path, char *out, size_t outsz)
  * their volume: "storage_usb01:/x" -> "/vol/storage_usb01/x". */
 static const char *fsa_path(const char *real, char *buf, size_t n)
 {
-    if (strncmp(real, "fs:", 3) == 0)
-        return real + 3;
+    if (strncmp(real, "fs:", 3) == 0) return real + 3;
     const char *colon = strchr(real, ':');
-    if (!colon)
-        return real;
+    if (!colon) return real;
     snprintf(buf, n, "/vol/%.*s%s", (int)(colon - real), real, colon + 1);
     return buf;
 }
@@ -130,8 +134,7 @@ static const char *fsa_path(const char *real, char *buf, size_t n)
 bool vfs_os_path(const char *path, char *out, size_t outsz)
 {
     char real[VFS_PATH_MAX], buf[VFS_PATH_MAX];
-    if (arcfs_is_path(path) || !to_real(path, real, sizeof(real)))
-        return false;
+    if (arcfs_is_path(path) || !to_real(path, real, sizeof(real))) return false;
     int n = snprintf(out, outsz, "%s", fsa_path(real, buf, sizeof(buf)));
     return n > 0 && (size_t)n < outsz;
 }
@@ -139,33 +142,39 @@ bool vfs_os_path(const char *path, char *out, size_t outsz)
 bool vfs_parent(const char *path, char *out, size_t outsz)
 {
     int d = vfs_dev_of(path);
-    if (d < 0 || vfs_is_root(path))
-        return false;
+    if (d < 0 || vfs_is_root(path)) return false;
     snprintf(out, outsz, "%s", path);
     char *bar = strrchr(out, '|');
     if (bar) {
         char *rest = bar + 1;
-        while (*rest == '/') rest++;
-        if (!*rest) {                       /* top of an archive: back to the folder holding it */
+        while (*rest == '/')
+            rest++;
+        if (!*rest) { /* top of an archive: back to the folder holding it */
             char tmp[VFS_PATH_MAX * 2];
             *bar = '\0';
             snprintf(tmp, sizeof(tmp), "%s", out);
             return vfs_parent(tmp, out, outsz);
         }
         char *sl = strrchr(rest, '/');
-        if (sl && sl[1]) { *sl = '\0'; return true; }
-        if (sl) {                           /* trailing slash */
+        if (sl && sl[1]) {
+            *sl = '\0';
+            return true;
+        }
+        if (sl) { /* trailing slash */
             *sl = '\0';
             sl = strrchr(rest, '/');
-            if (sl) { *sl = '\0'; return true; }
+            if (sl) {
+                *sl = '\0';
+                return true;
+            }
         }
-        bar[1] = '/'; bar[2] = '\0';
+        bar[1] = '/';
+        bar[2] = '\0';
         return true;
     }
     char *slash = strrchr(out, '/');
-    if (!slash)
-        return false;
-    if (slash == strchr(out, '/'))      /* "sd:/name" -> "sd:/" */
+    if (!slash) return false;
+    if (slash == strchr(out, '/')) /* "sd:/name" -> "sd:/" */
         slash[1] = '\0';
     else
         *slash = '\0';
@@ -190,8 +199,7 @@ bool vfs_is_within(const char *path, const char *dir)
     size_t dl = strlen(dir);
     while (dl > 1 && dir[dl - 1] == '/' && dir[dl - 2] != ':')
         dl--;
-    if (strncasecmp(path, dir, dl) != 0)
-        return false;
+    if (strncasecmp(path, dir, dl) != 0) return false;
     return path[dl] == '\0' || path[dl] == '/' || dir[dl - 1] == '/';
 }
 
@@ -200,8 +208,7 @@ bool vfs_is_within(const char *path, const char *dir)
 static bool dir_exists(const char *real)
 {
     DIR *d = opendir(real);
-    if (!d)
-        return false;
+    if (!d) return false;
     closedir(d);
     return true;
 }
@@ -226,11 +233,9 @@ static bool mocha_try(const char *vol, const char *devpath)
     char mnt[32], root[32];
     snprintf(mnt, sizeof(mnt), "/vol/%s", vol);
     snprintf(root, sizeof(root), "%s:/", vol);
-    if (Mocha_MountFS(vol, devpath, mnt) != MOCHA_RESULT_SUCCESS)
-        return false;
+    if (Mocha_MountFS(vol, devpath, mnt) != MOCHA_RESULT_SUCCESS) return false;
     /* Mocha registers the devoptab even when nothing is mounted there. */
-    if (dir_exists(root))
-        return true;
+    if (dir_exists(root)) return true;
     Mocha_UnmountFS(vol);
     return false;
 }
@@ -240,8 +245,7 @@ static bool attach_vol(int dev, const char *vol, const char *devpath)
 {
     vfs_dev *d = &g_devs[dev];
     snprintf(d->real, sizeof(d->real), "fs:/vol/%s", vol);
-    if (dir_exists(d->real))
-        return true;
+    if (dir_exists(d->real)) return true;
     if (mocha_ready && (mocha_try(vol, NULL) || (devpath && mocha_try(vol, devpath)))) {
         snprintf(mocha_name[dev], sizeof(mocha_name[dev]), "%s", vol);
         snprintf(d->real, sizeof(d->real), "%s:", vol);
@@ -252,13 +256,13 @@ static bool attach_vol(int dev, const char *vol, const char *devpath)
 }
 
 static bool usbfat_on[USB_SLOTS], usbntfs_on[USB_SLOTS];
-static char usb_dev_name[USB_SLOTS][32];     /* "USB Drive N", or which drive a further partition is on */
+static char usb_dev_name[USB_SLOTS][32]; /* "USB Drive N", or which drive a further partition is on */
 
-static bool usb_extra[USB_SLOTS];             /* a further partition of another drive */
+static bool usb_extra[USB_SLOTS]; /* a further partition of another drive */
 static int32_t raw_h[USB_SLOTS];
 static bool raw_on[USB_SLOTS];
 static u64 raw_bytes[USB_SLOTS];
-static u8 *raw_buf;                            /* 64-byte aligned, RAW_IO sectors */
+static u8 *raw_buf; /* 64-byte aligned, RAW_IO sectors */
 #define RAW_IO 128
 
 static bool raw_open(int s)
@@ -271,7 +275,8 @@ static bool raw_open(int s)
     raw_on[s] = true;
     FSADeviceInfo info;
     raw_bytes[s] = FSAGetDeviceInfo(fsa_client, dev, &info) == (FSError)FS_STATUS_OK
-                   ? info.deviceSizeInSectors * (info.deviceSectorSize ? info.deviceSectorSize : 512) : 0;
+                       ? info.deviceSizeInSectors * (info.deviceSectorSize ? info.deviceSectorSize : 512)
+                       : 0;
     if (!raw_bytes[s] && FSAEx_RawReadEx(fsa_client, raw_buf, 512, 1, 0, raw_h[s]) >= 0 && !memcmp(raw_buf, "WBFS", 4))
         raw_bytes[s] = (u64)(raw_buf[4] << 24 | raw_buf[5] << 16 | raw_buf[6] << 8 | raw_buf[7]) << raw_buf[8];
     return true;
@@ -312,7 +317,7 @@ bool vfs_drive_write(void *slot, u64 lba, u32 n, const void *buf)
     int s = (int)(intptr_t)slot;
     if (!raw_open(s)) return false;
     const u8 *p = buf;
-    while (n) {                                  /* the formatter's buffers are 64-byte aligned already */
+    while (n) { /* the formatter's buffers are 64-byte aligned already */
         u32 k = n < RAW_IO ? n : RAW_IO;
         if (FSAEx_RawWriteEx(fsa_client, (void *)p, 512, k, lba, raw_h[s]) < 0) return false;
         p += k * 512, lba += k, n -= k;
@@ -397,8 +402,7 @@ static void mount_sd(void)
             }
         }
     }
-    if (d->mounted || d->note[0])
-        return;
+    if (d->mounted || d->note[0]) return;
     FSADeviceInfo info;
     if (!fsa_ready || FSAGetDeviceInfo(fsa_client, "/dev/sdcard01", &info) != (FSError)FS_STATUS_OK)
         snprintf(d->note, sizeof(d->note), "no SD card (insert one, then Remount)");
@@ -420,25 +424,20 @@ static void detach_all(void)
     raw_close_all();
     vfs_odd_close();
     for (int i = 0; i < DEV_COUNT; i++) {
-        if (mocha_name[i][0])
-            Mocha_UnmountFS(mocha_name[i]);
+        if (mocha_name[i][0]) Mocha_UnmountFS(mocha_name[i]);
         mocha_name[i][0] = '\0';
     }
     for (int i = 0; i < USB_SLOTS; i++) {
         char name[16];
         snprintf(name, sizeof(name), "usbfat%d", i + 1);
-        if (usbfat_on[i])
-            usbfat_unmount(name);
+        if (usbfat_on[i]) usbfat_unmount(name);
         usbfat_on[i] = false;
         snprintf(name, sizeof(name), "usbntfs%d", i + 1);
-        if (usbntfs_on[i])
-            usbntfs_unmount(i, name);
+        if (usbntfs_on[i]) usbntfs_unmount(i, name);
         usbntfs_on[i] = false;
     }
-    if (sdfat_on)
-        usbfat_unmount("sdfat");
-    if (sdntfs_on)
-        usbntfs_unmount(USBNTFS_SD_SLOT, "sdntfs");
+    if (sdfat_on) usbfat_unmount("sdfat");
+    if (sdntfs_on) usbntfs_unmount(USBNTFS_SD_SLOT, "sdntfs");
     sdfat_on = sdntfs_on = false;
 }
 
@@ -488,7 +487,8 @@ static void mount_usb(void)
             /* WBFS, HFS+, a Wii U drive Cafe OS didn't mount...: read-only through the archive readers */
             d->mounted = d->readonly = true;
             const char *k = arcfs_pin_kind(DEV_USB0 + i);
-            snprintf(d->note, sizeof(d->note), !strcmp(k, "WBFS") ? "old WBFS format  read-only" : "%.20s  read-only", k);
+            snprintf(d->note, sizeof(d->note), !strcmp(k, "WBFS") ? "old WBFS format  read-only" : "%.20s  read-only",
+                     k);
         }
     }
 }
@@ -511,7 +511,7 @@ static void mount_cd(void)
         snprintf(d->note, sizeof(d->note), "Audio CD  read-only");
     } else {
         if (a) archive_close(a);
-        d->always_show = true;                      /* the drive is there: say why it shows nothing */
+        d->always_show = true; /* the drive is there: say why it shows nothing */
         snprintf(d->note, sizeof(d->note), "%.30s: no audio CD", usbcd_name());
     }
 }
@@ -543,11 +543,9 @@ static void mount_disc(void)
 static void mount_usb_extras(void)
 {
     for (int i = 0; i < USB_SLOTS; i++) {
-        if (!usbfat_on[i] && !usbntfs_on[i])
-            continue;
+        if (!usbfat_on[i] && !usbntfs_on[i]) continue;
         vfs_dev *main = &g_devs[DEV_USB0 + i];
-        if (main->readonly)
-            continue;                               /* ext: leave the rest alone */
+        if (main->readonly) continue; /* ext: leave the rest alone */
         usbfat_part parts[USBFAT_MAX_PARTS];
         int n = usbfat_list_parts(fsa_client, i, parts, USBFAT_MAX_PARTS);
         bool main_ntfs = usbntfs_on[i], skipped = false;
@@ -565,8 +563,7 @@ static void mount_usb_extras(void)
                     break;
                 }
             }
-            if (k < 0)
-                return;
+            if (k < 0) return;
             vfs_dev *d = &g_devs[DEV_USB0 + k];
             char name[16];
             bool ok;
@@ -579,8 +576,7 @@ static void mount_usb_extras(void)
                 ok = usbfat_mount_part(fsa_client, i, parts[p].start, name);
                 usbfat_on[k] = ok;
             }
-            if (!ok)
-                continue;
+            if (!ok) continue;
             d->mounted = true;
             usb_extra[k] = true;
             d->fat = parts[p].kind == PART_FAT;
@@ -589,7 +585,9 @@ static void mount_usb_extras(void)
             snprintf(usb_dev_name[k], sizeof(usb_dev_name[k]), "USB Drive %d, part. %d", i + 1, p + 1);
             d->name = usb_dev_name[k];
             snprintf(d->note, sizeof(d->note), "%s",
-                     parts[p].kind == PART_NTFS ? "NTFS" : parts[p].kind == PART_EXFAT ? "exFAT" : "FAT32");
+                     parts[p].kind == PART_NTFS    ? "NTFS"
+                     : parts[p].kind == PART_EXFAT ? "exFAT"
+                                                   : "FAT32");
         }
     }
 }
@@ -598,29 +596,24 @@ static void mount_internal(void)
 {
     vfs_dev *mlc = &g_devs[DEV_MLC];
     mlc->mounted = attach_vol(DEV_MLC, "storage_mlc01", NULL);
-    if (!mlc->mounted)
-        snprintf(mlc->note, sizeof(mlc->note), "not accessible");
+    if (!mlc->mounted) snprintf(mlc->note, sizeof(mlc->note), "not accessible");
 
     vfs_dev *nand = &g_devs[DEV_NAND];
     nand->mounted = attach_vol(DEV_NAND, "storage_slccmpt01", "/dev/slccmpt01");
-    if (!nand->mounted)
-        snprintf(nand->note, sizeof(nand->note), "needs system access (Aroma / Mocha)");
+    if (!nand->mounted) snprintf(nand->note, sizeof(nand->note), "needs system access (Aroma / Mocha)");
 
     vfs_dev *slc = &g_devs[DEV_SLC];
     slc->mounted = attach_vol(DEV_SLC, "storage_slc01", "/dev/slc01");
-    if (!slc->mounted)
-        snprintf(slc->note, sizeof(slc->note), "needs system access (Aroma / Mocha)");
+    if (!slc->mounted) snprintf(slc->note, sizeof(slc->note), "needs system access (Aroma / Mocha)");
 }
 
 static void fsa_start(void)
 {
-    if (fsa_ready)
-        return;
+    if (fsa_ready) return;
     FSAInit();
     fsa_client = FSAAddClient(NULL);
     fsa_ready = fsa_client > 0;
-    if (fsa_ready && mocha_ready)
-        Mocha_UnlockFSClientEx(fsa_client);
+    if (fsa_ready && mocha_ready) Mocha_UnlockFSClientEx(fsa_client);
 }
 
 /* Counting free space can mean reading a drive's whole allocation bitmap (two seconds for the system's own count on
@@ -629,14 +622,12 @@ static bool space_stale[DEV_COUNT];
 
 void vfs_space_changed(int dev)
 {
-    if (dev >= 0 && dev < DEV_COUNT)
-        space_stale[dev] = true;
+    if (dev >= 0 && dev < DEV_COUNT) space_stale[dev] = true;
 }
 
 void vfs_refresh_space(int dev)
 {
-    if (dev >= 0 && dev < DEV_COUNT && g_devs[dev].space_known && space_stale[dev])
-        vfs_update_space(dev);
+    if (dev >= 0 && dev < DEV_COUNT && g_devs[dev].space_known && space_stale[dev]) vfs_update_space(dev);
 }
 
 /* The system's free-space count for the SD card takes about two seconds, so it starts in the background when the
@@ -647,7 +638,8 @@ static u64 sd_count_free, sd_count_total;
 
 static int sd_count_main(int argc, const char **argv)
 {
-    (void)argc; (void)argv;
+    (void)argc;
+    (void)argv;
     char buf[VFS_PATH_MAX];
     const char *fp = fsa_path(g_devs[DEV_SD].real, buf, sizeof(buf));
     FSAClientHandle c = FSAAddClient(NULL);
@@ -678,8 +670,8 @@ static void sd_count_begin(void)
     sd_count_join();
     sd_count_ok = false;
     if (!stack) stack = memalign(16, 0x4000);
-    if (stack && OSCreateThread(&sd_count_thread, (OSThreadEntryPointFn)sd_count_main, 0, NULL, stack + 0x4000, 0x4000, 20,
-                                OS_THREAD_ATTRIB_AFFINITY_ANY)) {
+    if (stack && OSCreateThread(&sd_count_thread, (OSThreadEntryPointFn)sd_count_main, 0, NULL, stack + 0x4000, 0x4000,
+                                20, OS_THREAD_ATTRIB_AFFINITY_ANY)) {
         sd_count_started = true;
         OSResumeThread(&sd_count_thread);
     }
@@ -688,20 +680,18 @@ static void sd_count_begin(void)
 void vfs_update_space(int dev)
 {
     vfs_dev *d = &g_devs[dev];
-    bool own = (dev >= DEV_USB0 && dev < DEV_USB0 + USB_SLOTS && (usbfat_on[dev - DEV_USB0] || usbntfs_on[dev - DEV_USB0])) ||
-               (dev == DEV_SD && (sdfat_on || sdntfs_on));
-    if (d->mounted && d->space_known && !space_stale[dev])
-        return;
+    bool own =
+        (dev >= DEV_USB0 && dev < DEV_USB0 + USB_SLOTS && (usbfat_on[dev - DEV_USB0] || usbntfs_on[dev - DEV_USB0])) ||
+        (dev == DEV_SD && (sdfat_on || sdntfs_on));
+    if (d->mounted && d->space_known && !space_stale[dev]) return;
     space_stale[dev] = false;
     d->space_known = false;
-    if (!d->mounted)
-        return;
+    if (!d->mounted) return;
     if (own) {
         char root[24];
         struct statvfs sv;
         snprintf(root, sizeof(root), "%s/", d->real);
-        if (statvfs(root, &sv) != 0)
-            return;
+        if (statvfs(root, &sv) != 0) return;
         d->total = (u64)sv.f_blocks * sv.f_frsize;
         d->free = (u64)sv.f_bfree * sv.f_frsize;
         d->space_known = d->total > 0;
@@ -716,16 +706,13 @@ void vfs_update_space(int dev)
             return;
         }
     }
-    if (!fsa_ready)
-        return;
+    if (!fsa_ready) return;
     char buf[VFS_PATH_MAX];
     const char *fp = fsa_path(d->real, buf, sizeof(buf));
     u64 freeb = 0;
     FSADeviceInfo info;
-    if (FSAGetFreeSpaceSize(fsa_client, fp, &freeb) != (FSError)FS_STATUS_OK)
-        return;
-    if (FSAGetDeviceInfo(fsa_client, fp, &info) != (FSError)FS_STATUS_OK)
-        return;
+    if (FSAGetFreeSpaceSize(fsa_client, fp, &freeb) != (FSError)FS_STATUS_OK) return;
+    if (FSAGetDeviceInfo(fsa_client, fp, &info) != (FSError)FS_STATUS_OK) return;
     d->total = (u64)info.deviceSizeInSectors * info.deviceSectorSize;
     d->free = freeb;
     d->space_known = d->total > 0;
@@ -733,15 +720,15 @@ void vfs_update_space(int dev)
 
 const char *vfs_foreign_fs(int dev)
 {
-    if (dev < DEV_USB0 || dev >= DEV_USB0 + USB_SLOTS) return NULL;     /* the SD card holds Aroma: FAT32 already */
+    if (dev < DEV_USB0 || dev >= DEV_USB0 + USB_SLOTS) return NULL; /* the SD card holds Aroma: FAT32 already */
     int s = dev - DEV_USB0;
     vfs_dev *d = &g_devs[dev];
     if (usb_extra[s]) return NULL;
     if (arcfs_dev_pinned(dev)) return strcmp(arcfs_pin_kind(dev), "WFS") ? arcfs_pin_kind(dev) : NULL;
     if (usbntfs_on[s]) return "NTFS";
     if (usbfat_on[s]) return d->fat ? NULL : d->readonly ? "ext" : "exFAT";
-    if (d->mounted) return NULL;                                            /* Wii U formatted, mounted by Cafe OS */
-    if (d->note[0]) return "NTFS";                                          /* NTFS that wouldn't mount */
+    if (d->mounted) return NULL;   /* Wii U formatted, mounted by Cafe OS */
+    if (d->note[0]) return "NTFS"; /* NTFS that wouldn't mount */
     return raw_open(s) ? "unreadable" : NULL;
 }
 
@@ -768,8 +755,7 @@ static void mount_all(void)
     /* Counted when a drive is opened, not for every drive at startup. */
     for (int i = 0; i < DEV_COUNT; i++)
         g_devs[i].space_known = false;
-    if (g_devs[DEV_SD].mounted && !sdfat_on && !sdntfs_on && fsa_ready)
-        sd_count_begin();
+    if (g_devs[DEV_SD].mounted && !sdfat_on && !sdntfs_on && fsa_ready) sd_count_begin();
 }
 
 void vfs_init(void)
@@ -808,8 +794,7 @@ void vfs_shutdown(void)
 static int entry_cmp(const void *a, const void *b)
 {
     const vfs_entry *x = a, *y = b;
-    if (x->is_dir != y->is_dir)
-        return x->is_dir ? -1 : 1;
+    if (x->is_dir != y->is_dir) return x->is_dir ? -1 : 1;
     return strcasecmp(x->name, y->name);
 }
 
@@ -818,30 +803,24 @@ bool vfs_list(const char *path, vfs_entry **out, int *count)
     *out = NULL;
     *count = 0;
     int dev = vfs_dev_of(path);
-    if (dev < 0 || !g_devs[dev].mounted)
-        return false;
+    if (dev < 0 || !g_devs[dev].mounted) return false;
 
     if (arcfs_is_path(path)) {
-        if (!arcfs_list(path, out, count))
-            return false;
-        if (*count > 1)
-            qsort(*out, *count, sizeof(vfs_entry), entry_cmp);
+        if (!arcfs_list(path, out, count)) return false;
+        if (*count > 1) qsort(*out, *count, sizeof(vfs_entry), entry_cmp);
         return true;
     }
 
     char real[VFS_PATH_MAX];
-    if (!to_real(path, real, sizeof(real)))
-        return false;
+    if (!to_real(path, real, sizeof(real))) return false;
     DIR *dir = opendir(real);
-    if (!dir)
-        return false;
+    if (!dir) return false;
 
     int cap = 0, n = 0;
     vfs_entry *list = NULL;
     struct dirent *de;
     while ((de = readdir(dir)) != NULL) {
-        if (!strcmp(de->d_name, ".") || !strcmp(de->d_name, ".."))
-            continue;
+        if (!strcmp(de->d_name, ".") || !strcmp(de->d_name, "..")) continue;
         if (n == cap) {
             cap = cap ? cap * 2 : 64;
             vfs_entry *nl = realloc(list, cap * sizeof(vfs_entry));
@@ -865,8 +844,7 @@ bool vfs_list(const char *path, vfs_entry **out, int *count)
     }
     closedir(dir);
 
-    if (n > 1)
-        qsort(list, n, sizeof(vfs_entry), entry_cmp);
+    if (n > 1) qsort(list, n, sizeof(vfs_entry), entry_cmp);
     *out = list;
     *count = n;
     return true;
@@ -876,28 +854,24 @@ bool vfs_list(const char *path, vfs_entry **out, int *count)
 bool vfs_is_hidden_name(const char *name)
 {
     static const char *const junk[] = {
-        "thumbs.db", "desktop.ini", ".ds_store", "system volume information", "$recycle.bin",
-        ".trashes", ".spotlight-v100", ".fseventsd", ".temporaryitems", ".apdisk",
-        "__macosx", "ehthumbs.db", "found.000",
+        "thumbs.db", "desktop.ini",     ".ds_store",  "system volume information", "$recycle.bin",
+        ".trashes",  ".spotlight-v100", ".fseventsd", ".temporaryitems",           ".apdisk",
+        "__macosx",  "ehthumbs.db",     "found.000",
     };
-    if (name[0] == '.')                             /* dotfiles: .DS_Store, ._*, .Trashes, ... */
+    if (name[0] == '.') /* dotfiles: .DS_Store, ._*, .Trashes, ... */
         return true;
     for (size_t i = 0; i < sizeof(junk) / sizeof(junk[0]); i++)
-        if (!strcasecmp(name, junk[i]))
-            return true;
+        if (!strcasecmp(name, junk[i])) return true;
     return false;
 }
 
 bool vfs_list_visible(const char *path, vfs_entry **out, int *count)
 {
-    if (!vfs_list(path, out, count))
-        return false;
-    if (arcfs_is_path(path))
-        return true;
+    if (!vfs_list(path, out, count)) return false;
+    if (arcfs_is_path(path)) return true;
     int k = 0;
     for (int i = 0; i < *count; i++)
-        if (!vfs_is_hidden_name((*out)[i].name))
-            (*out)[k++] = (*out)[i];
+        if (!vfs_is_hidden_name((*out)[i].name)) (*out)[k++] = (*out)[i];
     *count = k;
     return true;
 }
@@ -905,21 +879,17 @@ bool vfs_list_visible(const char *path, vfs_entry **out, int *count)
 bool vfs_stat(const char *path, bool *is_dir, u64 *size)
 {
     int dev = vfs_dev_of(path);
-    if (dev < 0 || !g_devs[dev].mounted)
-        return false;
+    if (dev < 0 || !g_devs[dev].mounted) return false;
     if (vfs_is_root(path)) {
         if (is_dir) *is_dir = true;
         if (size) *size = 0;
         return true;
     }
-    if (arcfs_is_path(path))
-        return arcfs_stat(path, is_dir, size);
+    if (arcfs_is_path(path)) return arcfs_stat(path, is_dir, size);
     char real[VFS_PATH_MAX];
-    if (!to_real(path, real, sizeof(real)))
-        return false;
+    if (!to_real(path, real, sizeof(real))) return false;
     struct stat st;
-    if (stat(real, &st) != 0)
-        return false;
+    if (stat(real, &st) != 0) return false;
     if (is_dir) *is_dir = S_ISDIR(st.st_mode);
     if (size) *size = S_ISDIR(st.st_mode) ? 0 : (u64)st.st_size;
     return true;
@@ -940,8 +910,7 @@ static bool unlocked_for_write(const char *path)
         g_write_err = "Read-only drive (ext)";
         return false;
     }
-    if (risk_dev_writable(dev))
-        return true;
+    if (risk_dev_writable(dev)) return true;
     g_write_err = "Protected drive is locked (Konami code not entered)";
     return false;
 }
@@ -951,8 +920,7 @@ bool vfs_mkdir(const char *path)
     g_write_err = NULL;
     int dev = vfs_dev_of(path);
     char real[VFS_PATH_MAX];
-    if (dev < 0 || arcfs_is_path(path) || !unlocked_for_write(path) || !to_real(path, real, sizeof(real)))
-        return false;
+    if (dev < 0 || arcfs_is_path(path) || !unlocked_for_write(path) || !to_real(path, real, sizeof(real))) return false;
     arcfs_flush();
     vfs_space_changed(dev);
     return mkdir(real, 0777) == 0;
@@ -962,12 +930,10 @@ bool vfs_remove(const char *path, bool is_dir)
 {
     g_write_err = NULL;
     char real[VFS_PATH_MAX];
-    if (arcfs_is_path(path) || !unlocked_for_write(path) || !to_real(path, real, sizeof(real)))
-        return false;
+    if (arcfs_is_path(path) || !unlocked_for_write(path) || !to_real(path, real, sizeof(real))) return false;
     arcfs_flush();
     vfs_space_changed(vfs_dev_of(path));
-    if (is_dir ? rmdir(real) == 0 : unlink(real) == 0)
-        return true;
+    if (is_dir ? rmdir(real) == 0 : unlink(real) == 0) return true;
     /* FAT refuses to delete a read-only entry: make it writable and try again */
     char buf[VFS_PATH_MAX];
     if (!fsa_ready || FSAChangeMode(fsa_client, fsa_path(real, buf, sizeof(buf)), 0x666) != (FSError)FS_STATUS_OK)
@@ -979,11 +945,9 @@ bool vfs_rename(const char *from, const char *to)
 {
     g_write_err = NULL;
     int a = vfs_dev_of(from), b = vfs_dev_of(to);
-    if (a < 0 || a != b || arcfs_is_path(from) || arcfs_is_path(to) || !unlocked_for_write(from))
-        return false;
+    if (a < 0 || a != b || arcfs_is_path(from) || arcfs_is_path(to) || !unlocked_for_write(from)) return false;
     char rf[VFS_PATH_MAX], rt[VFS_PATH_MAX];
-    if (!to_real(from, rf, sizeof(rf)) || !to_real(to, rt, sizeof(rt)))
-        return false;
+    if (!to_real(from, rf, sizeof(rf)) || !to_real(to, rt, sizeof(rt))) return false;
     arcfs_flush();
     vfs_space_changed(a);
     return rename(rf, rt) == 0;
@@ -995,16 +959,12 @@ bool vfs_open_read(vfs_file *f, const char *path)
 {
     memset(f, 0, sizeof(*f));
     f->dev = vfs_dev_of(path);
-    if (f->dev < 0)
-        return false;
-    if (arcfs_is_path(path))
-        return arcfs_open(f, path);
+    if (f->dev < 0) return false;
+    if (arcfs_is_path(path)) return arcfs_open(f, path);
     char real[VFS_PATH_MAX];
-    if (!to_real(path, real, sizeof(real)))
-        return false;
+    if (!to_real(path, real, sizeof(real))) return false;
     f->fp = fopen(real, "rb");
-    if (!f->fp)
-        return false;
+    if (!f->fp) return false;
     /* off_t is 64 bits: images over 2 GiB read to their end */
     if (fseeko(f->fp, 0, SEEK_END) != 0) {
         fclose(f->fp);
@@ -1027,11 +987,9 @@ bool vfs_open_write(vfs_file *f, const char *path)
     memset(f, 0, sizeof(*f));
     f->dev = vfs_dev_of(path);
     g_write_err = NULL;
-    if (arcfs_is_path(path) || f->dev < 0 || !unlocked_for_write(path))
-        return false;
+    if (arcfs_is_path(path) || f->dev < 0 || !unlocked_for_write(path)) return false;
     char real[VFS_PATH_MAX];
-    if (!to_real(path, real, sizeof(real)))
-        return false;
+    if (!to_real(path, real, sizeof(real))) return false;
     arcfs_flush();
     vfs_space_changed(f->dev);
     f->fp = fopen(real, "wb");
@@ -1041,15 +999,13 @@ bool vfs_open_write(vfs_file *f, const char *path)
 /* wut reports 512-byte blocks, so stdio would split every copy chunk into 512-byte requests. */
 void vfs_unbuffered(vfs_file *f)
 {
-    if (f->fp)
-        setvbuf(f->fp, NULL, _IONBF, 0);
+    if (f->fp) setvbuf(f->fp, NULL, _IONBF, 0);
 }
 
 s32 vfs_read(vfs_file *f, void *buf, u32 len)
 {
     ui_busy_tick();
-    if (f->arc)
-        return arcfs_read(f, buf, len);
+    if (f->arc) return arcfs_read(f, buf, len);
     size_t n = fread(buf, 1, len, f->fp);
     /* the error flag is cleared, as stdio would otherwise fail every later read too, even after a
      * seek: a looping stream would go silent after one bad read near the end of the file */
@@ -1062,16 +1018,14 @@ s32 vfs_read(vfs_file *f, void *buf, u32 len)
 
 s32 vfs_write(vfs_file *f, const void *buf, u32 len)
 {
-    if (f->arc)
-        return -1;
+    if (f->arc) return -1;
     size_t n = fwrite(buf, 1, len, f->fp);
     return (n == len) ? (s32)n : -1;
 }
 
 bool vfs_seek(vfs_file *f, u64 off)
 {
-    if (f->arc)
-        return arcfs_seek(f, off);
+    if (f->arc) return arcfs_seek(f, off);
     clearerr(f->fp);
     return fseeko(f->fp, (off_t)off, SEEK_SET) == 0;
 }
@@ -1084,10 +1038,8 @@ bool vfs_close_checked(vfs_file *f)
     }
     bool ok = true;
     if (f->fp) {
-        if (fflush(f->fp) != 0)
-            ok = false;
-        if (fclose(f->fp) != 0)
-            ok = false;
+        if (fflush(f->fp) != 0) ok = false;
+        if (fclose(f->fp) != 0) ok = false;
     }
     f->fp = NULL;
     return ok;

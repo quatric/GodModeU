@@ -38,7 +38,7 @@ void ui_blit_rgba(int x, int y, const u8 *rgba, int w, int h, int scale)
     u8 *fb = ui_framebuffer(&fw, &fh);
     if (!fb || !rgba || scale < 1) return;
     x &= ~1;
-    screen_hold(true);                          /* shown half copied, a moving picture tears */
+    screen_hold(true); /* shown half copied, a moving picture tears */
     for (int dy = 0; dy < h * scale; dy++) {
         int sy = y + dy;
         if (sy < 0 || sy >= fh) continue;
@@ -48,23 +48,24 @@ void ui_blit_rgba(int x, int y, const u8 *rgba, int w, int h, int scale)
             int px = x + dx;
             if (px < 0 || px + 1 >= fw) continue;
             const u8 *p0 = src + (dx / scale) * 4, *p1 = src + ((dx + 1) / scale) * 4;
-            if ((p0[3] & p1[3]) == 255) {       /* opaque (MilkDrop's whole picture): nothing to blend */
+            if ((p0[3] & p1[3]) == 255) { /* opaque (MilkDrop's whole picture): nothing to blend */
                 int r = (p0[0] + p1[0]) / 2, g = (p0[1] + p1[1]) / 2, b = (p0[2] + p1[2]) / 2;
                 int y0 = 16 + ((66 * p0[0] + 129 * p0[1] + 25 * p0[2] + 128) >> 8);
                 int y1 = 16 + ((66 * p1[0] + 129 * p1[1] + 25 * p1[2] + 128) >> 8);
-                int u = 128 + ((-38 * r - 74 * g + 112 * b + 128) >> 8), v = 128 + ((112 * r - 94 * g - 18 * b + 128) >> 8);
+                int u = 128 + ((-38 * r - 74 * g + 112 * b + 128) >> 8),
+                    v = 128 + ((112 * r - 94 * g - 18 * b + 128) >> 8);
                 row[px / 2] = (u32)y0 << 24 | (u32)u << 16 | (u32)y1 << 8 | (u32)v;
                 continue;
             }
             u32 old = row[px / 2];
-            int oy[2] = { (int)(old >> 24), (int)(old >> 8 & 255) }, ou = (int)(old >> 16 & 255) - 128,
+            int oy[2] = {(int)(old >> 24), (int)(old >> 8 & 255)}, ou = (int)(old >> 16 & 255) - 128,
                 ov = (int)(old & 255) - 128, yy[2], uu = 0, vv = 0;
             for (int k = 0; k < 2; k++) {
                 const u8 *p = src + ((dx + k) / scale) * 4;
                 int a = p[3];
                 /* what is under, back to RGB, then blended */
-                int c = oy[k] - 16, r0 = (298 * c + 409 * ov + 128) >> 8, g0 = (298 * c - 100 * ou - 208 * ov + 128) >> 8,
-                    b0 = (298 * c + 516 * ou + 128) >> 8;
+                int c = oy[k] - 16, r0 = (298 * c + 409 * ov + 128) >> 8,
+                    g0 = (298 * c - 100 * ou - 208 * ov + 128) >> 8, b0 = (298 * c + 516 * ou + 128) >> 8;
                 int r = (p[0] * a + r0 * (255 - a)) / 255, g = (p[1] * a + g0 * (255 - a)) / 255,
                     b = (p[2] * a + b0 * (255 - a)) / 255;
                 r = r < 0 ? 0 : r > 255 ? 255 : r, g = g < 0 ? 0 : g > 255 ? 255 : g, b = b < 0 ? 0 : b > 255 ? 255 : b;
@@ -84,7 +85,8 @@ bool ui_test_dump(void)
     static int n;
     char name[32];
     snprintf(name, sizeof name, "sd:/shot_%d.yuv", n++);
-    for (int i = 0; i < 10; i++) VIDEO_WaitVSync();
+    for (int i = 0; i < 10; i++)
+        VIDEO_WaitVSync();
     FILE *f = fopen(name, "wb");
     if (f) {
         fwrite(screen_xfb(), 1, SCREEN_W * SCREEN_H * 2, f);
@@ -117,15 +119,24 @@ void ui_plugin_menu(void)
     screen_plugin_menu();
 }
 
-int ui_cols(void) { return g_cols; }
-int ui_rows(void) { return g_rows; }
+int ui_cols(void)
+{
+    return g_cols;
+}
+int ui_rows(void)
+{
+    return g_rows;
+}
 
 /* ANSI cursor addressing is 1-based; callers use 0-based cells. */
 /* Fields already on screen: ui_field skips one that would draw exactly what is there (same text, same
  * colours), which is most of a redraw after the cursor moves. The cache is thrown away whenever anything
  * else draws (ui_goto, ui_clear), since it can't know what that covered. */
 #define FCACHE 512
-static struct { short row, col, width; u32 hash, gen; } fcache[FCACHE];
+static struct {
+    short row, col, width;
+    u32 hash, gen;
+} fcache[FCACHE];
 static u32 row_gen[64];
 
 static void goto_raw(int row, int col)
@@ -136,7 +147,7 @@ static void goto_raw(int row, int col)
 
 void ui_goto(int row, int col)
 {
-    if (row >= 0 && row < 64) row_gen[row]++;        /* what follows may draw anything on this line */
+    if (row >= 0 && row < 64) row_gen[row]++; /* what follows may draw anything on this line */
     goto_raw(row, col);
 }
 
@@ -147,8 +158,17 @@ static int cur_fg = C_WHITE;
 static bool cur_bold;
 
 /* the footer hint lines ("A Open  B Back ..."), kept so the pointer can click them (see ui_hint_update) */
-static struct { bool on; int col; int fg; bool bold; char text[120]; } hint[2];
-static void hints_forget(void) { hint[0].on = hint[1].on = false; }
+static struct {
+    bool on;
+    int col;
+    int fg;
+    bool bold;
+    char text[120];
+} hint[2];
+static void hints_forget(void)
+{
+    hint[0].on = hint[1].on = false;
+}
 
 void ui_clear(void)
 {
@@ -190,13 +210,14 @@ void ui_color(int fg, bool bold)
     cur_bold = bold;
     /* reset first: the console's "0" also puts the text colour back to white, so "30;0" drew black
      * as white (and every highlight's text in the plain text colour) */
-    if (colors_current() == 0) {                       /* Classic keeps how it always looked, */
-        if (fg == C_BLACK) bold = false;                /* but black text on a bar is black, not gray */
-        else if (!bold) fg = C_WHITE;
+    if (colors_current() == 0) { /* Classic keeps how it always looked, */
+        if (fg == C_BLACK)
+            bold = false; /* but black text on a bar is black, not gray */
+        else if (!bold)
+            fg = C_WHITE;
     }
     printf("\x1b[0;%s%dm", bold ? "1;" : "", 30 + fg);
-    if (cur_bg >= 0)
-        printf("\x1b[%dm", 40 + cur_bg);
+    if (cur_bg >= 0) printf("\x1b[%dm", 40 + cur_bg);
 }
 
 void ui_reset(void)
@@ -225,17 +246,19 @@ static const char *fold(u32 cp, char *one)
                                 "UuUuWwYyYZzZzZzs";
 
     /* Greek and the symbols the font (code page 437) has a glyph for: that byte */
-    static const struct { u16 cp; char b; } cp437[] = {
-        { 0x393, '\xE2' }, { 0x398, '\xE9' }, { 0x3A3, '\xE4' }, { 0x3A6, '\xE8' }, { 0x3A9, '\xEA' },
-        { 0x3B1, '\xE0' }, { 0x3B2, '\xE1' }, { 0x3B4, '\xEB' }, { 0x3B5, '\xEE' }, { 0x3BC, '\xE6' },
-        { 0x3C0, '\xE3' }, { 0x3C3, '\xE5' }, { 0x3C4, '\xE7' }, { 0x3C6, '\xED' }, { 0xB5, '\xE6' },
-        { 0xA1, '\xAD' }, { 0xA2, '\x9B' }, { 0xA3, '\x9C' }, { 0xA5, '\x9D' }, { 0xAA, '\xA6' },
-        { 0xAB, '\xAE' }, { 0xAC, '\xAA' }, { 0xB0, '\xF8' }, { 0xB1, '\xF1' }, { 0xB2, '\xFD' },
-        { 0xB7, '\xFA' }, { 0xBA, '\xA7' }, { 0xBB, '\xAF' }, { 0xBC, '\xAC' }, { 0xBD, '\xAB' },
-        { 0xBF, '\xA8' }, { 0x2219, '\xF9' }, { 0x221A, '\xFB' }, { 0x221E, '\xEC' }, { 0x2229, '\xEF' },
-        { 0x2261, '\xF0' }, { 0x2248, '\xF7' }, { 0x2264, '\xF3' }, { 0x2265, '\xF2' }, { 0x25A0, '\xFE' },
-        { 0x263A, '\x01' }, { 0x263B, '\x02' }, { 0x2665, '\x03' }, { 0x2666, '\x04' }, { 0x2663, '\x05' },
-        { 0x2660, '\x06' }, { 0x266A, '\x0E' }, { 0x266B, '\x0E' }, { 0x263C, '\x0F' },
+    static const struct {
+        u16 cp;
+        char b;
+    } cp437[] = {
+        {0x393, '\xE2'},  {0x398, '\xE9'},  {0x3A3, '\xE4'},  {0x3A6, '\xE8'},  {0x3A9, '\xEA'},  {0x3B1, '\xE0'},
+        {0x3B2, '\xE1'},  {0x3B4, '\xEB'},  {0x3B5, '\xEE'},  {0x3BC, '\xE6'},  {0x3C0, '\xE3'},  {0x3C3, '\xE5'},
+        {0x3C4, '\xE7'},  {0x3C6, '\xED'},  {0xB5, '\xE6'},   {0xA1, '\xAD'},   {0xA2, '\x9B'},   {0xA3, '\x9C'},
+        {0xA5, '\x9D'},   {0xAA, '\xA6'},   {0xAB, '\xAE'},   {0xAC, '\xAA'},   {0xB0, '\xF8'},   {0xB1, '\xF1'},
+        {0xB2, '\xFD'},   {0xB7, '\xFA'},   {0xBA, '\xA7'},   {0xBB, '\xAF'},   {0xBC, '\xAC'},   {0xBD, '\xAB'},
+        {0xBF, '\xA8'},   {0x2219, '\xF9'}, {0x221A, '\xFB'}, {0x221E, '\xEC'}, {0x2229, '\xEF'}, {0x2261, '\xF0'},
+        {0x2248, '\xF7'}, {0x2264, '\xF3'}, {0x2265, '\xF2'}, {0x25A0, '\xFE'}, {0x263A, '\x01'}, {0x263B, '\x02'},
+        {0x2665, '\x03'}, {0x2666, '\x04'}, {0x2663, '\x05'}, {0x2660, '\x06'}, {0x266A, '\x0E'}, {0x266B, '\x0E'},
+        {0x263C, '\x0F'},
     };
     for (size_t i = 0; i < sizeof(cp437) / sizeof(cp437[0]); i++)
         if (cp437[i].cp == cp) {
@@ -245,50 +268,74 @@ static const char *fold(u32 cp, char *one)
         }
     /* the rest of Greek and Cyrillic in Latin letters, at most two (the text is folded in place) */
     static const char *const greek[] = {
-        "A", "B", "G", "D", "E", "Z", "H", "Th", "I", "K", "L", "M", "N", "X", "O", "P", "R", "?", "S", "T", "Y",
-        "F", "Ch", "Ps", "O",
+        "A", "B", "G", "D", "E", "Z", "H", "Th", "I", "K",  "L",  "M", "N",
+        "X", "O", "P", "R", "?", "S", "T", "Y",  "F", "Ch", "Ps", "O",
     };
     static const char *const cyrillic[] = {
-        "A", "B", "V", "G", "D", "E", "Zh", "Z", "I", "Y", "K", "L", "M", "N", "O", "P", "R", "S", "T", "U", "F",
-        "Kh", "Ts", "Ch", "Sh", "Sh", "\"", "Y", "'", "E", "Yu", "Ya",
+        "A", "B", "V", "G", "D", "E",  "Zh", "Z",  "I",  "Y",  "K",  "L", "M", "N", "O",  "P",
+        "R", "S", "T", "U", "F", "Kh", "Ts", "Ch", "Sh", "Sh", "\"", "Y", "'", "E", "Yu", "Ya",
     };
     static char low[3];
     const char *t = NULL;
     bool lower = false;
-    if (cp == 0x3C2) t = "s";                   /* the final sigma, where the capitals have none */
-    else if (cp >= 0x391 && cp <= 0x3A9) t = greek[cp - 0x391];
-    else if (cp >= 0x3B1 && cp <= 0x3C9) t = greek[cp - 0x3B1], lower = true;
-    else if (cp >= 0x410 && cp <= 0x42F) t = cyrillic[cp - 0x410];
-    else if (cp >= 0x430 && cp <= 0x44F) t = cyrillic[cp - 0x430], lower = true;
-    else if (cp == 0x401 || cp == 0x451) t = "E", lower = cp == 0x451;
+    if (cp == 0x3C2)
+        t = "s"; /* the final sigma, where the capitals have none */
+    else if (cp >= 0x391 && cp <= 0x3A9)
+        t = greek[cp - 0x391];
+    else if (cp >= 0x3B1 && cp <= 0x3C9)
+        t = greek[cp - 0x3B1], lower = true;
+    else if (cp >= 0x410 && cp <= 0x42F)
+        t = cyrillic[cp - 0x410];
+    else if (cp >= 0x430 && cp <= 0x44F)
+        t = cyrillic[cp - 0x430], lower = true;
+    else if (cp == 0x401 || cp == 0x451)
+        t = "E", lower = cp == 0x451;
     if (t) {
         if (!lower) return t;
         snprintf(low, sizeof(low), "%s", t);
-        for (char *c = low; *c; c++) *c = (char)tolower((unsigned char)*c);
+        for (char *c = low; *c; c++)
+            *c = (char)tolower((unsigned char)*c);
         return low;
     }
 
     switch (cp) {
-    case 0xA0: return " ";
-    case 0x2605: case 0x2606: return "*";       /* the Mii keyboard's stars */
-    case 0xC6: return "AE";
-    case 0xDE: return "Th";
-    case 0xDF: return "ss";
-    case 0xE6: return "ae";
-    case 0xFE: return "th";
-    case 0x132: return "IJ";
-    case 0x133: return "ij";
-    case 0x152: return "OE";
-    case 0x153: return "oe";
-    case 0x2013: case 0x2014: return "-";
-    case 0x2018: case 0x2019: return "'";
-    case 0x201C: case 0x201D: return "\"";
-    case 0x2026: return "...";
+    case 0xA0:
+        return " ";
+    case 0x2605:
+    case 0x2606:
+        return "*"; /* the Mii keyboard's stars */
+    case 0xC6:
+        return "AE";
+    case 0xDE:
+        return "Th";
+    case 0xDF:
+        return "ss";
+    case 0xE6:
+        return "ae";
+    case 0xFE:
+        return "th";
+    case 0x132:
+        return "IJ";
+    case 0x133:
+        return "ij";
+    case 0x152:
+        return "OE";
+    case 0x153:
+        return "oe";
+    case 0x2013:
+    case 0x2014:
+        return "-";
+    case 0x2018:
+    case 0x2019:
+        return "'";
+    case 0x201C:
+    case 0x201D:
+        return "\"";
+    case 0x2026:
+        return "...";
     }
 
-    one[0] = cp >= 0xC0 && cp <= 0xFF ? latin1[cp - 0xC0]
-             : cp >= 0x100 && cp <= 0x17F ? ext_a[cp - 0x100]
-             : '?';
+    one[0] = cp >= 0xC0 && cp <= 0xFF ? latin1[cp - 0xC0] : cp >= 0x100 && cp <= 0x17F ? ext_a[cp - 0x100] : '?';
     one[1] = '\0';
     return one;
 }
@@ -298,7 +345,7 @@ void ui_ascii(char *dst, size_t n, const char *src)
     const u8 *s = (const u8 *)src;
     size_t k = 0;
     while (*s && k + 1 < n) {
-        char one[2] = { (char)*s, '\0' };
+        char one[2] = {(char)*s, '\0'};
         const char *out = one;
         const u8 *lead = s;
         u32 cp = *s++;
@@ -309,14 +356,15 @@ void ui_ascii(char *dst, size_t n, const char *src)
             for (; more && (*s & 0xC0) == 0x80; more--)
                 cp = cp << 6 | (*s++ & 0x3F);
             /* not UTF-8: a font byte fold() already gave (folding twice keeps it), or a zip's code page 437 name */
-            if (bad || more) s = lead + 1;
-            else out = fold(cp, one);
+            if (bad || more)
+                s = lead + 1;
+            else
+                out = fold(cp, one);
         }
         for (; *out && k + 1 < n; out++)
             dst[k++] = *out;
     }
-    if (n)
-        dst[k] = '\0';
+    if (n) dst[k] = '\0';
 }
 
 /* The GamePad and the Pro Controller have Y and X where the Wii Remote has 1 and 2, so a key strip's "1 Loop"
@@ -324,7 +372,7 @@ void ui_ascii(char *dst, size_t n, const char *src)
 static void hint_keys(char *buf, size_t cap, int width)
 {
     int len = (int)strlen(buf), n = 0;
-    bool at[256] = { false };
+    bool at[256] = {false};
     for (int i = 0; i < len && i < 255; i++) {
         bool start = i == 0 || (buf[i - 1] == ' ' && (i == 1 || buf[i - 2] == ' '));
         if (start && (buf[i] == '1' || buf[i] == '2') && buf[i + 1] == ' ') {
@@ -356,16 +404,15 @@ void ui_field(int row, int col, int width, const char *fmt, ...)
     ui_ascii(buf, sizeof(buf), buf);
     if (row >= g_rows - 2 && col <= 1) hint_keys(buf, sizeof(buf), width);
 
-    if (width < 0)
-        width = 0;
-    if (width >= (int)sizeof(buf))
-        width = sizeof(buf) - 1;
+    if (width < 0) width = 0;
+    if (width >= (int)sizeof(buf)) width = sizeof(buf) - 1;
     int len = strlen(buf);
     for (; len < width; len++)
         buf[len] = ' ';
     buf[width] = '\0';
     u32 hv = 2166136261u;
-    for (const char *q = buf; *q; q++) hv = (hv ^ (u8)*q) * 16777619u;
+    for (const char *q = buf; *q; q++)
+        hv = (hv ^ (u8)*q) * 16777619u;
     hv = (hv ^ (u32)(cur_fg * 16 + (cur_bold ? 8 : 0) + (cur_bg + 1))) * 16777619u;
     int slot = (row * 37 + col) & (FCACHE - 1);
     bool same = row >= 0 && row < 64 && fcache[slot].gen == row_gen[row] && fcache[slot].row == row + 1 &&
@@ -374,7 +421,7 @@ void ui_field(int row, int col, int width, const char *fmt, ...)
         goto_raw(row, col);
         fputs(buf, stdout);
         if (row >= 0 && row < 64) {
-            row_gen[row]++;                          /* this may cover another field on the line */
+            row_gen[row]++; /* this may cover another field on the line */
             fcache[slot].row = row + 1;
             fcache[slot].col = col;
             fcache[slot].width = width;
@@ -430,7 +477,7 @@ void ui_bar(int row, int col, int width, int pct, int color)
 
 void ui_fmt_size(char *out, size_t n, u64 bytes)
 {
-    static const char *units[] = { "B", "KiB", "MiB", "GiB", "TiB" };
+    static const char *units[] = {"B", "KiB", "MiB", "GiB", "TiB"};
     double v = (double)bytes;
     int u = 0;
     while (v >= 1024.0 && u < 4) {
@@ -455,19 +502,16 @@ static int wrap_lines(const char *text, int width, char lines[][BOX_W_MAX + 2], 
         /* explicit newline ends the line */
         int len = 0, last_space = -1;
         while (p[len] && p[len] != '\n' && len < width) {
-            if (p[len] == ' ')
-                last_space = len;
+            if (p[len] == ' ') last_space = len;
             len++;
         }
         int take = len;
-        if (p[len] && p[len] != '\n' && last_space > 0)
-            take = last_space;
+        if (p[len] && p[len] != '\n' && last_space > 0) take = last_space;
         memcpy(lines[n], p, take);
         lines[n][take] = '\0';
         n++;
         p += take;
-        if (*p == '\n' || *p == ' ')
-            p++;
+        if (*p == '\n' || *p == ' ') p++;
     }
     return n;
 }
@@ -481,7 +525,7 @@ static int win_body = WIN_BG;
 
 /* The rainbow flag's stripes, as the Pride theme's colours: red, orange (cyan's place), yellow, green, blue,
  * violet. */
-static const int PRIDE_BG[6] = { C_RED, C_CYAN, C_YELLOW, C_GREEN, C_BLUE, C_MAGENTA };
+static const int PRIDE_BG[6] = {C_RED, C_CYAN, C_YELLOW, C_GREEN, C_BLUE, C_MAGENTA};
 
 void ui_alert_window(bool on)
 {
@@ -489,7 +533,10 @@ void ui_alert_window(bool on)
 }
 
 /* The dialog body: the Pride theme's dark background, so all six flag stripes show against it */
-static int body(void) { return win_body == WIN_BG && colors_is_pride() ? C_BLACK : win_body; }
+static int body(void)
+{
+    return win_body == WIN_BG && colors_is_pride() ? C_BLACK : win_body;
+}
 
 static int title_fg(int bar)
 {
@@ -521,22 +568,22 @@ static void win_strip(int row, int left, int w, const char *text)
 }
 
 /* Draws title bar + body + button strip; returns the first content row. */
-static int draw_window(const char *title, int color, int content_rows, int w,
-                       const char *strip, int *out_left, int *out_strip_row)
+static int draw_window(const char *title, int color, int content_rows, int w, const char *strip, int *out_left,
+                       int *out_strip_row)
 {
-    hints_forget();                           /* the screen under the window isn't reachable */
-    int h = content_rows + 4;                 /* title, pad, content, pad, strip */
+    hints_forget();           /* the screen under the window isn't reachable */
+    int h = content_rows + 4; /* title, pad, content, pad, strip */
     int top = (g_rows - h) / 2;
     int left = (g_cols - w) / 2;
     if (top < 0) top = 0;
     if (left < 0) left = 0;
 
     win_blank(top, left, w, color);
-    ui_color(title_fg(color), title_fg(color) != C_BLACK);   /* bright black is gray in every theme */
+    ui_color(title_fg(color), title_fg(color) != C_BLACK); /* bright black is gray in every theme */
     ui_field(top, left + 2, w - 4, "%s", title ? title : "");
     for (int r = 1; r < h - 1; r++)
         win_blank(top + r, left, w, body());
-    if (colors_is_pride()) {                  /* the flag under the title bar */
+    if (colors_is_pride()) { /* the flag under the title bar */
         ui_goto(top + 1, left);
         for (int x = 0; x < w; x++) {
             ui_bg(PRIDE_BG[x * 6 / w]);
@@ -546,8 +593,7 @@ static int draw_window(const char *title, int color, int content_rows, int w,
     win_strip(top + h - 1, left, w, strip);
     ui_reset();
     *out_left = left;
-    if (out_strip_row)
-        *out_strip_row = top + h - 1;
+    if (out_strip_row) *out_strip_row = top + h - 1;
     return top + 2;
 }
 
@@ -558,8 +604,10 @@ bool ui_pride_stripe(int i, int n)
     if (s < 0) s = 0;
     if (s > 5) s = 5;
     ui_bg(PRIDE_BG[s]);
-    if (s >= 1 && s <= 3) ui_color(C_BLACK, false);     /* dark text on orange, yellow and green */
-    else ui_color(C_WHITE, true);
+    if (s >= 1 && s <= 3)
+        ui_color(C_BLACK, false); /* dark text on orange, yellow and green */
+    else
+        ui_color(C_WHITE, true);
     return true;
 }
 
@@ -571,8 +619,8 @@ static int box_width(void)
 
 static void saver_wake(void);
 
-static void draw_text_box(const char *title, int color, const char *text,
-                          const char *strip, int extra, int *content_row, int *left)
+static void draw_text_box(const char *title, int color, const char *text, const char *strip, int extra,
+                          int *content_row, int *left)
 {
     /* a box must be seen: a long job's run counted as idle, and a box opened under the saver would be muted */
     saver_wake();
@@ -583,8 +631,7 @@ static void draw_text_box(const char *title, int color, const char *text,
     for (int i = 0; i < n; i++)
         win_text(row + i, *left, w, C_WHITE, true, lines[i]);
     ui_reset();
-    if (content_row)
-        *content_row = row + n;
+    if (content_row) *content_row = row + n;
 }
 
 void ui_message(const char *title, int color, const char *text)
@@ -593,12 +640,13 @@ void ui_message(const char *title, int color, const char *text)
     draw_text_box(title, color, text, "A  OK", 0, NULL, &left);
     /* an error, a "can't do that here" or a success; TiVo mode tells them apart */
     sfx_play(color == C_RED ? SFX_ERROR : color == C_YELLOW ? SFX_BONK : color == C_GREEN ? SFX_DONE : SFX_DIALOG);
-    if (color == C_RED) wiilight_pattern(WL_BLINK3);
-    else wiilight_pulse();
+    if (color == C_RED)
+        wiilight_pattern(WL_BLINK3);
+    else
+        wiilight_pulse();
     for (;;) {
         u32 p = DetectInput(IN_DOWN) | ptr_ui_buttons();
-        if (p & (WPAD_BUTTON_A | WPAD_BUTTON_B | WPAD_BUTTON_HOME))
-            return;
+        if (p & (WPAD_BUTTON_A | WPAD_BUTTON_B | WPAD_BUTTON_HOME)) return;
     }
 }
 
@@ -608,8 +656,7 @@ static int text_rows(const char *text)
     return wrap_lines(text, box_width() - 4, lines, 16);
 }
 
-bool ui_message_pages_code(const char *title, int color, const char *const *pages, int n,
-                           const u32 *code, int code_n)
+bool ui_message_pages_code(const char *title, int color, const char *const *pages, int n, const u32 *code, int code_n)
 {
     /* Every page gets the tallest page's box, so turning to a shorter one neither moves the box nor leaves the
      * taller box's edges around it. */
@@ -623,12 +670,14 @@ bool ui_message_pages_code(const char *title, int color, const char *const *page
      * last button stays), and the press that turns to the last page counts as its first button (so -
      * from the first page, then A + 1 2 -, works too). */
     u32 alt[16];
-    int got[2] = { 0, 0 };
+    int got[2] = {0, 0};
     if (code_n > 16) code_n = 16;
     for (int k = 0; code && k < code_n; k++)
-        alt[k] = k == code_n - 1 ? code[k] : code[k] == WPAD_BUTTON_PLUS ? WPAD_BUTTON_MINUS
-               : code[k] == WPAD_BUTTON_MINUS ? WPAD_BUTTON_PLUS : code[k];
-    const u32 *codes[2] = { code, alt };
+        alt[k] = k == code_n - 1                ? code[k]
+                 : code[k] == WPAD_BUTTON_PLUS  ? WPAD_BUTTON_MINUS
+                 : code[k] == WPAD_BUTTON_MINUS ? WPAD_BUTTON_PLUS
+                                                : code[k];
+    const u32 *codes[2] = {code, alt};
     int i = 0;
     for (;;) {
         char strip[64], head[96];
@@ -655,14 +704,13 @@ bool ui_message_pages_code(const char *title, int color, const char *const *page
                 }
                 if (kept) continue;
             }
-            if (p & (WPAD_BUTTON_A | WPAD_BUTTON_B | WPAD_BUTTON_HOME))
-                return false;
+            if (p & (WPAD_BUTTON_A | WPAD_BUTTON_B | WPAD_BUTTON_HOME)) return false;
             int to = -1;
             if (p & (WPAD_BUTTON_RIGHT | WPAD_BUTTON_PLUS | WPAD_BUTTON_DOWN)) to = (i + 1) % n;
             if (p & (WPAD_BUTTON_LEFT | WPAD_BUTTON_MINUS | WPAD_BUTTON_UP)) to = (i + n - 1) % n;
             if (to >= 0) {
                 i = to;
-                for (int c = 0; c < 2; c++)     /* arriving on the last page with the code's first button */
+                for (int c = 0; c < 2; c++) /* arriving on the last page with the code's first button */
                     got[c] = code && i == n - 1 && i != 0 && p == codes[c][0] ? 1 : 0;
                 break;
             }
@@ -677,15 +725,11 @@ void ui_message_pages(const char *title, int color, const char *const *pages, in
 
 /* "TiVo" in big letters, two full blocks a dot so they come out square, one bright colour a letter. */
 static const char *const TIVO_ART[5] = {
-    "#####.#.#...#.....",
-    "..#.....#...#.###.",
-    "..#...#.#...#.#.#.",
-    "..#...#..#.#..#.#.",
-    "..#...#...#...###.",
+    "#####.#.#...#.....", "..#.....#...#.###.", "..#...#.#...#.#.#.", "..#...#..#.#..#.#.", "..#...#...#...###.",
 };
-static const int TIVO_LETTER_COLOR[] = { C_RED, C_YELLOW, C_GREEN, C_CYAN };
+static const int TIVO_LETTER_COLOR[] = {C_RED, C_YELLOW, C_GREEN, C_CYAN};
 
-static int tivo_letter(int x)                   /* which letter column x of TIVO_ART belongs to */
+static int tivo_letter(int x) /* which letter column x of TIVO_ART belongs to */
 {
     return x < 6 ? 0 : x < 8 ? 1 : x < 14 ? 2 : 3;
 }
@@ -703,7 +747,7 @@ void ui_tivo_dialog(bool on, bool saved, bool sounds_on)
     int w = box_width(), left;
     char lines[16][BOX_W_MAX + 2];
     int n = wrap_lines(text, w - 4, lines, 16);
-    ui_clear();                                 /* not the taller credits window around it */
+    ui_clear(); /* not the taller credits window around it */
     int row = draw_window("", body(), 6 + n, w, "A  OK", &left, NULL);
 
     /* the title bar: "TiVo" in its colours, then the state */
@@ -722,7 +766,7 @@ void ui_tivo_dialog(bool on, bool saved, bool sounds_on)
         for (int x = 0; TIVO_ART[r][x]; x++) {
             if (TIVO_ART[r][x] != '#') continue;
             ui_bg(body());
-            ui_color(TIVO_LETTER_COLOR[tivo_letter(x)], true);   /* bright: the full block glyph */
+            ui_color(TIVO_LETTER_COLOR[tivo_letter(x)], true); /* bright: the full block glyph */
             ui_goto(row + r, x0 + x * 2);
             printf("\xdb\xdb");
         }
@@ -735,8 +779,7 @@ void ui_tivo_dialog(bool on, bool saved, bool sounds_on)
 #endif
     for (;;) {
         u32 p = DetectInput(IN_DOWN) | ptr_ui_buttons();
-        if (p & (WPAD_BUTTON_A | WPAD_BUTTON_B | WPAD_BUTTON_HOME))
-            return;
+        if (p & (WPAD_BUTTON_A | WPAD_BUTTON_B | WPAD_BUTTON_HOME)) return;
     }
 }
 
@@ -744,11 +787,17 @@ bool ui_confirm(const char *title, int color, const char *text)
 {
     int left;
     draw_text_box(title, color, text, "A  Yes        B  No", 0, NULL, &left);
-    sfx_play(SFX_ASK);                                  /* TiVo mode: alert */
+    sfx_play(SFX_ASK); /* TiVo mode: alert */
     for (;;) {
         u32 p = DetectInput(IN_DOWN) | ptr_ui_buttons();
-        if (p & WPAD_BUTTON_A) { sfx_play(SFX_YES); return true; }          /* TiVo mode: thumbs up */
-        if (p & (WPAD_BUTTON_B | WPAD_BUTTON_HOME)) { sfx_play(SFX_NO); return false; }
+        if (p & WPAD_BUTTON_A) {
+            sfx_play(SFX_YES);
+            return true;
+        } /* TiVo mode: thumbs up */
+        if (p & (WPAD_BUTTON_B | WPAD_BUTTON_HOME)) {
+            sfx_play(SFX_NO);
+            return false;
+        }
     }
 }
 
@@ -757,8 +806,7 @@ int ui_menu(const char *title, const char **items, const bool *enabled, int n, i
     return ui_menu_ex(title, items, enabled, n, start, "A  Select        B  Back");
 }
 
-int ui_menu_ex(const char *title, const char **items, const bool *enabled, int n, int start,
-               const char *strip)
+int ui_menu_ex(const char *title, const char **items, const bool *enabled, int n, int start, const char *strip)
 {
     int w = 0;
     for (int i = 0; i < n; i++)
@@ -786,9 +834,12 @@ int ui_menu_ex(const char *title, const char **items, const bool *enabled, int n
             int idx = scroll + i;
             bool on = idx == sel;
             ui_bg(on ? C_CYAN : WIN_BG);
-            if (on)                          ui_color(C_BLACK, false);
-            else if (enabled && !enabled[idx]) ui_color(C_WHITE, false);
-            else                             ui_color(C_WHITE, true);
+            if (on)
+                ui_color(C_BLACK, false);
+            else if (enabled && !enabled[idx])
+                ui_color(C_WHITE, false);
+            else
+                ui_color(C_WHITE, true);
             ui_field(row + i, left + 1, w - 2, "  %s", items[idx]);
         }
         ui_reset();
@@ -800,37 +851,38 @@ int ui_menu_ex(const char *title, const char **items, const bool *enabled, int n
             sel = scroll + hov;
             if (!p) continue;
         }
-        if ((p & WPAD_BUTTON_A) && hit >= 0) sel = scroll + hit;
-        else if ((p & WPAD_BUTTON_A) && input_pointer_click()) p &= ~WPAD_BUTTON_A;
-        if (p & WPAD_BUTTON_UP)   sel = (sel + n - 1) % n;
+        if ((p & WPAD_BUTTON_A) && hit >= 0)
+            sel = scroll + hit;
+        else if ((p & WPAD_BUTTON_A) && input_pointer_click())
+            p &= ~WPAD_BUTTON_A;
+        if (p & WPAD_BUTTON_UP) sel = (sel + n - 1) % n;
         if (p & WPAD_BUTTON_DOWN) sel = (sel + 1) % n;
         /* page up / down, like the file browser */
-        if (p & WPAD_BUTTON_LEFT)  sel = sel - view < 0 ? 0 : sel - view;
+        if (p & WPAD_BUTTON_LEFT) sel = sel - view < 0 ? 0 : sel - view;
         if (p & WPAD_BUTTON_RIGHT) sel = sel + view >= n ? n - 1 : sel + view;
-        if (p & WPAD_BUTTON_A)    return sel;
-        if (p & WPAD_BUTTON_B)    return -1;
+        if (p & WPAD_BUTTON_A) return sel;
+        if (p & WPAD_BUTTON_B) return -1;
         if (p & WPAD_BUTTON_HOME) return UI_MENU_HOME;
     }
 }
 
 /* Character roller (when the system keyboard can't start): names are spun like a slot machine.
  * Up/Down changes the char, Left/Right moves, 1 deletes. */
-static const char CHARSET[] =
-    " abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-    ".-_()[]+,!#&'@~";
+static const char CHARSET[] = " abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+                              ".-_()[]+,!#&'@~";
 
-static bool text_input(const char *title, char *buf, int maxlen, const char *charset,
-                       bool allow_empty)
+static bool text_input(const char *title, char *buf, int maxlen, const char *charset, bool allow_empty)
 {
     /* the Wii U's own keyboard on the GamePad, when it starts; the character roller below if not */
     int k = swkbd_input(title, buf, maxlen);
     if (k >= 0) {
         input_flush();
         int n = (int)strlen(buf);
-        if (!allow_empty)                       /* a name: nothing a path would trip over */
+        if (!allow_empty) /* a name: nothing a path would trip over */
             for (char *c = buf; *c; c++)
                 if (strchr("/\\:*?\"<>|", *c)) *c = '_';
-        while (!allow_empty && n > 0 && buf[n - 1] == ' ') buf[--n] = '\0';
+        while (!allow_empty && n > 0 && buf[n - 1] == ' ')
+            buf[--n] = '\0';
         return k == 1 && (allow_empty || n > 0);
     }
     int w = box_width();
@@ -882,14 +934,17 @@ static bool text_input(const char *title, char *buf, int maxlen, const char *cha
         }
 
         if (p & WPAD_BUTTON_RIGHT) {
-            if (pos < len - 1) pos++;
+            if (pos < len - 1)
+                pos++;
             else if (len < maxlen && pos == len - 1) {
                 buf[len++] = 'a';
                 buf[len] = '\0';
                 pos++;
             }
         }
-        if (p & WPAD_BUTTON_LEFT) { if (pos > 0) pos--; }
+        if (p & WPAD_BUTTON_LEFT) {
+            if (pos > 0) pos--;
+        }
 
         if (p & WPAD_BUTTON_2) {
             if (len < maxlen) {
@@ -907,11 +962,11 @@ static bool text_input(const char *title, char *buf, int maxlen, const char *cha
         }
 
         if (p & WPAD_BUTTON_A) {
-            while (!allow_empty && len > 0 && buf[len - 1] == ' ') buf[--len] = '\0';
+            while (!allow_empty && len > 0 && buf[len - 1] == ' ')
+                buf[--len] = '\0';
             return allow_empty || len > 0;
         }
-        if (p & (WPAD_BUTTON_B | WPAD_BUTTON_HOME))
-            return false;
+        if (p & (WPAD_BUTTON_B | WPAD_BUTTON_HOME)) return false;
     }
 }
 
@@ -921,9 +976,8 @@ bool ui_text_input(const char *title, char *buf, int maxlen)
 }
 
 /* For file contents: every printable ASCII character, and an empty result is fine. */
-static const char EDIT_CHARSET[] =
-    " abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-    ".-_()[]+,!#&'@~:/\\;=<>?*\"$%^{}|`";
+static const char EDIT_CHARSET[] = " abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+                                   ".-_()[]+,!#&'@~:/\\;=<>?*\"$%^{}|`";
 
 bool ui_text_edit(const char *title, char *buf, int maxlen)
 {
@@ -962,7 +1016,7 @@ void ui_splash(const char *status)
     for (int i = 0; i < 5; i++) {
         ui_goto(r + i, (g_cols - 50) / 2);
         ui_color(C_WHITE, false);
-        printf("%.43s", art[i]);         /* "GodMode", then the U in blue; the boot splash images match this */
+        printf("%.43s", art[i]); /* "GodMode", then the U in blue; the boot splash images match this */
         ui_color(C_CYAN, true);
         fputs(art[i] + 43, stdout);
     }
@@ -972,15 +1026,18 @@ void ui_splash(const char *status)
     static u64 tip_at;
     u64 now = ticks_to_millisecs(gettime());
     const unsigned nt = sizeof(TIPS) / sizeof(TIPS[0]);
-    if (!tip) tip = (unsigned)(now / 7) % nt + 1;
-    else if (now - tip_at >= 8000) tip++;
+    if (!tip)
+        tip = (unsigned)(now / 7) % nt + 1;
+    else if (now - tip_at >= 8000)
+        tip++;
     if (!tip_at || now - tip_at >= 8000) tip_at = now;
     char l1[128], l2[128] = "";
     snprintf(l1, sizeof l1, "Tip: %s", TIPS[(tip - 1) % nt]);
     int lim = g_cols - 4;
-    if ((int)strlen(l1) > lim) {                        /* too long for one row: break at a space */
+    if ((int)strlen(l1) > lim) { /* too long for one row: break at a space */
         int k = lim;
-        while (k > 0 && l1[k] != ' ') k--;
+        while (k > 0 && l1[k] != ' ')
+            k--;
         snprintf(l2, sizeof l2, "%s", l1 + k + 1);
         l1[k] = '\0';
     }
@@ -1023,19 +1080,20 @@ void ui_busy_end(void)
 static void busy_draw(void)
 {
     /* under the splash text */
-    int w = g_cols - 16 < 50 ? g_cols - 16 : 50, c = (g_cols - w) / 2, r = g_rows / 2 + 3,
-        in = w - 4;
+    int w = g_cols - 16 < 50 ? g_cols - 16 : 50, c = (g_cols - w) / 2, r = g_rows / 2 + 3, in = w - 4;
 
     char bar[96], line[128];
-    int cells = in - 7;                                  /* "[" cells "] 100%" */
+    int cells = in - 7; /* "[" cells "] 100%" */
     if (cells > (int)sizeof(bar) - 1) cells = sizeof(bar) - 1;
     if (busy_pct >= 0) {
         int fill = busy_pct * cells / 100;
-        for (int i = 0; i < cells; i++) bar[i] = i < fill ? '#' : '.';
-    } else {                                             /* a block bouncing back and forth */
+        for (int i = 0; i < cells; i++)
+            bar[i] = i < fill ? '#' : '.';
+    } else { /* a block bouncing back and forth */
         int blk = cells / 5 < 3 ? 3 : cells / 5, span = cells - blk, pos = busy_frame % (2 * span);
         if (pos > span) pos = 2 * span - pos;
-        for (int i = 0; i < cells; i++) bar[i] = i >= pos && i < pos + blk ? '#' : '.';
+        for (int i = 0; i < cells; i++)
+            bar[i] = i >= pos && i < pos + blk ? '#' : '.';
     }
 
     bar[cells] = 0;
@@ -1050,10 +1108,10 @@ static void busy_draw(void)
     ui_fill(r + 1, c, w, ' ');
     ui_field(r + 1, c + 2, in, "%s", line);
 
-    if (busy_pct >= 0) snprintf(line, sizeof(line), "[%s] %3d%%", bar, busy_pct);
+    if (busy_pct >= 0)
+        snprintf(line, sizeof(line), "[%s] %3d%%", bar, busy_pct);
     else
-        snprintf(line, sizeof(line), "[%s] %3us", bar,
-                 (unsigned)(ticks_to_millisecs(gettime() - busy_start) / 1000));
+        snprintf(line, sizeof(line), "[%s] %3us", bar, (unsigned)(ticks_to_millisecs(gettime() - busy_start) / 1000));
     ui_fill(r + 2, c, w, ' ');
     ui_color(C_YELLOW, true);
     ui_field(r + 2, c + 2, in, "%s", line);
@@ -1070,10 +1128,10 @@ void ui_busy_tick(void)
 {
     if (!busy_depth) return;
     u64 now = gettime();
-    if (ticks_to_millisecs(now - busy_start) < 400) return;         /* quick loads show nothing */
+    if (ticks_to_millisecs(now - busy_start) < 400) return; /* quick loads show nothing */
     if (busy_shown && ticks_to_millisecs(now - busy_last) < 100) return;
     busy_last = now;
-    if (!busy_shown) wiilight_breathe(true);       /* the light breathes with the box, not for quick loads */
+    if (!busy_shown) wiilight_breathe(true); /* the light breathes with the box, not for quick loads */
     busy_shown = true;
     busy_frame++;
     busy_draw();
@@ -1088,7 +1146,10 @@ void ui_busy_progress(u64 done, u64 total)
 
 /* ---------------------------------------------------------------- clickable footer hints */
 
-typedef struct { int start, end; u32 btn; } hseg;
+typedef struct {
+    int start, end;
+    u32 btn;
+} hseg;
 
 static u32 key_button(const char *s, int n)
 {
@@ -1110,14 +1171,18 @@ static int hint_segments(int k, hseg *out, int max)
     const char *t = hint[k].text;
     int n = 0, i = 0, len = (int)strlen(t);
     while (i < len && n < max) {
-        while (i < len && t[i] == ' ') i++;
+        while (i < len && t[i] == ' ')
+            i++;
         if (i >= len) break;
         int st = i;
-        while (i < len && !(t[i] == ' ' && i + 1 < len && t[i + 1] == ' ')) i++;
+        while (i < len && !(t[i] == ' ' && i + 1 < len && t[i + 1] == ' '))
+            i++;
         int en = i;
-        while (en > st && t[en - 1] == ' ') en--;
+        while (en > st && t[en - 1] == ' ')
+            en--;
         int ke = st;
-        while (ke < en && t[ke] != ' ') ke++;
+        while (ke < en && t[ke] != ' ')
+            ke++;
         u32 b = key_button(t + st, ke - st);
         if (b && ke < en) {
             out[n].start = st;
@@ -1129,7 +1194,7 @@ static int hint_segments(int k, hseg *out, int max)
     return n;
 }
 
-static int hov_row = -1, hov_start = -1;    /* the highlighted hint */
+static int hov_row = -1, hov_start = -1; /* the highlighted hint */
 static u32 hov_btn;
 
 static void hint_paint(int k, int start, int end, bool lit)
@@ -1185,7 +1250,10 @@ void ui_hint_update(void)
     if (k >= 0) hint_paint(k, st, en, true);
 }
 
-u32 ui_hint_under(void) { return hov_btn; }
+u32 ui_hint_under(void)
+{
+    return hov_btn;
+}
 
 /* ---------------------------------------------------------------- screenshots */
 #include <png.h>
@@ -1216,11 +1284,11 @@ bool ui_screenshot(char *out, size_t n)
         png_write_info(png, info);
         for (int y = 0; y < h; y++) {
             const u8 *row = fb + (size_t)y * w * 2;
-            for (int x = 0; x < w; x += 2) {                 /* YUY2: Y0 U Y1 V */
+            for (int x = 0; x < w; x += 2) { /* YUY2: Y0 U Y1 V */
                 int y0 = row[x * 2] - 16, u = row[x * 2 + 1] - 128, y1 = row[x * 2 + 2] - 16, v = row[x * 2 + 3] - 128;
                 for (int k = 0; k < 2; k++) {
-                    int yy = (k ? y1 : y0) * 298, r = (yy + 409 * v + 128) >> 8, g = (yy - 100 * u - 208 * v + 128) >> 8,
-                        b = (yy + 516 * u + 128) >> 8;
+                    int yy = (k ? y1 : y0) * 298, r = (yy + 409 * v + 128) >> 8,
+                        g = (yy - 100 * u - 208 * v + 128) >> 8, b = (yy + 516 * u + 128) >> 8;
                     u8 *p = rgb + (x + k) * 3;
                     p[0] = r < 0 ? 0 : r > 255 ? 255 : r;
                     p[1] = g < 0 ? 0 : g > 255 ? 255 : g;
@@ -1244,33 +1312,57 @@ bool ui_screenshot(char *out, size_t n)
  * buffer at each input poll, so the screen underneath keeps running (music keeps playing); the first press only
  * wakes it, and the screen comes back exactly as it was (its pixels, the draw cache and the footer hints). */
 #define SAVER_SETTING GMW_REAL "/screensaver"
-#define SAVER_NAME "GodModeU"
-#define SAVER_DROPS 40
-#define SAVER_BYTES (SCREEN_W * SCREEN_H * 2)
-static int saver_min = 5;                     /* 0: never by itself */
+#define SAVER_NAME    "GodModeU"
+#define SAVER_DROPS   40
+#define SAVER_BYTES   (SCREEN_W * SCREEN_H * 2)
+static int saver_min = 5; /* 0: never by itself */
 static bool saver_on;
 static u64 saver_idle_since, saver_frame;
 static u8 *saver_fb;
-static struct { short row, col, width; u32 hash, gen; } saver_fcache[FCACHE];
+static struct {
+    short row, col, width;
+    u32 hash, gen;
+} saver_fcache[FCACHE];
 static u32 saver_row_gen[64];
-static struct { bool on; int col; int fg; bool bold; char text[120]; } saver_hint[2];
-static struct { int col, y16, speed; char ch[8]; } drop[SAVER_DROPS];
-#define BOX_W 144                             /* 18 cells of 8 pixels */
-#define BOX_H 64                              /* 4 rows of 16 */
-static int box_x, box_y, box_dx = 1, box_dy = 1, box_color = C_CYAN;   /* in pixels: it moves every frame */
+static struct {
+    bool on;
+    int col;
+    int fg;
+    bool bold;
+    char text[120];
+} saver_hint[2];
+static struct {
+    int col, y16, speed;
+    char ch[8];
+} drop[SAVER_DROPS];
+#define BOX_W 144                                                    /* 18 cells of 8 pixels */
+#define BOX_H 64                                                     /* 4 rows of 16 */
+static int box_x, box_y, box_dx = 1, box_dy = 1, box_color = C_CYAN; /* in pixels: it moves every frame */
 static u32 box_px[BOX_H][BOX_W / 2];
 static u32 saver_seed = 0x1234567;
 
-static u32 saver_rand(void) { saver_seed = saver_seed * 1103515245u + 12345u; return saver_seed >> 8; }
-static u64 saver_now(void) { return ticks_to_millisecs(gettime()); }
-static char saver_char(void) { static const char s[] = "0123456789ABCDEF<>#$%&*+=?@"; return s[saver_rand() % (sizeof(s) - 1)]; }
+static u32 saver_rand(void)
+{
+    saver_seed = saver_seed * 1103515245u + 12345u;
+    return saver_seed >> 8;
+}
+static u64 saver_now(void)
+{
+    return ticks_to_millisecs(gettime());
+}
+static char saver_char(void)
+{
+    static const char s[] = "0123456789ABCDEF<>#$%&*+=?@";
+    return s[saver_rand() % (sizeof(s) - 1)];
+}
 
 static void drop_reset(int i, bool anywhere)
 {
     drop[i].col = saver_rand() % g_cols;
     drop[i].y16 = anywhere ? (int)(saver_rand() % (g_rows * 16)) : -(int)(saver_rand() % (g_rows * 16));
     drop[i].speed = 3 + saver_rand() % 9;
-    for (int k = 0; k < 8; k++) drop[i].ch[k] = saver_char();
+    for (int k = 0; k < 8; k++)
+        drop[i].ch[k] = saver_char();
 }
 
 void ui_saver_load(void)
@@ -1282,7 +1374,10 @@ void ui_saver_load(void)
     saver_idle_since = saver_now();
 }
 
-int ui_saver_minutes(void) { return saver_min; }
+int ui_saver_minutes(void)
+{
+    return saver_min;
+}
 
 void ui_saver_set_minutes(int m)
 {
@@ -1291,12 +1386,18 @@ void ui_saver_set_minutes(int m)
     gmw_mkdir(GMW_SD_REAL "/wiiu/apps");
     gmw_mkdir(GMW_REAL);
     FILE *f = fopen(SAVER_SETTING, "w");
-    if (f) { fprintf(f, "%d\n", m); fclose(f); }
+    if (f) {
+        fprintf(f, "%d\n", m);
+        fclose(f);
+    }
 }
 
 static bool saver_pending;
-static bool saver_held;                         /* the picture is held from saver_begin to its first frame */
-void ui_saver_start(void) { saver_pending = true; }   /* at the next idle poll, once the screen has drawn itself */
+static bool saver_held; /* the picture is held from saver_begin to its first frame */
+void ui_saver_start(void)
+{
+    saver_pending = true;
+} /* at the next idle poll, once the screen has drawn itself */
 
 static void saver_begin(void)
 {
@@ -1308,13 +1409,14 @@ static void saver_begin(void)
     memcpy(saver_row_gen, row_gen, sizeof(row_gen));
     memcpy(saver_hint, hint, sizeof(hint));
     saver_seed ^= (u32)gettime();
-    for (int i = 0; i < SAVER_DROPS; i++) drop_reset(i, true);
+    for (int i = 0; i < SAVER_DROPS; i++)
+        drop_reset(i, true);
     box_x = 16 + saver_rand() % (SCREEN_W - 32 - BOX_W);
     box_y = 16 + saver_rand() % (SCREEN_H - 32 - BOX_H);
     saver_frame = 0;
     saver_on = true;
     con_mute(true);
-    screen_hold(true);                          /* the app may still redraw its header before the first frame */
+    screen_hold(true); /* the app may still redraw its header before the first frame */
     saver_held = true;
 }
 
@@ -1334,12 +1436,17 @@ static void saver_stop(void)
     memcpy(fcache, saver_fcache, sizeof(fcache));
     memcpy(row_gen, saver_row_gen, sizeof(row_gen));
     memcpy(hint, saver_hint, sizeof(hint));
-    if (!saver_fb) for (int i = 0; i < 64; i++) row_gen[i]++;   /* nothing kept: let the screen draw itself again */
+    if (!saver_fb)
+        for (int i = 0; i < 64; i++)
+            row_gen[i]++; /* nothing kept: let the screen draw itself again */
     cur_bg = -1;
     printf("\x1b[0m");
 }
 
-bool ui_saver_active(void) { return saver_on; }
+bool ui_saver_active(void)
+{
+    return saver_on;
+}
 
 static void saver_wake(void)
 {
@@ -1353,7 +1460,7 @@ static void saver_draw_frame(void);
 void ui_saver_draw(void)
 {
     if (!saver_on) return;
-    screen_hold(true);                          /* the frame is cleared first: shown half drawn, it flashes */
+    screen_hold(true); /* the frame is cleared first: shown half drawn, it flashes */
     con_mute(false);
     saver_draw_frame();
     con_mute(true);
@@ -1367,35 +1474,45 @@ void ui_saver_draw(void)
 static void saver_draw_frame(void)
 {
     saver_frame++;
-    ptr_hide();                                 /* its saved pixels are last frame's: put back mid-draw they flash old glyphs */
-    screen_clear(wipe_color);                   /* the theme's background, out to the edges */
+    ptr_hide();               /* its saved pixels are last frame's: put back mid-draw they flash old glyphs */
+    screen_clear(wipe_color); /* the theme's background, out to the edges */
     memset(fcache, 0, sizeof(fcache));
     cur_bg = -1;
     printf("\x1b[0m\x1b[2J");
-    box_x += box_dx;                              /* 60 times a second, a pixel at a time */
+    box_x += box_dx; /* 60 times a second, a pixel at a time */
     box_y += box_dy;
-    if (box_y <= 16 || box_y >= SCREEN_H - 16 - BOX_H) { box_dy = -box_dy; box_color = 1 + (box_color % 6); }
-    if (box_x <= 16 || box_x >= SCREEN_W - 16 - BOX_W) { box_dx = -box_dx; box_color = 1 + (box_color % 6); }
+    if (box_y <= 16 || box_y >= SCREEN_H - 16 - BOX_H) {
+        box_dy = -box_dy;
+        box_color = 1 + (box_color % 6);
+    }
+    if (box_x <= 16 || box_x >= SCREEN_W - 16 - BOX_W) {
+        box_dx = -box_dx;
+        box_color = 1 + (box_color % 6);
+    }
     time_t t = time(NULL);
     struct tm tmv;
     char clock[24] = "";
-    if (t >= 1000000000 && localtime_r(&t, &tmv))
-        strftime(clock, sizeof(clock), "%I:%M %p", &tmv);
+    if (t >= 1000000000 && localtime_r(&t, &tmv)) strftime(clock, sizeof(clock), "%I:%M %p", &tmv);
     /* the box is drawn as text in the top corner, copied out, and put back at its pixel position over the rain */
     u8 *fb = screen_xfb();
     ui_bg(C_BLACK);
     ui_color(box_color, true);
-    goto_raw(0, 0); fputs("+----------------+", stdout);
-    goto_raw(1, 0); printf("|%*s%-*s|", (16 - (int)strlen(SAVER_NAME)) / 2, "", 16 - (16 - (int)strlen(SAVER_NAME)) / 2, SAVER_NAME);
-    goto_raw(2, 0); printf("|%*s%-*s|", (16 - (int)strlen(clock)) / 2, "", 16 - (16 - (int)strlen(clock)) / 2, clock);
-    goto_raw(3, 0); fputs("+----------------+", stdout);
+    goto_raw(0, 0);
+    fputs("+----------------+", stdout);
+    goto_raw(1, 0);
+    printf("|%*s%-*s|", (16 - (int)strlen(SAVER_NAME)) / 2, "", 16 - (16 - (int)strlen(SAVER_NAME)) / 2, SAVER_NAME);
+    goto_raw(2, 0);
+    printf("|%*s%-*s|", (16 - (int)strlen(clock)) / 2, "", 16 - (16 - (int)strlen(clock)) / 2, clock);
+    goto_raw(3, 0);
+    fputs("+----------------+", stdout);
     ui_reset();
     for (int y = 0; y < BOX_H; y++) {
-        u32 *row = (u32 *)(fb + (16 + y) * SCREEN_W * 2) + 8;   /* the console's corner: 16, 16 */
+        u32 *row = (u32 *)(fb + (16 + y) * SCREEN_W * 2) + 8; /* the console's corner: 16, 16 */
         memcpy(box_px[y], row, BOX_W * 2);
-        for (int x = 0; x < BOX_W / 2; x++) row[x] = wipe_color;
+        for (int x = 0; x < BOX_W / 2; x++)
+            row[x] = wipe_color;
     }
-    char one[2] = { 0, 0 };
+    char one[2] = {0, 0};
     for (int i = 0; i < SAVER_DROPS; i++) {
         drop[i].y16 += drop[i].speed;
         int head = drop[i].y16 / 16;
@@ -1418,11 +1535,14 @@ static void saver_draw_frame(void)
 bool ui_saver_input(bool activity)
 {
     u64 now = saver_now();
-    if (!saver_idle_since)                      /* the clock counts from the console's start: idle from now on */
+    if (!saver_idle_since) /* the clock counts from the console's start: idle from now on */
         saver_idle_since = now;
     if (activity) {
         saver_idle_since = now;
-        if (saver_on) { saver_stop(); return true; }
+        if (saver_on) {
+            saver_stop();
+            return true;
+        }
         return false;
     }
     if (!saver_on && (saver_pending || (saver_min && now - saver_idle_since >= (u64)saver_min * 60000))) saver_begin();

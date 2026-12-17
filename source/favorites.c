@@ -16,7 +16,7 @@
 
 static char favs[FAV_MAX][VFS_PATH_MAX];
 static char names[FAV_MAX][64];
-static int nfav = -1;                   /* -1: not read yet */
+static int nfav = -1; /* -1: not read yet */
 
 static bool ends(const char *s, const char *ext)
 {
@@ -68,11 +68,15 @@ static bool save(void)
     if (!nfav) return remove(SETTING) == 0 || access(SETTING, F_OK) != 0;
     FILE *f = fopen(SETTING, "w");
     if (!f) return false;
-    for (int i = 0; i < nfav; i++) fprintf(f, "%s\n", favs[i]);
+    for (int i = 0; i < nfav; i++)
+        fprintf(f, "%s\n", favs[i]);
     return fclose(f) == 0;
 }
 
-static bool runnable(const char *p) { return ends(p, ".wuhb") || ends(p, ".rpx"); }
+static bool runnable(const char *p)
+{
+    return ends(p, ".wuhb") || ends(p, ".rpx");
+}
 
 bool fav_program(const char *path, char *prog, size_t n)
 {
@@ -83,13 +87,16 @@ bool fav_program(const char *path, char *prog, size_t n)
         snprintf(prog, n, "%s", path);
         return true;
     }
-    vfs_entry *e = NULL;                        /* an app folder: its <folder>.wuhb / .rpx, else the one there */
+    vfs_entry *e = NULL; /* an app folder: its <folder>.wuhb / .rpx, else the one there */
     int cnt = 0, pick = -1;
     if (!vfs_list(path, &e, &cnt)) return false;
     for (int i = 0; i < cnt; i++) {
         if (e[i].is_dir || !runnable(e[i].name)) continue;
         size_t bl = strlen(vfs_basename(path));
-        if (!strncasecmp(e[i].name, vfs_basename(path), bl) && e[i].name[bl] == '.') { pick = i; break; }
+        if (!strncasecmp(e[i].name, vfs_basename(path), bl) && e[i].name[bl] == '.') {
+            pick = i;
+            break;
+        }
         if (pick < 0) pick = i;
     }
     bool ok = pick >= 0 && vfs_join(prog, n, path, e[pick].name);
@@ -108,8 +115,14 @@ int fav_count(void)
     return nfav;
 }
 
-const char *fav_path(int i) { return i >= 0 && i < fav_count() ? favs[i] : ""; }
-const char *fav_name(int i) { return i >= 0 && i < fav_count() ? names[i] : ""; }
+const char *fav_path(int i)
+{
+    return i >= 0 && i < fav_count() ? favs[i] : "";
+}
+const char *fav_name(int i)
+{
+    return i >= 0 && i < fav_count() ? names[i] : "";
+}
 
 int fav_find(const char *prog)
 {

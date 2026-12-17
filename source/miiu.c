@@ -19,16 +19,16 @@
 
 typedef struct {
     const char *title;
-    int slots, rec_size, first;      /* record table: count, size, offset */
-    int id_off, id_len;              /* CreateID: all zero in an empty slot */
-    int name_off, creator_off;       /* 10 UTF-16BE characters each */
+    int slots, rec_size, first; /* record table: count, size, offset */
+    int id_off, id_len;         /* CreateID: all zero in an empty slot */
+    int name_off, creator_off;  /* 10 UTF-16BE characters each */
     const char *magic;
     long file_size;
     const char *ext;
 } mii_db;
 
-static const mii_db WIIU = { "Wii U", 3000, 0x5C, 0x8, 0x0C, 10, 0x1A, 0x48, "FFOC", 0x43840, ".ffsd" };
-static const mii_db VWII = { "vWii", 100, 0x4A, 0x4, 0x18, 8, 0x02, 0x36, "RNOD", 0x1F1E0, ".miigx" };
+static const mii_db WIIU = {"Wii U", 3000, 0x5C, 0x8, 0x0C, 10, 0x1A, 0x48, "FFOC", 0x43840, ".ffsd"};
+static const mii_db VWII = {"vWii", 100, 0x4A, 0x4, 0x18, 8, 0x02, 0x36, "RNOD", 0x1F1E0, ".miigx"};
 
 /* Mii Maker's save, one per region. */
 static const char *const WIIU_PATHS[] = {
@@ -40,9 +40,9 @@ static const char *const WIIU_PATHS[] = {
 
 typedef struct {
     u8 data[MAX_REC];
-    char name[32];       /* for the screen: ASCII */
-    char file[64];       /* for the file name: UTF-8, with unsafe characters replaced */
-    char ascii[32];      /* the same in plain ASCII, for the SD card (see export) */
+    char name[32];  /* for the screen: ASCII */
+    char file[64];  /* for the file name: UTF-8, with unsafe characters replaced */
+    char ascii[32]; /* the same in plain ASCII, for the SD card (see export) */
     char creator[32];
     bool marked;
 } mii_t;
@@ -61,8 +61,7 @@ static void utf16_name(const u8 *be, char *out, size_t sz, int mode)
     size_t o = 0;
     for (int i = 0; i < 10; i++) {
         unsigned c = be[i * 2] << 8 | be[i * 2 + 1];
-        if (!c)
-            break;
+        if (!c) break;
         char buf[4];
         int n = 0;
         if (c < 0x20 || (c >= 0xE000 && c <= 0xF8FF) || (c < 0x80 && strchr("\\/:*?\"<>|", (int)c)))
@@ -81,8 +80,7 @@ static void utf16_name(const u8 *be, char *out, size_t sz, int mode)
             buf[n++] = (char)(0x80 | (c >> 6 & 0x3F));
             buf[n++] = (char)(0x80 | (c & 0x3F));
         }
-        if (o + n >= sz)
-            break;
+        if (o + n >= sz) break;
         memcpy(out + o, buf, n);
         o += n;
     }
@@ -106,14 +104,12 @@ static bool load(const mii_db *which)
     const char *path = NULL;
     if (which == &WIIU) {
         for (int i = 0; i < 3 && !path; i++)
-            if (vfs_exists(WIIU_PATHS[i]))
-                path = WIIU_PATHS[i];
+            if (vfs_exists(WIIU_PATHS[i])) path = WIIU_PATHS[i];
     } else {
         path = VWII_PATH;
     }
     vfs_file f;
-    if (!path || !vfs_open_read(&f, path))
-        return false;
+    if (!path || !vfs_open_read(&f, path)) return false;
     u8 *buf = malloc(which->file_size);
     s32 got = buf ? vfs_read(&f, buf, which->file_size) : -1;
     vfs_close(&f);
@@ -125,7 +121,10 @@ static bool load(const mii_db *which)
     for (int i = 0; i < which->slots; i++) {
         const u8 *r = buf + which->first + i * which->rec_size;
         for (int k = 0; k < which->id_len; k++)
-            if (r[which->id_off + k]) { used++; break; }
+            if (r[which->id_off + k]) {
+                used++;
+                break;
+            }
     }
     miis = calloc(used ? used : 1, sizeof(*miis));
     for (int i = 0; miis && i < which->slots; i++) {
@@ -133,20 +132,17 @@ static bool load(const mii_db *which)
         bool empty = true;
         for (int k = 0; k < which->id_len; k++)
             if (r[which->id_off + k]) empty = false;
-        if (empty)
-            continue;
+        if (empty) continue;
         mii_t *m = &miis[nmiis++];
         memcpy(m->data, r, which->rec_size);
         utf16_name(r + which->name_off, m->name, sizeof(m->name), NAME_SCREEN);
         utf16_name(r + which->name_off, m->file, sizeof(m->file), NAME_FILE);
         utf16_name(r + which->name_off, m->ascii, sizeof(m->ascii), NAME_ASCII);
         utf16_name(r + which->creator_off, m->creator, sizeof(m->creator), NAME_SCREEN);
-        if (!m->file[0])
-            snprintf(m->file, sizeof(m->file), "Mii %03d", i + 1);
+        if (!m->file[0]) snprintf(m->file, sizeof(m->file), "Mii %03d", i + 1);
         if (!strpbrk(m->ascii, "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"))
             snprintf(m->ascii, sizeof(m->ascii), "Mii %03d", i + 1);
-        if (!m->name[0])
-            snprintf(m->name, sizeof(m->name), "(no name)");
+        if (!m->name[0]) snprintf(m->name, sizeof(m->name), "(no name)");
     }
     free(buf);
     return miis != NULL;
@@ -217,8 +213,11 @@ static void draw(int cursor, int top, int rows, bool loaded)
     ui_reset();
     for (int i = 0; i < rows && top + i < nmiis; i++) {
         const mii_t *m = &miis[top + i];
-        if (top + i == cursor) { ui_bg(C_CYAN); ui_color(C_BLACK, false); }
-        else ui_color(C_WHITE, m->marked);
+        if (top + i == cursor) {
+            ui_bg(C_CYAN);
+            ui_color(C_BLACK, false);
+        } else
+            ui_color(C_WHITE, m->marked);
         ui_field(3 + i, 0, cols - 1, " %s %-12s  by %s", m->marked ? "[x]" : "[ ]", m->name, m->creator);
         ui_reset();
     }
@@ -235,8 +234,7 @@ static int pick_drive(void)
     char labels[1 + USB_SLOTS][48];
     int devs[1 + USB_SLOTS], n = 0;
     for (int d = DEV_SD; d < DEV_USB0 + USB_SLOTS; d++) {
-        if (!g_devs[d].mounted)
-            continue;
+        if (!g_devs[d].mounted) continue;
         snprintf(labels[n], sizeof(labels[n]), "%s (%s)", g_devs[d].name, g_devs[d].root);
         items[n] = labels[n];
         devs[n++] = d;
@@ -254,12 +252,12 @@ static bool unique_path(char *out, size_t sz, const char *dir, const char *base)
 {
     for (int i = 1; i < 1000; i++) {
         char name[96];
-        if (i == 1) snprintf(name, sizeof(name), "%s%s", base, db->ext);
-        else        snprintf(name, sizeof(name), "%s (%d)%s", base, i, db->ext);
-        if (!vfs_join(out, sz, dir, name))
-            return false;
-        if (!vfs_exists(out))
-            return true;
+        if (i == 1)
+            snprintf(name, sizeof(name), "%s%s", base, db->ext);
+        else
+            snprintf(name, sizeof(name), "%s (%d)%s", base, i, db->ext);
+        if (!vfs_join(out, sz, dir, name)) return false;
+        if (!vfs_exists(out)) return true;
     }
     return false;
 }
@@ -268,12 +266,10 @@ static void export(int dev, int only)
 {
     char dir[VFS_PATH_MAX], path[VFS_PATH_MAX], last[VFS_PATH_MAX] = "", failed[VFS_PATH_MAX] = "";
     vfs_join(dir, sizeof(dir), vfs_dev_root(dev), "savemiis");
-    if (!vfs_exists(dir))
-        vfs_mkdir(dir);
+    if (!vfs_exists(dir)) vfs_mkdir(dir);
     int ok = 0, total = 0;
     for (int i = 0; i < nmiis; i++) {
-        if (only >= 0 ? i != only : !miis[i].marked)
-            continue;
+        if (only >= 0 ? i != only : !miis[i].marked) continue;
         total++;
         u8 out[96];
         int len = db == &WIIU ? to_ffsd(miis[i].data, out) : db->rec_size;
@@ -287,8 +283,7 @@ static void export(int dev, int only)
         if (good) {
             good = vfs_write(&f, src, len) == len;
             good = vfs_close_checked(&f) && good;
-            if (!good)
-                vfs_remove(path, false);
+            if (!good) vfs_remove(path, false);
         }
         if (good) {
             ok++;
@@ -324,11 +319,11 @@ void miiu_export(void)
         draw(cursor, top, rows, loaded);
         u32 p = input_pressed();
         if (nmiis) {
-            if (p & WPAD_BUTTON_UP)    cursor = cursor ? cursor - 1 : nmiis - 1;
-            if (p & WPAD_BUTTON_DOWN)  cursor = (cursor + 1) % nmiis;
-            if (p & WPAD_BUTTON_LEFT)  cursor = cursor > rows ? cursor - rows : 0;
+            if (p & WPAD_BUTTON_UP) cursor = cursor ? cursor - 1 : nmiis - 1;
+            if (p & WPAD_BUTTON_DOWN) cursor = (cursor + 1) % nmiis;
+            if (p & WPAD_BUTTON_LEFT) cursor = cursor > rows ? cursor - rows : 0;
             if (p & WPAD_BUTTON_RIGHT) cursor = cursor + rows < nmiis ? cursor + rows : nmiis - 1;
-            if (p & WPAD_BUTTON_A)     miis[cursor].marked = !miis[cursor].marked;
+            if (p & WPAD_BUTTON_A) miis[cursor].marked = !miis[cursor].marked;
             if (p & WPAD_BUTTON_1) {
                 bool all = marked_count() == nmiis;
                 for (int i = 0; i < nmiis; i++)
@@ -336,8 +331,7 @@ void miiu_export(void)
             }
             if (p & WPAD_BUTTON_PLUS) {
                 int dev = pick_drive();
-                if (dev >= 0)
-                    export(dev, marked_count() ? -1 : cursor);
+                if (dev >= 0) export(dev, marked_count() ? -1 : cursor);
             }
         }
         if (p & WPAD_BUTTON_MINUS) {
@@ -345,8 +339,7 @@ void miiu_export(void)
             loaded = load(db == &WIIU ? &VWII : &WIIU);
             cursor = top = 0;
         }
-        if (p & (WPAD_BUTTON_B | WPAD_BUTTON_HOME))
-            break;
+        if (p & (WPAD_BUTTON_B | WPAD_BUTTON_HOME)) break;
     }
     free_list();
 }

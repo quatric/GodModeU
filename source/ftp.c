@@ -47,21 +47,21 @@
 #include "install.h"
 #include "sfx.h"
 
-#define FTP_PORT        21
-#define FTP_PORT_ALT    2121
-#define MAX_SESS        4
-#define CMD_MAX         512
-#define OUT_MAX         4096
-#define IO_CHUNK        (128 * 1024)  /* file I/O batch: fewer, bigger storage reads/writes */
-#define LIST_CHUNK      (32 * 1024)
-#define SEND_BURST      4             /* sends per pump while the socket stays writable */
-#define RECV_FLUSH_MIN  (32 * 1024)   /* write to storage once this much has arrived */
-#define SEND_MAX        (32 * 1024)
-#define DATA_SOCKBUF    (32 * 1024)
-#define DATA_POLL_MS    5
-#define CTL_IDLE_MS     (5 * 60 * 1000)
-#define DATA_IDLE_MS    (30 * 1000)
-#define DATA_WAIT_MS    (20 * 1000)
+#define FTP_PORT       21
+#define FTP_PORT_ALT   2121
+#define MAX_SESS       4
+#define CMD_MAX        512
+#define OUT_MAX        4096
+#define IO_CHUNK       (128 * 1024) /* file I/O batch: fewer, bigger storage reads/writes */
+#define LIST_CHUNK     (32 * 1024)
+#define SEND_BURST     4           /* sends per pump while the socket stays writable */
+#define RECV_FLUSH_MIN (32 * 1024) /* write to storage once this much has arrived */
+#define SEND_MAX       (32 * 1024)
+#define DATA_SOCKBUF   (32 * 1024)
+#define DATA_POLL_MS   5
+#define CTL_IDLE_MS    (5 * 60 * 1000)
+#define DATA_IDLE_MS   (30 * 1000)
+#define DATA_WAIT_MS   (20 * 1000)
 
 enum { T_NONE, T_ACCEPT, T_CONNECT, T_SEND_FILE, T_RECV_FILE, T_SEND_LIST, T_LINGER };
 enum { OP_RETR, OP_STOR, OP_LIST, OP_NLST, OP_MLSD };
@@ -69,21 +69,21 @@ enum { OP_RETR, OP_STOR, OP_LIST, OP_NLST, OP_MLSD };
 typedef struct {
     bool used, dead, quit;
     s32 ctl;
-    u32 peer_ip;                      /* network order */
+    u32 peer_ip; /* network order */
     char cmd[CMD_MAX];
     int clen;
     bool overflow;
     char out[OUT_MAX];
     int outlen;
     u64 last;
-    char cwd[VFS_PATH_MAX];           /* virtual, canonical */
+    char cwd[VFS_PATH_MAX]; /* virtual, canonical */
 
-    s32 pasv;                         /* passive listener */
+    s32 pasv; /* passive listener */
     bool port_set;
     struct sockaddr_in port_addr;
     u64 rest;
     bool have_rnfr;
-    char rnfr[VFS_PATH_MAX];          /* real path */
+    char rnfr[VFS_PATH_MAX]; /* real path */
 
     /* transfer */
     int ts, op;
@@ -95,7 +95,7 @@ typedef struct {
     bool f_open;
     u8 *buf;
     u32 blen, bpos;
-    u32 sendsz;            /* how much to hand send() at once (adapts, see pump_transfer) */
+    u32 sendsz; /* how much to hand send() at once (adapts, see pump_transfer) */
     bool eof;
     vfs_entry *ents;
     int nent, eidx;
@@ -106,8 +106,8 @@ static sess_t S[MAX_SESS];
 static s32 listener = -1;
 static int g_port;
 static bool g_rw;
-static int g_install;                 /* FTP_INSTALL_*: unpack uploaded archives */
-static char g_pend[VFS_PATH_MAX];     /* archive waiting to be installed */
+static int g_install;             /* FTP_INSTALL_*: unpack uploaded archives */
+static char g_pend[VFS_PATH_MAX]; /* archive waiting to be installed */
 static bool net_ready;
 
 /* ---------------------------------------------------------------- log */
@@ -129,14 +129,16 @@ static void ftp_log(const char *fmt, ...)
     log_dirty = true;
 }
 
-static u64 now_ms(void) { return OSTicksToMilliseconds(OSGetSystemTime()); }
+static u64 now_ms(void)
+{
+    return OSTicksToMilliseconds(OSGetSystemTime());
+}
 
 /* The console's address on the LAN, in network order (big endian, like the PowerPC itself). */
 static u32 host_ip(void)
 {
     u32 ip = 0;
-    if (NNResult_IsFailure(ACGetAssignedAddress(&ip)))
-        return 0;
+    if (NNResult_IsFailure(ACGetAssignedAddress(&ip))) return 0;
     return ip;
 }
 
@@ -167,8 +169,7 @@ static void tune_data(s32 fd)
 static s32 make_listener(int port)
 {
     s32 s = socket(AF_INET, SOCK_STREAM, 0);
-    if (s < 0)
-        return -1;
+    if (s < 0) return -1;
     int one = 1;
     setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
     struct sockaddr_in a;
@@ -189,8 +190,7 @@ static s32 make_listener(int port)
 static bool port_taken(u32 ip, int port)
 {
     s32 s = socket(AF_INET, SOCK_STREAM, 0);
-    if (s < 0)
-        return false;
+    if (s < 0) return false;
     struct sockaddr_in a;
     memset(&a, 0, sizeof(a));
     a.sin_family = AF_INET;
@@ -206,8 +206,7 @@ static bool lan_peer(u32 ip_net)
 {
     u32 ip = ntohl(ip_net);
     u32 a = ip >> 24, b = (ip >> 16) & 0xFF;
-    return a == 10 || (a == 172 && b >= 16 && b <= 31) || (a == 192 && b == 168) ||
-           (a == 169 && b == 254) || a == 127;
+    return a == 10 || (a == 172 && b >= 16 && b <= 31) || (a == 192 && b == 168) || (a == 169 && b == 254) || a == 127;
 }
 
 /* ---------------------------------------------------------------- replies */
@@ -224,7 +223,7 @@ static void reply(sess_t *s, const char *fmt, ...)
     if (n > (int)sizeof(line) - 3) n = sizeof(line) - 3;
     line[n++] = '\r';
     line[n++] = '\n';
-    if (s->outlen + n > OUT_MAX) {      /* client isn't reading: drop it */
+    if (s->outlen + n > OUT_MAX) { /* client isn't reading: drop it */
         s->dead = true;
         return;
     }
@@ -234,8 +233,7 @@ static void reply(sess_t *s, const char *fmt, ...)
 
 static void flush_out(sess_t *s)
 {
-    if (!s->outlen || s->ctl < 0)
-        return;
+    if (!s->outlen || s->ctl < 0) return;
     s32 n = send(s->ctl, s->out, s->outlen, 0);
     if (n > 0) {
         memmove(s->out, s->out + n, s->outlen - n);
@@ -260,26 +258,27 @@ static bool canon(const char *cwd, const char *arg, char *out, size_t outsz)
         snprintf(tmp, sizeof(tmp), "%s", arg);
     else
         snprintf(tmp, sizeof(tmp), "%s/%s", cwd, arg);
-    if (strlen(tmp) >= sizeof(tmp) - 1)
-        return false;
+    if (strlen(tmp) >= sizeof(tmp) - 1) return false;
 
     out[0] = '\0';
     size_t len = 0;
     const char *p = tmp;
     while (*p) {
-        while (*p == '/') p++;
+        while (*p == '/')
+            p++;
         if (!*p) break;
         size_t l = strcspn(p, "/");
         if (l == 1 && p[0] == '.') {
         } else if (l == 2 && p[0] == '.' && p[1] == '.') {
             char *slash = strrchr(out, '/');
-            if (slash) { *slash = '\0'; len = slash - out; }
+            if (slash) {
+                *slash = '\0';
+                len = slash - out;
+            }
         } else {
-            if (l > 255 || len + l + 2 > outsz)
-                return false;
+            if (l > 255 || len + l + 2 > outsz) return false;
             for (size_t i = 0; i < l; i++)
-                if (bad_char((unsigned char)p[i]))
-                    return false;
+                if (bad_char((unsigned char)p[i])) return false;
             out[len++] = '/';
             memcpy(out + len, p, l);
             len += l;
@@ -287,7 +286,10 @@ static bool canon(const char *cwd, const char *arg, char *out, size_t outsz)
         }
         p += l;
     }
-    if (!len) { out[0] = '/'; out[1] = '\0'; }
+    if (!len) {
+        out[0] = '/';
+        out[1] = '\0';
+    }
     return true;
 }
 
@@ -302,10 +304,9 @@ static bool to_real(const char *v, char *real, size_t sz, int *dev)
     const char *name = v + 1;
     size_t nl = strcspn(name, "/");
     for (int i = 0; i < DEV_COUNT; i++) {
-        size_t pl = strlen(g_devs[i].prefix) - 1;       /* without ':' */
+        size_t pl = strlen(g_devs[i].prefix) - 1; /* without ':' */
         if (nl == pl && !strncasecmp(name, g_devs[i].prefix, pl)) {
-            if (!g_devs[i].mounted)
-                return false;
+            if (!g_devs[i].mounted) return false;
             *dev = i;
             const char *rest = name + nl;
             if (*rest == '/') rest++;
@@ -319,8 +320,14 @@ static bool to_real(const char *v, char *real, size_t sz, int *dev)
 /* Write permission with the same rules as the file browser. */
 static bool can_write(const char *real, int dev, const char **why)
 {
-    if (dev < 0 || g_devs[dev].readonly) { *why = "Read-only location"; return false; }
-    if (!g_rw)                          { *why = "Server is read-only"; return false; }
+    if (dev < 0 || g_devs[dev].readonly) {
+        *why = "Read-only location";
+        return false;
+    }
+    if (!g_rw) {
+        *why = "Server is read-only";
+        return false;
+    }
     if (vfs_is_protected(dev)) {
         /* The code is typed on the console itself; the FTP command waits. */
         ftp_log("Protected storage change asked: Konami code on the console");
@@ -336,24 +343,34 @@ static bool can_write(const char *real, int dev, const char **why)
 
 static void data_close(sess_t *s)
 {
-    if (s->ds >= 0) { close(s->ds); s->ds = -1; }
+    if (s->ds >= 0) {
+        close(s->ds);
+        s->ds = -1;
+    }
 }
 
 static void pasv_close(sess_t *s)
 {
-    if (s->pasv >= 0) { close(s->pasv); s->pasv = -1; }
+    if (s->pasv >= 0) {
+        close(s->pasv);
+        s->pasv = -1;
+    }
     s->port_set = false;
 }
 
 static void transfer_cleanup(sess_t *s, bool remove_tmp)
 {
     data_close(s);
-    if (s->f_open) { vfs_close(&s->f); s->f_open = false; }
-    if (remove_tmp && s->op == OP_STOR && s->t_tmp[0])
-        vfs_remove(s->t_tmp, false);
+    if (s->f_open) {
+        vfs_close(&s->f);
+        s->f_open = false;
+    }
+    if (remove_tmp && s->op == OP_STOR && s->t_tmp[0]) vfs_remove(s->t_tmp, false);
     s->t_tmp[0] = '\0';
-    free(s->buf); s->buf = NULL;
-    free(s->ents); s->ents = NULL;
+    free(s->buf);
+    s->buf = NULL;
+    free(s->ents);
+    s->ents = NULL;
     s->ts = T_NONE;
 }
 
@@ -390,7 +407,7 @@ static void transfer_end(sess_t *s, bool ok, const char *err)
         if (good) {
             good = vfs_rename(s->t_tmp, real);
             if (!good && had_old)
-                vfs_rename(bak, real);              /* put the old file back */
+                vfs_rename(bak, real); /* put the old file back */
             else if (good && had_old)
                 vfs_remove(bak, false);
         }
@@ -406,8 +423,7 @@ static void transfer_end(sess_t *s, bool ok, const char *err)
         bool queue = stor && g_install && !g_pend[0] && install_is_archive_name(real);
         reply(s, queue ? "226 Transfer complete, installing..." : "226 Transfer complete");
         ftp_log("%s: done %s", stor ? "STOR" : "RETR", s->t_name);
-        if (queue)
-            snprintf(g_pend, sizeof(g_pend), "%s", real);
+        if (queue) snprintf(g_pend, sizeof(g_pend), "%s", real);
     } else {
         reply(s, "%s", err ? err : "426 Transfer aborted");
         ftp_log("Aborted %s: %s", s->t_name, err ? err + 4 : "aborted");
@@ -454,9 +470,12 @@ static void start_stream(sess_t *s)
 {
     s->sendsz = 8192;
     s->t_last = now_ms();
-    if (s->op == OP_RETR) s->ts = T_SEND_FILE;
-    else if (s->op == OP_STOR) s->ts = T_RECV_FILE;
-    else s->ts = T_SEND_LIST;
+    if (s->op == OP_RETR)
+        s->ts = T_SEND_FILE;
+    else if (s->op == OP_STOR)
+        s->ts = T_RECV_FILE;
+    else
+        s->ts = T_SEND_LIST;
 }
 
 static int fill_list(sess_t *s)
@@ -477,8 +496,7 @@ static int fill_list(sess_t *s)
                          e->is_dir ? (s->ro_list ? "dr-xr-xr-x" : "drwxr-xr-x")
                                    : (s->ro_list ? "-r--r--r--" : "-rw-r--r--"),
                          (unsigned long long)e->size, e->name);
-        if (n > 0)
-            s->blen += n > 399 ? 399 : n;
+        if (n > 0) s->blen += n > 399 ? 399 : n;
     }
     return s->blen;
 }
@@ -487,7 +505,7 @@ static int fill_list(sess_t *s)
 
 static void start_linger(sess_t *s, u64 t)
 {
-    shutdown(s->ds, 1);         /* send FIN after the data, keep reading */
+    shutdown(s->ds, 1); /* send FIN after the data, keep reading */
     s->t_last = t;
     s->ts = T_LINGER;
 }
@@ -503,7 +521,7 @@ static bool pump_transfer(sess_t *s)
         memset(&a, 0, sizeof(a));
         s32 c = accept(s->pasv, (struct sockaddr *)&a, &al);
         if (c >= 0) {
-            if (a.sin_addr.s_addr != s->peer_ip) {      /* not our client */
+            if (a.sin_addr.s_addr != s->peer_ip) { /* not our client */
                 close(c);
                 ftp_log("Rejected foreign data connection");
                 return true;
@@ -516,12 +534,11 @@ static bool pump_transfer(sess_t *s)
             start_stream(s);
             return true;
         }
-        if (!would_block(c) || t - s->t_start > DATA_WAIT_MS)
-            transfer_end(s, false, "425 Can't open data connection");
+        if (!would_block(c) || t - s->t_start > DATA_WAIT_MS) transfer_end(s, false, "425 Can't open data connection");
         return false;
     }
     case T_CONNECT: {
-        struct pollfd sd = { s->ds, POLLOUT, 0 };
+        struct pollfd sd = {s->ds, POLLOUT, 0};
         s32 r = poll(&sd, 1, 0);
         if (r > 0 && (sd.revents & (POLLERR | POLLHUP | POLLNVAL))) {
             transfer_end(s, false, "425 Can't open data connection");
@@ -531,8 +548,7 @@ static bool pump_transfer(sess_t *s)
             start_stream(s);
             return true;
         }
-        if (t - s->t_start > DATA_WAIT_MS)
-            transfer_end(s, false, "425 Can't open data connection");
+        if (t - s->t_start > DATA_WAIT_MS) transfer_end(s, false, "425 Can't open data connection");
         return false;
     }
     case T_SEND_FILE:
@@ -540,8 +556,14 @@ static bool pump_transfer(sess_t *s)
         if (s->bpos == s->blen) {
             if (s->ts == T_SEND_FILE) {
                 s32 n = vfs_read(&s->f, s->buf, IO_CHUNK);
-                if (n < 0) { transfer_end(s, false, "451 Read error"); return true; }
-                if (n == 0) { start_linger(s, t); return true; }
+                if (n < 0) {
+                    transfer_end(s, false, "451 Read error");
+                    return true;
+                }
+                if (n == 0) {
+                    start_linger(s, t);
+                    return true;
+                }
                 s->blen = n;
                 s->bpos = 0;
             } else if (fill_list(s) == 0) {
@@ -569,7 +591,10 @@ static bool pump_transfer(sess_t *s)
                 s->sendsz /= 2;
                 return true;
             }
-            if (n == 0 || !would_block(n)) { transfer_end(s, false, "426 Connection closed"); return true; }
+            if (n == 0 || !would_block(n)) {
+                transfer_end(s, false, "426 Connection closed");
+                return true;
+            }
             if (k) return true;
             if (t - s->t_last > DATA_IDLE_MS) transfer_end(s, false, "426 Data connection timed out");
             return false;
@@ -595,9 +620,19 @@ static bool pump_transfer(sess_t *s)
         bool got = false, eof = false;
         while (s->blen < IO_CHUNK) {
             s32 n = recv(s->ds, s->buf + s->blen, IO_CHUNK - s->blen, 0);
-            if (n > 0) { s->blen += n; got = true; continue; }
-            if (n == 0) { eof = true; break; }
-            if (!would_block(n)) { transfer_end(s, false, "426 Connection error"); return true; }
+            if (n > 0) {
+                s->blen += n;
+                got = true;
+                continue;
+            }
+            if (n == 0) {
+                eof = true;
+                break;
+            }
+            if (!would_block(n)) {
+                transfer_end(s, false, "426 Connection error");
+                return true;
+            }
             break;
         }
         if (s->blen && (s->blen >= RECV_FLUSH_MIN || eof || !got)) {
@@ -612,7 +647,10 @@ static bool pump_transfer(sess_t *s)
             s->t_last = t;
             got = true;
         }
-        if (eof) { transfer_end(s, true, NULL); return true; }
+        if (eof) {
+            transfer_end(s, true, NULL);
+            return true;
+        }
         if (got) return true;
         if (t - s->t_last > DATA_IDLE_MS) transfer_end(s, false, "426 Data connection timed out");
         return false;
@@ -625,9 +663,11 @@ static bool pump_transfer(sess_t *s)
 
 static void do_list(sess_t *s, int op, const char *arg)
 {
-    while (*arg == '-') {                       /* ignore ls style flags */
-        while (*arg && *arg != ' ') arg++;
-        while (*arg == ' ') arg++;
+    while (*arg == '-') { /* ignore ls style flags */
+        while (*arg && *arg != ' ')
+            arg++;
+        while (*arg == ' ')
+            arg++;
     }
     char v[VFS_PATH_MAX], real[VFS_PATH_MAX];
     int dev;
@@ -635,18 +675,27 @@ static void do_list(sess_t *s, int op, const char *arg)
         reply(s, "550 No such directory");
         return;
     }
-    if (s->ts != T_NONE) { reply(s, "425 A transfer is already running"); return; }
-    if (s->pasv < 0 && !s->port_set) { reply(s, "425 Use PASV or PORT first"); return; }
+    if (s->ts != T_NONE) {
+        reply(s, "425 A transfer is already running");
+        return;
+    }
+    if (s->pasv < 0 && !s->port_set) {
+        reply(s, "425 Use PASV or PORT first");
+        return;
+    }
 
     vfs_entry *ents = NULL;
     int n = 0;
     if (dev < 0) {
         ents = calloc(DEV_COUNT, sizeof(vfs_entry));
-        if (!ents) { reply(s, "451 Out of memory"); return; }
+        if (!ents) {
+            reply(s, "451 Out of memory");
+            return;
+        }
         for (int i = 0; i < DEV_COUNT; i++)
             if (g_devs[i].mounted) {
                 snprintf(ents[n].name, sizeof(ents[n].name), "%s", g_devs[i].prefix);
-                ents[n].name[strlen(ents[n].name) - 1] = '\0';   /* "sd:" -> "sd" */
+                ents[n].name[strlen(ents[n].name) - 1] = '\0'; /* "sd:" -> "sd" */
                 ents[n].is_dir = true;
                 n++;
             }
@@ -654,12 +703,21 @@ static void do_list(sess_t *s, int op, const char *arg)
     } else {
         bool is_dir;
         u64 size;
-        if (!vfs_stat(real, &is_dir, &size)) { reply(s, "550 No such file or directory"); return; }
+        if (!vfs_stat(real, &is_dir, &size)) {
+            reply(s, "550 No such file or directory");
+            return;
+        }
         if (is_dir) {
-            if (!vfs_list_visible(real, &ents, &n)) { reply(s, "550 Can't read directory"); return; }
+            if (!vfs_list_visible(real, &ents, &n)) {
+                reply(s, "550 Can't read directory");
+                return;
+            }
         } else {
             ents = calloc(1, sizeof(vfs_entry));
-            if (!ents) { reply(s, "451 Out of memory"); return; }
+            if (!ents) {
+                reply(s, "451 Out of memory");
+                return;
+            }
             snprintf(ents[0].name, sizeof(ents[0].name), "%s", vfs_basename(real));
             ents[0].size = size;
             n = 1;
@@ -667,7 +725,11 @@ static void do_list(sess_t *s, int op, const char *arg)
         s->ro_list = !g_rw || g_devs[dev].readonly || !risk_dev_writable(dev);
     }
     s->buf = malloc(LIST_CHUNK);
-    if (!s->buf) { free(ents); reply(s, "451 Out of memory"); return; }
+    if (!s->buf) {
+        free(ents);
+        reply(s, "451 Out of memory");
+        return;
+    }
     s->ents = ents;
     s->nent = n;
     s->eidx = 0;
@@ -680,7 +742,7 @@ static void do_retr(sess_t *s, const char *arg)
 {
     char v[VFS_PATH_MAX], real[VFS_PATH_MAX];
     int dev;
-    u64 rest = s->rest;                 /* REST only ever applies to this one RETR, even if it fails */
+    u64 rest = s->rest; /* REST only ever applies to this one RETR, even if it fails */
     s->rest = 0;
     if (!*arg || !canon(s->cwd, arg, v, sizeof(v)) || !to_real(v, real, sizeof(real), &dev) || dev < 0) {
         reply(s, "550 No such file");
@@ -688,13 +750,26 @@ static void do_retr(sess_t *s, const char *arg)
     }
     bool is_dir;
     u64 size;
-    if (!vfs_stat(real, &is_dir, &size) || is_dir) { reply(s, "550 Not a file"); return; }
-    if (s->ts != T_NONE) { reply(s, "425 A transfer is already running"); return; }
-    if (s->pasv < 0 && !s->port_set) { reply(s, "425 Use PASV or PORT first"); return; }
+    if (!vfs_stat(real, &is_dir, &size) || is_dir) {
+        reply(s, "550 Not a file");
+        return;
+    }
+    if (s->ts != T_NONE) {
+        reply(s, "425 A transfer is already running");
+        return;
+    }
+    if (s->pasv < 0 && !s->port_set) {
+        reply(s, "425 Use PASV or PORT first");
+        return;
+    }
     s->buf = memalign(32, IO_CHUNK);
-    if (!s->buf) { reply(s, "451 Out of memory"); return; }
+    if (!s->buf) {
+        reply(s, "451 Out of memory");
+        return;
+    }
     if (!vfs_open_read(&s->f, real)) {
-        free(s->buf); s->buf = NULL;
+        free(s->buf);
+        s->buf = NULL;
         reply(s, "550 Can't open file");
         return;
     }
@@ -718,17 +793,33 @@ static void do_stor(sess_t *s, const char *arg)
         return;
     }
     const char *why;
-    if (s->rest) { reply(s, "501 Resuming uploads is not supported"); s->rest = 0; return; }
-    if (!can_write(real, dev, &why)) { reply(s, "550 %s", why); return; }
+    if (s->rest) {
+        reply(s, "501 Resuming uploads is not supported");
+        s->rest = 0;
+        return;
+    }
+    if (!can_write(real, dev, &why)) {
+        reply(s, "550 %s", why);
+        return;
+    }
     bool is_dir;
-    if (vfs_stat(real, &is_dir, NULL) && is_dir) { reply(s, "553 A folder with that name exists"); return; }
+    if (vfs_stat(real, &is_dir, NULL) && is_dir) {
+        reply(s, "553 A folder with that name exists");
+        return;
+    }
     char dir[VFS_PATH_MAX];
     if (!vfs_parent(real, dir, sizeof(dir)) || !vfs_stat(dir, &is_dir, NULL) || !is_dir) {
         reply(s, "550 Target folder doesn't exist");
         return;
     }
-    if (s->ts != T_NONE) { reply(s, "425 A transfer is already running"); return; }
-    if (s->pasv < 0 && !s->port_set) { reply(s, "425 Use PASV or PORT first"); return; }
+    if (s->ts != T_NONE) {
+        reply(s, "425 A transfer is already running");
+        return;
+    }
+    if (s->pasv < 0 && !s->port_set) {
+        reply(s, "425 Use PASV or PORT first");
+        return;
+    }
 
     char name[16], tmp[VFS_PATH_MAX];
     for (int i = 0; i < 20; i++) {
@@ -740,10 +831,14 @@ static void do_stor(sess_t *s, const char *arg)
         if (!vfs_exists(tmp)) break;
     }
     s->buf = memalign(32, IO_CHUNK);
-    if (!s->buf) { reply(s, "451 Out of memory"); return; }
+    if (!s->buf) {
+        reply(s, "451 Out of memory");
+        return;
+    }
     s->op = OP_STOR;
     if (!vfs_open_write(&s->f, tmp)) {
-        free(s->buf); s->buf = NULL;
+        free(s->buf);
+        s->buf = NULL;
         reply(s, "550 Can't create file");
         return;
     }
@@ -755,7 +850,10 @@ static void do_stor(sess_t *s, const char *arg)
 
 static void do_pasv(sess_t *s, bool ext)
 {
-    if (s->ts != T_NONE) { reply(s, "425 A transfer is already running"); return; }
+    if (s->ts != T_NONE) {
+        reply(s, "425 A transfer is already running");
+        return;
+    }
     pasv_close(s);
     for (int i = 0; i < 12; i++) {
         int port = 49152 + (rand() % 16000);
@@ -782,10 +880,13 @@ static void do_port(sess_t *s, const char *arg)
         return;
     }
     for (int i = 0; i < 6; i++)
-        if (a[i] > 255) { reply(s, "501 Bad PORT arguments"); return; }
+        if (a[i] > 255) {
+            reply(s, "501 Bad PORT arguments");
+            return;
+        }
     u32 ip = htonl((a[0] << 24) | (a[1] << 16) | (a[2] << 8) | a[3]);
     int port = (a[4] << 8) | a[5];
-    if (ip != s->peer_ip || port < 1024) {           /* no FTP bounce */
+    if (ip != s->peer_ip || port < 1024) { /* no FTP bounce */
         reply(s, "504 PORT must point back at you (port >= 1024)");
         return;
     }
@@ -804,16 +905,26 @@ static void run_command(sess_t *s, char *line)
     while ((unsigned char)*line >= 0xF0)
         line++;
     char *arg = line;
-    while (*arg && *arg != ' ') { *arg = toupper((unsigned char)*arg); arg++; }
+    while (*arg && *arg != ' ') {
+        *arg = toupper((unsigned char)*arg);
+        arg++;
+    }
     if (*arg) *arg++ = '\0';
-    while (*arg == ' ') arg++;
+    while (*arg == ' ')
+        arg++;
     const char *cmd = line;
     s->last = now_ms();
-    if (strcmp(cmd, "PASS") && strcmp(cmd, "NOOP"))
-        ftp_log("> %s %.40s", cmd, strcmp(cmd, "USER") ? arg : "");
+    if (strcmp(cmd, "PASS") && strcmp(cmd, "NOOP")) ftp_log("> %s %.40s", cmd, strcmp(cmd, "USER") ? arg : "");
 
-    if (!strcmp(cmd, "QUIT")) { reply(s, "221 Goodbye"); s->quit = true; return; }
-    if (!strcmp(cmd, "NOOP")) { reply(s, "200 OK"); return; }
+    if (!strcmp(cmd, "QUIT")) {
+        reply(s, "221 Goodbye");
+        s->quit = true;
+        return;
+    }
+    if (!strcmp(cmd, "NOOP")) {
+        reply(s, "200 OK");
+        return;
+    }
     if (!strcmp(cmd, "FEAT")) {
         reply(s, "211-Features:");
         reply(s, " SIZE");
@@ -827,7 +938,10 @@ static void run_command(sess_t *s, char *line)
         reply(s, "502 TLS isn't supported (plain FTP on a trusted network only)");
         return;
     }
-    if (!strcmp(cmd, "SYST")) { reply(s, "215 UNIX Type: L8"); return; }
+    if (!strcmp(cmd, "SYST")) {
+        reply(s, "215 UNIX Type: L8");
+        return;
+    }
     if (!strcmp(cmd, "OPTS")) {
         if (!strncasecmp(arg, "MLST", 4))
             reply(s, "200 MLST OPTS type;size;modify;perm;");
@@ -865,29 +979,77 @@ static void run_command(sess_t *s, char *line)
         }
         bool is_dir = true;
         if (dev >= 0 && !vfs_stat(real, &is_dir, NULL)) is_dir = false;
-        if (!is_dir) { reply(s, "550 Not a directory"); return; }
+        if (!is_dir) {
+            reply(s, "550 Not a directory");
+            return;
+        }
         snprintf(s->cwd, sizeof(s->cwd), "%s", v);
         reply(s, "250 Directory changed");
         return;
     }
-    if (!strcmp(cmd, "TYPE")) { reply(s, "200 Type set (files are always binary)"); return; }
-    if (!strcmp(cmd, "MODE")) { reply(s, !strcasecmp(arg, "S") ? "200 Stream mode" : "504 Only stream mode"); return; }
-    if (!strcmp(cmd, "STRU")) { reply(s, !strcasecmp(arg, "F") ? "200 File structure" : "504 Only file structure"); return; }
-    if (!strcmp(cmd, "ALLO")) { reply(s, "202 Not needed"); return; }
-    if (!strcmp(cmd, "PASV")) { do_pasv(s, false); return; }
-    if (!strcmp(cmd, "EPSV")) { do_pasv(s, true); return; }
-    if (!strcmp(cmd, "PORT")) { do_port(s, arg); return; }
-    if (!strcmp(cmd, "EPRT")) { reply(s, "502 Use PASV / EPSV"); return; }
-    if (!strcmp(cmd, "LIST")) { do_list(s, OP_LIST, arg); return; }
-    if (!strcmp(cmd, "NLST")) { do_list(s, OP_NLST, arg); return; }
-    if (!strcmp(cmd, "MLSD")) { do_list(s, OP_MLSD, arg); return; }
-    if (!strcmp(cmd, "RETR")) { do_retr(s, arg); return; }
-    if (!strcmp(cmd, "STOR")) { do_stor(s, arg); return; }
-    if (!strcmp(cmd, "APPE")) { reply(s, "502 APPE isn't supported"); return; }
+    if (!strcmp(cmd, "TYPE")) {
+        reply(s, "200 Type set (files are always binary)");
+        return;
+    }
+    if (!strcmp(cmd, "MODE")) {
+        reply(s, !strcasecmp(arg, "S") ? "200 Stream mode" : "504 Only stream mode");
+        return;
+    }
+    if (!strcmp(cmd, "STRU")) {
+        reply(s, !strcasecmp(arg, "F") ? "200 File structure" : "504 Only file structure");
+        return;
+    }
+    if (!strcmp(cmd, "ALLO")) {
+        reply(s, "202 Not needed");
+        return;
+    }
+    if (!strcmp(cmd, "PASV")) {
+        do_pasv(s, false);
+        return;
+    }
+    if (!strcmp(cmd, "EPSV")) {
+        do_pasv(s, true);
+        return;
+    }
+    if (!strcmp(cmd, "PORT")) {
+        do_port(s, arg);
+        return;
+    }
+    if (!strcmp(cmd, "EPRT")) {
+        reply(s, "502 Use PASV / EPSV");
+        return;
+    }
+    if (!strcmp(cmd, "LIST")) {
+        do_list(s, OP_LIST, arg);
+        return;
+    }
+    if (!strcmp(cmd, "NLST")) {
+        do_list(s, OP_NLST, arg);
+        return;
+    }
+    if (!strcmp(cmd, "MLSD")) {
+        do_list(s, OP_MLSD, arg);
+        return;
+    }
+    if (!strcmp(cmd, "RETR")) {
+        do_retr(s, arg);
+        return;
+    }
+    if (!strcmp(cmd, "STOR")) {
+        do_stor(s, arg);
+        return;
+    }
+    if (!strcmp(cmd, "APPE")) {
+        reply(s, "502 APPE isn't supported");
+        return;
+    }
     if (!strcmp(cmd, "REST")) {
         char *end;
         unsigned long long r = strtoull(arg, &end, 10);
-        if (end == arg || *end) { reply(s, "501 Bad offset"); return; }
+        if (end == arg || *end) {
+            reply(s, "501 Bad offset");
+            return;
+        }
         s->rest = r;
         reply(s, "350 Restarting at %llu", r);
         return;
@@ -901,8 +1063,14 @@ static void run_command(sess_t *s, char *line)
         }
         return;
     }
-    if (!strcmp(cmd, "STAT")) { reply(s, "211 GodModeU FTP, %s", g_rw ? "read/write" : "read-only"); return; }
-    if (!strcmp(cmd, "MDTM")) { reply(s, "550 Not available"); return; }
+    if (!strcmp(cmd, "STAT")) {
+        reply(s, "211 GodModeU FTP, %s", g_rw ? "read/write" : "read-only");
+        return;
+    }
+    if (!strcmp(cmd, "MDTM")) {
+        reply(s, "550 Not available");
+        return;
+    }
 
     /* everything below takes a path */
     if (!strcmp(cmd, "SIZE") || !strcmp(cmd, "DELE") || !strcmp(cmd, "MKD") || !strcmp(cmd, "XMKD") ||
@@ -916,23 +1084,46 @@ static void run_command(sess_t *s, char *line)
         bool exists = dev >= 0 && vfs_stat(real, &is_dir, &size);
 
         if (!strcmp(cmd, "SIZE")) {
-            if (!exists || is_dir) reply(s, "550 Not a file");
-            else reply(s, "213 %llu", (unsigned long long)size);
+            if (!exists || is_dir)
+                reply(s, "550 Not a file");
+            else
+                reply(s, "213 %llu", (unsigned long long)size);
             return;
         }
-        if (dev < 0 || vfs_is_root(real)) { reply(s, "550 Not allowed here"); return; }
+        if (dev < 0 || vfs_is_root(real)) {
+            reply(s, "550 Not allowed here");
+            return;
+        }
         if (!strcmp(cmd, "RNTO")) {
-            if (!s->have_rnfr) { reply(s, "503 Send RNFR first"); return; }
+            if (!s->have_rnfr) {
+                reply(s, "503 Send RNFR first");
+                return;
+            }
             s->have_rnfr = false;
-            if (vfs_dev_of(s->rnfr) != dev) { reply(s, "553 Can't move between drives"); return; }
-            if (!can_write(s->rnfr, dev, &why) || !can_write(real, dev, &why)) { reply(s, "550 %s", why); return; }
-            if (exists) { reply(s, "553 Target already exists"); return; }
-            if (vfs_is_within(real, s->rnfr)) { reply(s, "553 Can't move a folder into itself"); return; }
+            if (vfs_dev_of(s->rnfr) != dev) {
+                reply(s, "553 Can't move between drives");
+                return;
+            }
+            if (!can_write(s->rnfr, dev, &why) || !can_write(real, dev, &why)) {
+                reply(s, "550 %s", why);
+                return;
+            }
+            if (exists) {
+                reply(s, "553 Target already exists");
+                return;
+            }
+            if (vfs_is_within(real, s->rnfr)) {
+                reply(s, "553 Can't move a folder into itself");
+                return;
+            }
             reply(s, vfs_rename(s->rnfr, real) ? "250 Renamed" : "550 Rename failed");
             return;
         }
         if (!strcmp(cmd, "RNFR")) {
-            if (!exists) { reply(s, "550 No such file"); return; }
+            if (!exists) {
+                reply(s, "550 No such file");
+                return;
+            }
             snprintf(s->rnfr, sizeof(s->rnfr), "%s", real);
             s->have_rnfr = true;
             reply(s, "350 Ready for RNTO");
@@ -940,25 +1131,50 @@ static void run_command(sess_t *s, char *line)
         }
         s->have_rnfr = false;
         if (!strcmp(cmd, "MKD") || !strcmp(cmd, "XMKD")) {
-            if (!can_write(real, dev, &why)) { reply(s, "550 %s", why); return; }
-            if (exists) { reply(s, "550 Already exists"); return; }
+            if (!can_write(real, dev, &why)) {
+                reply(s, "550 %s", why);
+                return;
+            }
+            if (exists) {
+                reply(s, "550 Already exists");
+                return;
+            }
             reply(s, vfs_mkdir(real) ? "257 Folder created" : "550 Can't create folder");
             return;
         }
-        if (!exists) { reply(s, "550 No such file or directory"); return; }
+        if (!exists) {
+            reply(s, "550 No such file or directory");
+            return;
+        }
         if (!strcmp(cmd, "DELE")) {
-            if (is_dir) { reply(s, "550 That's a folder (use RMD)"); return; }
-            if (!can_write(real, dev, &why)) { reply(s, "550 %s", why); return; }
+            if (is_dir) {
+                reply(s, "550 That's a folder (use RMD)");
+                return;
+            }
+            if (!can_write(real, dev, &why)) {
+                reply(s, "550 %s", why);
+                return;
+            }
             reply(s, vfs_remove(real, false) ? "250 Deleted" : "550 Can't delete");
-            for (int i = 0; i < DEV_COUNT; i++) vfs_refresh_space(i);
+            for (int i = 0; i < DEV_COUNT; i++)
+                vfs_refresh_space(i);
             return;
         }
         /* RMD: empty folders only; never recursive over the network */
-        if (!is_dir) { reply(s, "550 Not a folder"); return; }
-        if (!can_write(real, dev, &why)) { reply(s, "550 %s", why); return; }
+        if (!is_dir) {
+            reply(s, "550 Not a folder");
+            return;
+        }
+        if (!can_write(real, dev, &why)) {
+            reply(s, "550 %s", why);
+            return;
+        }
         vfs_entry *l;
         int n;
-        if (!vfs_list(real, &l, &n)) { reply(s, "550 Can't read folder"); return; }
+        if (!vfs_list(real, &l, &n)) {
+            reply(s, "550 Can't read folder");
+            return;
+        }
         /* LIST hides .DS_Store, ._* and Thumbs.db, so the client sees an empty folder: those files go too.
          * Hidden folders stay, as they may hold real data. */
         int left = 0;
@@ -970,11 +1186,17 @@ static void run_command(sess_t *s, char *line)
             left++;
         }
         free(l);
-        if (left > 0) { reply(s, "550 Folder isn't empty"); return; }
+        if (left > 0) {
+            reply(s, "550 Folder isn't empty");
+            return;
+        }
         reply(s, vfs_remove(real, true) ? "250 Removed" : "550 Can't remove folder");
         return;
     }
-    if (!strcmp(cmd, "SITE") || !strcmp(cmd, "CHMOD")) { reply(s, "502 Not supported"); return; }
+    if (!strcmp(cmd, "SITE") || !strcmp(cmd, "CHMOD")) {
+        reply(s, "502 Not supported");
+        return;
+    }
     reply(s, "500 Unknown command");
 }
 
@@ -982,8 +1204,7 @@ static void run_command(sess_t *s, char *line)
 
 static void sess_close(sess_t *s)
 {
-    if (s->ts != T_NONE || s->f_open)
-        transfer_cleanup(s, true);
+    if (s->ts != T_NONE || s->f_open) transfer_cleanup(s, true);
     pasv_close(s);
     data_close(s);
     if (s->ctl >= 0) close(s->ctl);
@@ -1010,15 +1231,17 @@ static void accept_new(void)
         socklen_t al = sizeof(a);
         memset(&a, 0, sizeof(a));
         s32 c = accept(listener, (struct sockaddr *)&a, &al);
-        if (c < 0)
-            return;
+        if (c < 0) return;
         set_nonblock(c);
 
         const char *deny = NULL;
         if (!lan_peer(a.sin_addr.s_addr)) deny = "421 Local network clients only\r\n";
         sess_t *slot = NULL;
         for (int i = 0; i < MAX_SESS && !deny; i++)
-            if (!S[i].used) { slot = &S[i]; break; }
+            if (!S[i].used) {
+                slot = &S[i];
+                break;
+            }
         if (!deny && !slot) deny = "421 Too many connections\r\n";
 
         if (deny) {
@@ -1041,12 +1264,15 @@ static bool pump_session(sess_t *s)
     if (!s->dead) {
         char in[256];
         s32 n = recv(s->ctl, in, sizeof(in), 0);
-        if (n == 0) s->dead = true;
-        else if (n < 0 && !would_block(n)) s->dead = true;
+        if (n == 0)
+            s->dead = true;
+        else if (n < 0 && !would_block(n))
+            s->dead = true;
         for (s32 i = 0; i < n && !s->dead; i++) {
             char c = in[i];
             if (c == '\n') {
-                if (s->overflow) reply(s, "500 Line too long");
+                if (s->overflow)
+                    reply(s, "500 Line too long");
                 else {
                     s->cmd[s->clen] = '\0';
                     run_command(s, s->cmd);
@@ -1055,18 +1281,18 @@ static bool pump_session(sess_t *s)
                 s->overflow = false;
                 progress = true;
             } else if (c != '\r' && c != '\0') {
-                if (s->clen < CMD_MAX - 1) s->cmd[s->clen++] = c;
-                else s->overflow = true;
+                if (s->clen < CMD_MAX - 1)
+                    s->cmd[s->clen++] = c;
+                else
+                    s->overflow = true;
             }
         }
     }
-    if (s->ts != T_NONE && !s->dead)
-        progress |= pump_transfer(s);
+    if (s->ts != T_NONE && !s->dead) progress |= pump_transfer(s);
 
     flush_out(s);
-    if (s->quit && !s->outlen)
-        s->dead = true;
-    u64 t = now_ms();           /* taken after the commands: s->last may have moved */
+    if (s->quit && !s->outlen) s->dead = true;
+    u64 t = now_ms(); /* taken after the commands: s->last may have moved */
     if (!s->dead && s->ts == T_NONE && t > s->last && t - s->last > CTL_IDLE_MS) {
         reply(s, "421 Idle timeout");
         s->quit = true;
@@ -1091,18 +1317,16 @@ static bool wait_data(void)
     int n = 0;
     for (int i = 0; i < MAX_SESS; i++) {
         sess_t *s = &S[i];
-        if (!s->used || s->ts == T_NONE)
-            continue;
-        fds[n++] = (struct pollfd){ s->ctl, POLLIN, 0 };
+        if (!s->used || s->ts == T_NONE) continue;
+        fds[n++] = (struct pollfd){s->ctl, POLLIN, 0};
         if (s->ts == T_ACCEPT)
-            fds[n++] = (struct pollfd){ s->pasv, POLLIN, 0 };
+            fds[n++] = (struct pollfd){s->pasv, POLLIN, 0};
         else if (s->ts == T_RECV_FILE || s->ts == T_LINGER)
-            fds[n++] = (struct pollfd){ s->ds, POLLIN, 0 };
+            fds[n++] = (struct pollfd){s->ds, POLLIN, 0};
         else
-            fds[n++] = (struct pollfd){ s->ds, POLLOUT, 0 };
+            fds[n++] = (struct pollfd){s->ds, POLLOUT, 0};
     }
-    if (!n)
-        return false;
+    if (!n) return false;
     poll(fds, n, DATA_POLL_MS);
     return true;
 }
@@ -1110,10 +1334,8 @@ static bool wait_data(void)
 static bool install_progress(const char *file, u64 done, u64 total)
 {
     u64 t = now_ms();
-    if (input_cancel_held())
-        return false;
-    if (t - inst_last_draw < 250 && done != total)
-        return true;
+    if (input_cancel_held()) return false;
+    if (t - inst_last_draw < 250 && done != total) return true;
     inst_last_draw = t;
     int cols = ui_cols();
     char a[24], b[24];
@@ -1175,21 +1397,23 @@ static void draw(u32 ip)
     int cols = ui_cols(), rows = ui_rows();
     ui_clear();
     ui_bg(C_GREEN);
-    ui_color(C_BLACK, false);                 /* as on the green dialog title bars */
+    ui_color(C_BLACK, false); /* as on the green dialog title bars */
     ui_field(0, 0, cols - 1, " GodModeU v%s  -  FTP SERVER", GMW_VERSION);
     ui_reset();
 
     ui_color(C_GREEN, true);
     ui_field(2, 1, cols - 2, "Server running");
     ui_color(C_WHITE, true);
-    ui_field(4, 1, cols - 2, "Address :  ftp://%u.%u.%u.%u%s", (ip >> 24) & 255, (ip >> 16) & 255, (ip >> 8) & 255, ip & 255,
-             g_port == 21 ? "" : ":2121");
+    ui_field(4, 1, cols - 2, "Address :  ftp://%u.%u.%u.%u%s", (ip >> 24) & 255, (ip >> 16) & 255, (ip >> 8) & 255,
+             ip & 255, g_port == 21 ? "" : ":2121");
     ui_field(5, 1, cols - 2, "Login   :  none - any user name and password");
     ui_color(g_rw ? C_YELLOW : C_CYAN, true);
-    ui_field(7, 1, cols - 2, "Mode    :  %s", g_rw ? "READ / WRITE (MLC / NAND still need the Konami unlock)" : "READ-ONLY");
+    ui_field(7, 1, cols - 2, "Mode    :  %s",
+             g_rw ? "READ / WRITE (MLC / NAND still need the Konami unlock)" : "READ-ONLY");
     ui_color(C_WHITE, false);
     if (g_install)
-        ui_field(8, 1, cols - 2, "Archives (.zip .7z .rar) you upload are unpacked onto the %s", g_install == FTP_INSTALL_USB ? "USB drive" : "SD card");
+        ui_field(8, 1, cols - 2, "Archives (.zip .7z .rar) you upload are unpacked onto the %s",
+                 g_install == FTP_INSTALL_USB ? "USB drive" : "SD card");
     else
         ui_field(8, 1, cols - 2, "Plain FTP: use it on a trusted network only.");
 
@@ -1202,8 +1426,8 @@ static void draw(u32 ip)
         sess_t *s = &S[i];
         if (!s->used) continue;
         char ip_s[24];
-        snprintf(ip_s, sizeof(ip_s), "%u.%u.%u.%u", s->peer_ip >> 24, (s->peer_ip >> 16) & 255,
-                 (s->peer_ip >> 8) & 255, s->peer_ip & 255);
+        snprintf(ip_s, sizeof(ip_s), "%u.%u.%u.%u", s->peer_ip >> 24, (s->peer_ip >> 16) & 255, (s->peer_ip >> 8) & 255,
+                 s->peer_ip & 255);
         char tr[48] = "";
         if (s->ts >= T_SEND_FILE) {
             char sz[24];
@@ -1212,8 +1436,7 @@ static void draw(u32 ip)
             snprintf(tr, sizeof(tr), "%s %s/s", s->op == OP_STOR ? "up" : "down", sz);
         }
         ui_color(C_WHITE, true);
-        ui_field(row++, 2, cols - 3, "%-15s %-9s %-14s %s", ip_s, "open", tr,
-                 s->ts >= T_SEND_FILE ? s->t_name : "");
+        ui_field(row++, 2, cols - 3, "%-15s %-9s %-14s %s", ip_s, "open", tr, s->ts >= T_SEND_FILE ? s->t_name : "");
         ui_reset();
     }
     int logrow = rows - 3 - LOG_LINES;
@@ -1222,8 +1445,7 @@ static void draw(u32 ip)
     ui_color(C_WHITE, false);
     for (int i = 0; i < LOG_LINES; i++) {
         int idx = log_n - LOG_LINES + i;
-        if (idx >= 0)
-            ui_field(logrow + i, 2, cols - 3, "%s", logbuf[idx % LOG_LINES]);
+        if (idx >= 0) ui_field(logrow + i, 2, cols - 3, "%s", logbuf[idx % LOG_LINES]);
     }
     ui_color(C_CYAN, true);
     ui_field(rows - 2, 1, cols - 2, "B / HOME: stop the server");
@@ -1234,8 +1456,7 @@ static void draw(u32 ip)
 
 bool ftp_run(bool read_write, int install_mode)
 {
-    if (!ftp_net_start())
-        return false;
+    if (!ftp_net_start()) return false;
     u32 ip = host_ip();
 
     g_port = port_taken(ip, FTP_PORT) ? FTP_PORT_ALT : FTP_PORT;
@@ -1253,7 +1474,10 @@ bool ftp_run(bool read_write, int install_mode)
     g_install = install_mode;
     g_pend[0] = '\0';
     log_n = 0;
-    for (int i = 0; i < MAX_SESS; i++) { memset(&S[i], 0, sizeof(S[i])); S[i].ctl = S[i].pasv = S[i].ds = -1; }
+    for (int i = 0; i < MAX_SESS; i++) {
+        memset(&S[i], 0, sizeof(S[i]));
+        S[i].ctl = S[i].pasv = S[i].ds = -1;
+    }
     ftp_log("Listening on port %d", g_port);
 
     u64 last_draw = 0;
@@ -1266,8 +1490,7 @@ bool ftp_run(bool read_write, int install_mode)
         for (int round = 0; round < 6; round++) {
             bool p = false;
             for (int i = 0; i < MAX_SESS; i++)
-                if (S[i].used)
-                    p |= pump_session(&S[i]);
+                if (S[i].used) p |= pump_session(&S[i]);
             progress |= p;
             if (!p) break;
         }
@@ -1304,8 +1527,7 @@ bool ftp_run(bool read_write, int install_mode)
     }
 
     for (int i = 0; i < MAX_SESS; i++)
-        if (S[i].used)
-            sess_close(&S[i]);
+        if (S[i].used) sess_close(&S[i]);
     close(listener);
     listener = -1;
     return true;
@@ -1318,7 +1540,9 @@ bool ftp_net_start(void)
     ui_splash("Connecting to the network...");
     if (!net_ready) {
         if (NNResult_IsFailure(ACInitialize())) {
-            ui_message("NETWORK", C_RED, "Couldn't connect to the network.\n\nCheck the connection in System Settings > Internet and try again.");
+            ui_message(
+                "NETWORK", C_RED,
+                "Couldn't connect to the network.\n\nCheck the connection in System Settings > Internet and try again.");
             return false;
         }
         ACConnect();
@@ -1326,7 +1550,9 @@ bool ftp_net_start(void)
         net_ready = true;
     }
     if (!host_ip()) {
-        ui_message("NETWORK", C_RED, "The console has no IP address.\n\nCheck the connection in System Settings > Internet and try again.");
+        ui_message(
+            "NETWORK", C_RED,
+            "The console has no IP address.\n\nCheck the connection in System Settings > Internet and try again.");
         return false;
     }
     sfx_play(SFX_CLICK);

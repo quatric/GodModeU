@@ -29,7 +29,10 @@
 
 #define APP_DIR GMW_DIR
 
-static u64 le64(const u8 *p) { return (u64)le32(p + 4) << 32 | le32(p); }
+static u64 le64(const u8 *p)
+{
+    return (u64)le32(p + 4) << 32 | le32(p);
+}
 
 static void msg(int color, const char *title, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
 static void msg(int color, const char *title, const char *fmt, ...)
@@ -64,7 +67,7 @@ bool wup_is_folder(const char *path)
 }
 
 #define MCP_COMMAND_INSTALL_ASYNC 0x81
-#define MCP_PATH_MAX 0x27F
+#define MCP_PATH_MAX              0x27F
 
 static volatile int g_inst_done;
 static volatile u32 g_inst_err;
@@ -82,7 +85,8 @@ static const char *install_error_text(u32 e, bool usb)
     if (e == 0xFFFBF446 || e == 0xFFFBF43F) return "title.tik is missing or bad.";
     if (e == 0xFFFBF441) return "The DLC title.tik belongs to another console.";
     if (e == 0xFFFCFFE4) return "Not enough space on the target drive.";
-    if (e == 0xFFFFF825) return "The SD card couldn't be read. Format it as FAT32 with 32 KB clusters, or try another card.";
+    if (e == 0xFFFFF825)
+        return "The SD card couldn't be read. Format it as FAT32 with 32 KB clusters, or try another card.";
     if ((e & 0xFFFF0000) == 0xFFFB0000)
         return "Check that the WUP files are correct and complete. Titles not signed by Nintendo (DLC, "
                "eShop dumps, homebrew) need signature patches.";
@@ -94,8 +98,10 @@ static bool install_one(const char *path, bool usb)
 {
     const char *name = vfs_basename(path);
     if (vfs_dev_of(path) != DEV_SD || vfs_is_archive(path)) {
-        msg(C_RED, "INSTALL", "%s\n\nThe system installer only reads WUP folders from the SD card. Copy the "
-            "folder there (sd:/install/ for example) and install it from there.", name);
+        msg(C_RED, "INSTALL",
+            "%s\n\nThe system installer only reads WUP folders from the SD card. Copy the "
+            "folder there (sd:/install/ for example) and install it from there.",
+            name);
         return false;
     }
     if (!g_devs[DEV_SD].fat) {
@@ -105,11 +111,13 @@ static bool install_one(const char *path, bool usb)
     }
     /* "sd:/install/x" -> "/vol/app_sd/install/x": how MCP sees the SD card */
     const char *rel = strchr(path, '/');
-    while (rel && *rel == '/') rel++;
+    while (rel && *rel == '/')
+        rel++;
     char mpath[MCP_PATH_MAX];
     snprintf(mpath, sizeof(mpath), "/vol/app_sd/%s", rel ? rel : "");
     size_t ml = strlen(mpath);
-    while (ml > 1 && mpath[ml - 1] == '/') mpath[--ml] = 0;
+    while (ml > 1 && mpath[ml - 1] == '/')
+        mpath[--ml] = 0;
 
     int h = MCP_Open();
     if (h < 0) {
@@ -121,7 +129,7 @@ static bool install_one(const char *path, bool usb)
     IOSVec *vec = memalign(0x40, 0x40);
     bool ok = false;
     uint32_t apd = 0;
-    IMIsAPDEnabled(&apd);              /* like WUP Installer GX2: no auto power down in the middle of an install */
+    IMIsAPDEnabled(&apd); /* like WUP Installer GX2: no auto power down in the middle of an install */
     if (apd) IMDisableAPD();
     if (!info || !ipath || !vec) {
         msg(C_RED, "INSTALL", "Out of memory.");
@@ -129,14 +137,18 @@ static bool install_one(const char *path, bool usb)
     }
     memset(info, 0, 0x40);
     if (MCP_InstallGetInfo(h, mpath, (MCPInstallInfo *)info) != 0) {
-        msg(C_RED, "INSTALL", "%s\n\nThe installer couldn't read this title. Check that every WUP file (title.tmd, "
-            "title.tik, title.cert, the .app and .h3 files) is in the folder.", name);
+        msg(C_RED, "INSTALL",
+            "%s\n\nThe installer couldn't read this title. Check that every WUP file (title.tmd, "
+            "title.tik, title.cert, the .app and .h3 files) is in the folder.",
+            name);
         goto out;
     }
     u32 hi = info[0], lo = info[1];
     if (hi != 0x00050000 && hi != 0x0005000E && hi != 0x0005000C && hi != 0x00050002) {
-        msg(C_RED, "INSTALL", "%s\n\nTitle %08X-%08X is not a game, update, DLC or demo. GodModeU doesn't "
-            "install system titles.", name, (unsigned)hi, (unsigned)lo);
+        msg(C_RED, "INSTALL",
+            "%s\n\nTitle %08X-%08X is not a game, update, DLC or demo. GodModeU doesn't "
+            "install system titles.",
+            name, (unsigned)hi, (unsigned)lo);
         goto out;
     }
     MCPInstallTarget tgt = usb ? MCP_INSTALL_TARGET_USB : MCP_INSTALL_TARGET_MLC;
@@ -200,7 +212,7 @@ out:
 /* -1: cancelled, 0: internal, 1: USB */
 static int pick_target(const char *what)
 {
-    const char *items[] = { "Internal storage (MLC)", "USB drive (Wii U formatted)" };
+    const char *items[] = {"Internal storage (MLC)", "USB drive (Wii U formatted)"};
     char title[96];
     snprintf(title, sizeof(title), "INSTALL %.60s TO", what);
     int r = ui_menu(title, items, NULL, 2, 0);
@@ -211,13 +223,15 @@ void wup_install_paths(char **paths, int n)
 {
     if (n <= 0) return;
     char what[64];
-    if (n == 1) snprintf(what, sizeof(what), "%s", vfs_basename(paths[0]));
-    else snprintf(what, sizeof(what), "%d TITLES", n);
+    if (n == 1)
+        snprintf(what, sizeof(what), "%s", vfs_basename(paths[0]));
+    else
+        snprintf(what, sizeof(what), "%d TITLES", n);
     int t = pick_target(what);
     if (t < 0) return;
     int good = 0;
     for (int i = 0; i < n; i++) {
-        if (!install_one(paths[i], t == 1)) break;       /* WUP Installer GX2 stops at the first failure */
+        if (!install_one(paths[i], t == 1)) break; /* WUP Installer GX2 stops at the first failure */
         good++;
     }
     input_flush();
@@ -245,12 +259,12 @@ typedef struct {
     int kind;
     char dir[VFS_PATH_MAX];
     vfs_file f;
-    const src_t *s;  /* set when the image is read through an archive source (a mounted image) */
+    const src_t *s; /* set when the image is read through an archive source (a mounted image) */
     bool open;
-    int part;        /* the part open (IMG_PARTS) */
+    int part; /* the part open (IMG_PARTS) */
     int nparts;
     u64 size;
-    u32 ssz;         /* WUX sector size */
+    u32 ssz; /* WUX sector size */
     u32 *idx;
     u32 nidx;
     u64 dstart;
@@ -404,7 +418,8 @@ static bool img_detect(wimg_t *im, char *err, size_t errn)
             img_close(im);
             return false;
         }
-        for (u32 i = 0; i < im->nidx; i++) im->idx[i] = le32((u8 *)&im->idx[i]);
+        for (u32 i = 0; i < im->nidx; i++)
+            im->idx[i] = le32((u8 *)&im->idx[i]);
         im->dstart = (0x20 + (u64)im->nidx * 4 + im->ssz - 1) / im->ssz * im->ssz;
     } else {
         im->kind = IMG_PLAIN;
@@ -444,8 +459,10 @@ static bool read_key(const char *path, u8 key[16])
             return false;
         }
         if (d >= 32) return false;
-        if (d & 1) k[d / 2] |= v;
-        else k[d / 2] = (u8)(v << 4);
+        if (d & 1)
+            k[d / 2] |= v;
+        else
+            k[d / 2] = (u8)(v << 4);
         d++;
     }
     if (d != 32) return false;
@@ -477,7 +494,7 @@ static bool console_common_key(u8 key[16])
 /* Every common key we can find, in order; the caller tries each against the title. */
 static int common_keys(const char *imgdir, u8 keys[][16], char where[][VFS_PATH_MAX], int max)
 {
-    const char *dirs[] = { imgdir, APP_DIR, "sd:" };
+    const char *dirs[] = {imgdir, APP_DIR, "sd:"};
     int n = 0;
     for (int pass = 0; pass < 2; pass++)
         for (int d = 0; d < 3 && n < max; d++) {
@@ -518,9 +535,19 @@ static bool ask_key(const char *path, const char *dir)
     int d = 0;
     for (const char *c = text; *c; c++) {
         int v = hexv((unsigned char)*c);
-        if (v < 0) { if (isspace((unsigned char)*c) || *c == '-') continue; d = -1; break; }
-        if (d >= 32) { d = -1; break; }
-        if (d & 1) k[d / 2] |= v; else k[d / 2] = (u8)(v << 4);
+        if (v < 0) {
+            if (isspace((unsigned char)*c) || *c == '-') continue;
+            d = -1;
+            break;
+        }
+        if (d >= 32) {
+            d = -1;
+            break;
+        }
+        if (d & 1)
+            k[d / 2] |= v;
+        else
+            k[d / 2] = (u8)(v << 4);
         d++;
     }
     if (d != 32) {
@@ -532,7 +559,7 @@ static bool ask_key(const char *path, const char *dir)
     char *dot = strrchr(stem, '.');
     if (dot) *dot = 0;
     strncat(stem, ".key", sizeof(stem) - strlen(stem) - 1);
-    const char *where[2] = { dir, APP_DIR };
+    const char *where[2] = {dir, APP_DIR};
     for (int i = 0; i < 2; i++) {
         vfs_file f;
         if (!vfs_join(p, sizeof(p), where[i], stem) || vfs_is_readonly(p) || !vfs_open_write(&f, p)) continue;
@@ -550,18 +577,18 @@ static bool ask_key(const char *path, const char *dir)
 
 typedef struct {
     char volname[11];
-    u8 *tbl;           /* decrypted partition table, 0x8000 */
+    u8 *tbl; /* decrypted partition table, 0x8000 */
     int nparts;
     u8 *cert, *tik, *tmd;
     u32 certlen, tiklen, tmdlen;
     u64 tid;
     u16 ncontents;
-    u64 gm_off;        /* GM partition */
-    u8 hdr[0x8000];    /* its header (h3 hashes) */
-    u8 tkey[16];       /* decrypted title key */
-    u8 *fst;           /* content 0, decrypted */
+    u64 gm_off;     /* GM partition */
+    u8 hdr[0x8000]; /* its header (h3 hashes) */
+    u8 tkey[16];    /* decrypted title key */
+    u8 *fst;        /* content 0, decrypted */
     u64 fstsize;
-    u64 total;         /* everything the WUP folder will hold */
+    u64 total; /* everything the WUP folder will hold */
     u64 biggest;
 } disc_t;
 
@@ -576,7 +603,10 @@ static void disc_free(disc_t *d)
 
 #define ALIGN16(x) (((x) + 15) & ~(u64)15)
 
-static const u8 *tmd_content(const disc_t *d, int i) { return d->tmd + TMD_CONTENTS + i * TMD_ENTRY; }
+static const u8 *tmd_content(const disc_t *d, int i)
+{
+    return d->tmd + TMD_CONTENTS + i * TMD_ENTRY;
+}
 
 static bool read_dec(wimg_t *im, u64 off, u32 len, const u8 key[16], const u8 iv[16], u8 **out)
 {
@@ -600,19 +630,23 @@ static int find_part(const disc_t *d, const char *name, size_t n)
     return -1;
 }
 
-static u64 part_offset(const disc_t *d, int i) { return (u64)be32(d->tbl + 0x800 + i * 0x80 + 0x20) * 0x8000; }
+static u64 part_offset(const disc_t *d, int i)
+{
+    return (u64)be32(d->tbl + 0x800 + i * 0x80 + 0x20) * 0x8000;
+}
 
-static const u8 *drive_dkey;   /* the disc in the drive: its key, from the drive itself */
+static const u8 *drive_dkey; /* the disc in the drive: its key, from the drive itself */
 
 /* Reads the disc's tables, the SI partition's ticket / TMD / certificates and the GM partition's FST. */
 static bool disc_open(wimg_t *im, const char *path, disc_t *d, char *err, size_t errn)
 {
     memset(d, 0, sizeof(*d));
-    u8 dkey[16], zero[16] = { 0 };
+    u8 dkey[16], zero[16] = {0};
     if (drive_dkey) {
         memcpy(dkey, drive_dkey, 16);
     } else if (!disc_key(path, im->dir, dkey)) {
-        snprintf(err, errn, "The disc key wasn't found. Put the game.key from wudump next to the image (or name "
+        snprintf(err, errn,
+                 "The disc key wasn't found. Put the game.key from wudump next to the image (or name "
                  "it like the image, with .key).");
         return false;
     }
@@ -632,7 +666,8 @@ static bool disc_open(wimg_t *im, const char *path, disc_t *d, char *err, size_t
     sha1_update(&sc, d->tbl + 0x800, 0x7800);
     sha1_final(&sc, hash);
     if (be32(d->tbl) != 0xCCA6E67B || memcmp(hash, d->tbl + 8, 20)) {
-        snprintf(err, errn, "The partition table didn't decrypt: the disc key doesn't belong to this image, or it "
+        snprintf(err, errn,
+                 "The partition table didn't decrypt: the disc key doesn't belong to this image, or it "
                  "isn't a Wii U disc.");
         return false;
     }
@@ -666,9 +701,10 @@ static bool disc_open(wimg_t *im, const char *path, disc_t *d, char *err, size_t
         u32 len = be32(fe + 8);
         u64 coff = (u64)be32(fe + 4) << 5;
         if (!len || len > 0x100000) continue;
-        u8 iv[16] = { 0 };
+        u8 iv[16] = {0};
         u64 civ = coff >> 16;
-        for (int k = 0; k < 8; k++) iv[8 + k] = (u8)(civ >> (56 - 8 * k));
+        for (int k = 0; k < 8; k++)
+            iv[8 + k] = (u8)(civ >> (56 - 8 * k));
         u8 *b;
         if (!read_dec(im, off + coff, len, dkey, iv, &b)) continue;
         if (!strcasecmp(name, "title.cert") && !d->cert) {
@@ -720,7 +756,8 @@ static bool disc_open(wimg_t *im, const char *path, disc_t *d, char *err, size_t
     char where[6][VFS_PATH_MAX];
     int nk = common_keys(im->dir, keys, where, 6);
     if (!nk) {
-        snprintf(err, errn, "The Wii U common key wasn't found. Aroma with Mocha reads it from the console; without "
+        snprintf(err, errn,
+                 "The Wii U common key wasn't found. Aroma with Mocha reads it from the console; without "
                  "it, put common.key (16 bytes or 32 hex digits) or the otp.bin from nanddumper in " APP_DIR "/.");
         return false;
     }
@@ -733,12 +770,12 @@ static bool disc_open(wimg_t *im, const char *path, disc_t *d, char *err, size_t
     d->fst = memalign(0x40, (size_t)ALIGN16(d->fstsize));
     bool found = false;
     for (int k = 0; k < nk && d->fst && !found; k++) {
-        u8 iv[16] = { 0 };
+        u8 iv[16] = {0};
         memcpy(iv, d->tik + 0x1DC, 8);
         aes128_t a;
         aes128_init_dec(&a, keys[k]);
         aes128_cbc_decrypt(&a, iv, d->tik + 0x1BF, d->tkey, 16);
-        u8 civ[16] = { 0 };
+        u8 civ[16] = {0};
         memcpy(civ, tmd_content(d, 0) + 4, 2);
         aes128_init_dec(&a, d->tkey);
         aes128_cbc_decrypt(&a, civ, fstenc, d->fst, (size_t)ALIGN16(d->fstsize));
@@ -746,8 +783,10 @@ static bool disc_open(wimg_t *im, const char *path, disc_t *d, char *err, size_t
     }
     free(fstenc);
     if (!found) {
-        snprintf(err, errn, "None of the common keys found (%s%s) decrypts this game. The Wii U common key is "
-                 "needed (not the Wii's).", where[0], nk > 1 ? " and others" : "");
+        snprintf(err, errn,
+                 "None of the common keys found (%s%s) decrypts this game. The Wii U common key is "
+                 "needed (not the Wii's).",
+                 where[0], nk > 1 ? " and others" : "");
         return false;
     }
     if (0x20 + (u64)d->ncontents * 0x20 > d->fstsize) {
@@ -871,9 +910,9 @@ typedef struct {
     wimg_t im;
     disc_t d;
     aes128_t key;
-    int cc;                 /* the hashed block cached: content, block */
+    int cc; /* the hashed block cached: content, block */
     u64 cb;
-    u8 *raw, *plain;        /* 0x10000, 0xFC00 */
+    u8 *raw, *plain; /* 0x10000, 0xFC00 */
 } wudpriv;
 
 static char wud_err[320];
@@ -894,7 +933,7 @@ static bool wud_hblock(wudpriv *p, int c, u64 blk)
     bool hashed;
     wud_content(p, c, &start, &size, &hashed);
     if (!img_read(&p->im, start + blk * 0x10000, p->raw, 0x10000)) return false;
-    u8 iv[16] = { 0 };
+    u8 iv[16] = {0};
     aes128_cbc_decrypt(&p->key, iv, p->raw, p->raw, 0x400);
     memcpy(iv, p->raw + (blk % 16) * 20, 16);
     aes128_cbc_decrypt(&p->key, iv, p->raw + 0x400, p->plain, 0xFC00);
@@ -929,7 +968,7 @@ static int32_t wud_read(archive_t *a, const tnode *n, uint64_t off, void *buf, u
             u32 skip = (u32)(pos - a0), take = 0x8000 - skip;
             if (take > len - done) take = len - done;
             u32 span = (u32)ALIGN16(skip + take);
-            u8 iv[16] = { 0 };
+            u8 iv[16] = {0};
             if (a0) {
                 if (!img_read(&p->im, start + a0 - 16, iv, 16)) return done ? (int32_t)done : -1;
             } else {
@@ -950,7 +989,7 @@ static void wud_destroy(archive_t *a)
 {
     wudpriv *p = a->priv;
     if (!p) return;
-    memset(&p->key, 0, sizeof(p->key));        /* keys don't stay in memory */
+    memset(&p->key, 0, sizeof(p->key)); /* keys don't stay in memory */
     memset(p->d.tkey, 0, sizeof(p->d.tkey));
     disc_free(&p->d);
     img_close(&p->im);
@@ -1004,7 +1043,8 @@ static archive_t *wud_open_src(const src_t *f, const char *name, bool drive, cha
     stk_node[0] = 0;
     stk_end[0] = total;
     for (u32 i = 1; i < total; i++) {
-        while (sp > 0 && i >= stk_end[sp]) sp--;
+        while (sp > 0 && i >= stk_end[sp])
+            sp--;
         const u8 *e = ents + (u64)i * 16;
         if (e + 16 > fst + p->d.fstsize) break;
         u32 no = be32(e) & 0xFFFFFF;
@@ -1039,13 +1079,13 @@ static archive_t *wud_open_src(const src_t *f, const char *name, bool drive, cha
     if (label) snprintf(label, ln, "%s", p->d.volname);
     return a;
 fail_a:
-    p->im.s = NULL;                                 /* the caller keeps the file on failure */
+    p->im.s = NULL; /* the caller keeps the file on failure */
     memset(&a->base, 0, sizeof(a->base));
     memset(&a->src, 0, sizeof(a->src));
-    archive_close(a);                               /* frees p through wud_destroy */
+    archive_close(a); /* frees p through wud_destroy */
     return NULL;
 fail:
-    wud_destroy(&(archive_t){ .priv = p });
+    wud_destroy(&(archive_t){.priv = p});
     return NULL;
 }
 
@@ -1059,12 +1099,12 @@ archive_t *arc_wud_open(const src_t *f, const char *name)
 /* The Wii U's own drive read raw through Mocha (as wudump does), with the disc key from the drive and the common key
  * from the console, through the same reader as a WUD image: disc:/ shows its game partition's files. */
 
-#define ODD_RA 16                                   /* sectors read at once when browsing: 512 KiB */
+#define ODD_RA      16 /* sectors read at once when browsing: 512 KiB */
 #define ODD_SECTORS ((u32)(VFS_ODD_SIZE / VFS_ODD_SECTOR))
 
 typedef struct {
     u8 *buf;
-    u32 first, count;                               /* the sectors in buf */
+    u32 first, count; /* the sectors in buf */
 } oddsrc;
 
 static int32_t odd_src_read(void *ctx, uint64_t off, void *buf, uint32_t len)
@@ -1079,7 +1119,7 @@ static int32_t odd_src_read(void *ctx, uint64_t off, void *buf, uint32_t len)
         if (!o->count || s < o->first || s >= o->first + o->count) {
             u32 n = ODD_SECTORS - s < ODD_RA ? ODD_SECTORS - s : ODD_RA;
             o->count = 0;
-            if (!vfs_odd_read(s, n, o->buf)) {      /* a bad sector further on: just this one */
+            if (!vfs_odd_read(s, n, o->buf)) { /* a bad sector further on: just this one */
                 n = 1;
                 if (!vfs_odd_read(s, 1, o->buf)) return done ? (int32_t)done : -1;
             }
@@ -1140,7 +1180,7 @@ archive_t *arc_wud_open_drive(char *label, size_t ln)
         return NULL;
     }
     o->count = 0;
-    src_t s = { odd_src_read, odd_src_close, o, VFS_ODD_SIZE };
+    src_t s = {odd_src_read, odd_src_close, o, VFS_ODD_SIZE};
     drive_dkey = key;
     archive_t *a = wud_open_src(&s, "disc.wud", true, label, ln);
     drive_dkey = NULL;
@@ -1159,16 +1199,19 @@ archive_t *arc_wud_open_drive(char *label, size_t ln)
  * A FAT32 drive gets the WUD in 2 GiB parts, game_part1.wud, game_part2.wud ..., which GodModeU and wudump's own
  * tools open too. An unreadable sector is retried, then zero-filled and listed in dump.log, as wudump does. */
 
-#define DUMP_RUN 32                                 /* sectors read at once: 1 MiB */
+#define DUMP_RUN     32 /* sectors read at once: 1 MiB */
 #define PART_SECTORS ((u32)(PART_SIZE / VFS_ODD_SECTOR))
-#define WUX_SLOTS (1u << 20)                        /* hash table of distinct sectors; a disc has 763,712 */
+#define WUX_SLOTS    (1u << 20) /* hash table of distinct sectors; a disc has 763,712 */
 
 typedef struct {
     u32 h[3];
-    u32 idx1;                                       /* the sector's place in the WUX, plus one; 0 empty */
+    u32 idx1; /* the sector's place in the WUX, plus one; 0 empty */
 } wuxslot;
 
-static inline u32 rotl32(u32 x, int r) { return (x << r) | (x >> (32 - r)); }
+static inline u32 rotl32(u32 x, int r)
+{
+    return (x << r) | (x >> (32 - r));
+}
 
 static inline u32 fmix32(u32 h)
 {
@@ -1227,16 +1270,16 @@ static void put_le32(u8 *p, u32 v)
 }
 
 typedef struct {
-    int fmt;                                        /* DUMP_WUX, DUMP_WUD, DUMP_PARTS */
+    int fmt; /* DUMP_WUX, DUMP_WUD, DUMP_PARTS */
     char dir[VFS_PATH_MAX];
     vfs_file f;
     bool open;
     int part;
-    u64 written;                                    /* bytes in the output files */
+    u64 written; /* bytes in the output files */
     /* WUX */
     u32 *idx;
     wuxslot *tab;
-    u32 unique, zero1;                              /* distinct sectors so far; the zero sector's place, plus one */
+    u32 unique, zero1; /* distinct sectors so far; the zero sector's place, plus one */
     u64 dstart;
     char err[VFS_PATH_MAX + 128];
 } dumper;
@@ -1367,13 +1410,14 @@ static bool dump_finish(dumper *w)
 {
     bool ok = true;
     if (w->fmt == DUMP_WUX && w->open) {
-        u8 h[0x20] = { 0 };
-        put_le32(h, 0x30585557);                    /* "WUX0" */
+        u8 h[0x20] = {0};
+        put_le32(h, 0x30585557); /* "WUX0" */
         put_le32(h + 4, 0x1099D02E);
         put_le32(h + 8, VFS_ODD_SECTOR);
         put_le32(h + 0x10, (u32)VFS_ODD_SIZE);
         put_le32(h + 0x14, (u32)(VFS_ODD_SIZE >> 32));
-        for (u32 i = 0; i < ODD_SECTORS; i++) put_le32((u8 *)&w->idx[i], w->idx[i]);
+        for (u32 i = 0; i < ODD_SECTORS; i++)
+            put_le32((u8 *)&w->idx[i], w->idx[i]);
         ok = vfs_seek(&w->f, 0) && vfs_write(&w->f, h, sizeof(h)) == (s32)sizeof(h) &&
              vfs_write(&w->f, w->idx, ODD_SECTORS * 4) == (s32)(ODD_SECTORS * 4);
         if (!ok) snprintf(w->err, sizeof(w->err), "Couldn't write the WUX's sector table.");
@@ -1434,9 +1478,10 @@ static int dump_pick_drive(void)
 void wud_dump_drive(void)
 {
     const char *T = "DUMP THE WII U DISC";
-    bool was_open = arcfs_dev_pinned(DEV_DISC);     /* disc:/ keeps the drive open */
+    bool was_open = arcfs_dev_pinned(DEV_DISC); /* disc:/ keeps the drive open */
     if (!vfs_odd_open()) {
-        msg(C_YELLOW, T, "No disc in the drive, or the drive can't be read. This needs Aroma with Mocha.\n\n"
+        msg(C_YELLOW, T,
+            "No disc in the drive, or the drive can't be read. This needs Aroma with Mocha.\n\n"
             "Put the game disc in, wait for the drive to stop, then try again.");
         return;
     }
@@ -1451,17 +1496,20 @@ void wud_dump_drive(void)
     }
     /* the drive opens with no disc in it too: only reading the disc tells */
     if (!vfs_odd_read(0, 1, buf)) {
-        msg(C_YELLOW, T, "There's no disc in the drive, or it can't be read yet.\n\n"
+        msg(C_YELLOW, T,
+            "There's no disc in the drive, or it can't be read yet.\n\n"
             "Put the game disc in, wait for the drive to stop, then try again.");
         goto out;
     }
     if (!odd_disc_id(buf, id)) {
-        msg(C_YELLOW, T, "The disc in the drive isn't a Wii U disc. Wii and GameCube discs can be dumped with "
+        msg(C_YELLOW, T,
+            "The disc in the drive isn't a Wii U disc. Wii and GameCube discs can be dumped with "
             "GodModeWii in vWii.");
         goto out;
     }
     have_key = vfs_odd_disc_key(key);
-    if (!have_key && !ui_confirm(T, C_YELLOW, "The disc key couldn't be read from the drive, so the image couldn't "
+    if (!have_key && !ui_confirm(T, C_YELLOW,
+                                 "The disc key couldn't be read from the drive, so the image couldn't "
                                  "be opened or installed later. Dump the disc anyway?"))
         goto out;
 
@@ -1474,9 +1522,11 @@ void wud_dump_drive(void)
     ui_fmt_size(fr, sizeof(fr), d->free);
     if (d->fat) {
         w->fmt = DUMP_PARTS;
-        if (!confirmf(T, C_CYAN, "%s is FAT32, which can't hold a file over 4 GB, so the whole disc (%s) is written "
-                        "as game_part1.wud, game_part2.wud ... of 2 GB each.\n\nFor a smaller game.wux, use an exFAT, "
-                        "NTFS or Wii U drive. Go on?", d->name, total))
+        if (!confirmf(T, C_CYAN,
+                      "%s is FAT32, which can't hold a file over 4 GB, so the whole disc (%s) is written "
+                      "as game_part1.wud, game_part2.wud ... of 2 GB each.\n\nFor a smaller game.wux, use an exFAT, "
+                      "NTFS or Wii U drive. Go on?",
+                      d->name, total))
             goto out;
     } else {
         const char *items[] = {
@@ -1492,14 +1542,15 @@ void wud_dump_drive(void)
         goto out;
     }
     if (d->space_known && w->fmt == DUMP_WUX && d->free < VFS_ODD_SIZE &&
-        !confirmf(T, C_YELLOW, "%s has %s free. A WUX is as big as the data on the disc, up to %s, so it may "
-                    "not fit. Go on?", d->name, fr, total))
+        !confirmf(T, C_YELLOW,
+                  "%s has %s free. A WUX is as big as the data on the disc, up to %s, so it may "
+                  "not fit. Go on?",
+                  d->name, fr, total))
         goto out;
 
     char top[VFS_PATH_MAX];
     if (!vfs_join(top, sizeof(top), d->root, "wudump") || !vfs_join(w->dir, sizeof(w->dir), top, id)) goto out;
-    if (vfs_exists(w->dir) && !confirmf(T, C_YELLOW, "%s already exists. Write over the dump in it?", w->dir))
-        goto out;
+    if (vfs_exists(w->dir) && !confirmf(T, C_YELLOW, "%s already exists. Write over the dump in it?", w->dir)) goto out;
     if ((!vfs_exists(top) && !vfs_mkdir(top)) || (!vfs_exists(w->dir) && !vfs_mkdir(w->dir))) {
         msg(C_RED, T, "Couldn't create %s.", w->dir);
         goto out;
@@ -1510,7 +1561,7 @@ void wud_dump_drive(void)
     }
 
     uint32_t apd = 0;
-    IMIsAPDEnabled(&apd);                           /* no auto power down halfway through */
+    IMIsAPDEnabled(&apd); /* no auto power down halfway through */
     if (apd) IMDisableAPD();
     u32 *bad = NULL, nbad = 0, capbad = 0;
     bool lost = false, ok = dump_begin(w), cancelled = false;
@@ -1526,7 +1577,10 @@ void wud_dump_drive(void)
                 memset(sec, 0, VFS_ODD_SECTOR);
                 if (nbad == capbad) {
                     u32 *nb = realloc(bad, (capbad = capbad ? capbad * 2 : 64) * 4);
-                    if (!nb) { capbad = nbad; continue; }
+                    if (!nb) {
+                        capbad = nbad;
+                        continue;
+                    }
                     bad = nb;
                 }
                 bad[nbad++] = s + i;
@@ -1555,7 +1609,7 @@ void wud_dump_drive(void)
     dump_free(w);
     input_flush();
 
-    if (nbad) {                                     /* like wudump: which sectors were zero-filled */
+    if (nbad) { /* like wudump: which sectors were zero-filled */
         char p[VFS_PATH_MAX];
         vfs_file lf;
         if (vfs_join(p, sizeof(p), w->dir, "dump.log") && vfs_open_write(&lf, p)) {
@@ -1577,12 +1631,17 @@ void wud_dump_drive(void)
     } else {
         char sz[24];
         ui_fmt_size(sz, sizeof(sz), w->written);
-        msg(nbad ? C_YELLOW : C_GREEN, T, "Dumped %s to %s: %s (%s)%s.%s\n\nPress A on it to install the game or "
-            "browse its files.", id, w->dir,
-            w->fmt == DUMP_WUX ? "game.wux" : w->fmt == DUMP_WUD ? "game.wud" : "game_part1.wud and the rest", sz,
-            have_key ? " and game.key" : "",
+        msg(nbad ? C_YELLOW : C_GREEN, T,
+            "Dumped %s to %s: %s (%s)%s.%s\n\nPress A on it to install the game or "
+            "browse its files.",
+            id, w->dir,
+            w->fmt == DUMP_WUX   ? "game.wux"
+            : w->fmt == DUMP_WUD ? "game.wud"
+                                 : "game_part1.wud and the rest",
+            sz, have_key ? " and game.key" : "",
             nbad ? "\n\nSome sectors couldn't be read and were filled with zeros; dump.log lists them. Cleaning the "
-                   "disc and dumping again may help." : "");
+                   "disc and dumping again may help."
+                 : "");
     }
 out:
     memset(key, 0, sizeof(key));
@@ -1650,7 +1709,8 @@ bool wud_menu(const char *path)
         }
         vfs_update_space(DEV_SD);
         if (!g_devs[DEV_SD].mounted || !g_devs[DEV_SD].fat) {
-            msg(C_RED, "WII U DISC IMAGE", "Insert a FAT32 SD card: the WUP folder is written there, and the system "
+            msg(C_RED, "WII U DISC IMAGE",
+                "Insert a FAT32 SD card: the WUP folder is written there, and the system "
                 "installer only reads FAT32 cards.");
             continue;
         }
@@ -1661,8 +1721,10 @@ bool wud_menu(const char *path)
             continue;
         }
         if (!g_devs[DEV_SD].exfat && d->biggest >= 0x100000000ULL) {
-            msg(C_RED, "WII U DISC IMAGE", "One of the game's contents is %s, more than a FAT32 SD card can hold "
-                "in one file.", big);
+            msg(C_RED, "WII U DISC IMAGE",
+                "One of the game's contents is %s, more than a FAT32 SD card can hold "
+                "in one file.",
+                big);
             continue;
         }
         if (vfs_exists(out) &&

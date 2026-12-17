@@ -18,35 +18,30 @@
 #include "sdlock.h"
 
 #define SECTOR    512
-#define DMA_ALIGN 0x40      /* FSA's raw I/O wants 64-byte-aligned buffers, as Dumpling uses */
-#define MAX_IO    256       /* sectors per FSA request */
+#define DMA_ALIGN 0x40 /* FSA's raw I/O wants 64-byte-aligned buffers, as Dumpling uses */
+#define MAX_IO    256  /* sectors per FSA request */
 
 typedef struct {
     DvmDisc base;
     FSAClientHandle client;
     int32_t handle;
-    u8 *bounce;             /* MAX_IO sectors, for buffers FSA can't use directly */
+    u8 *bounce; /* MAX_IO sectors, for buffers FSA can't use directly */
     RawGuard guard;
 } RawDisc;
 
 static bool raw_io(RawDisc *d, u8 *p, sec_t first, sec_t n, bool write)
 {
-    if (!rawguard_ok(&d->guard, d->client, d->handle, d->bounce))
-        return false;
+    if (!rawguard_ok(&d->guard, d->client, d->handle, d->bounce)) return false;
     while (n) {
         sec_t chunk = n < MAX_IO ? n : MAX_IO;
         bool direct = ((uintptr_t)p & (DMA_ALIGN - 1)) == 0;
         u8 *io = direct ? p : d->bounce;
-        if (write && !direct)
-            memcpy(io, p, chunk * SECTOR);
+        if (write && !direct) memcpy(io, p, chunk * SECTOR);
         FSError e = write ? FSAEx_RawWriteEx(d->client, io, SECTOR, chunk, first, d->handle)
                           : FSAEx_RawReadEx(d->client, io, SECTOR, chunk, first, d->handle);
-        if (e < 0)
-            return false;
-        if (write)
-            rawguard_wrote(&d->guard, io, first, chunk);
-        if (!write && !direct)
-            memcpy(p, io, chunk * SECTOR);
+        if (e < 0) return false;
+        if (write) rawguard_wrote(&d->guard, io, first, chunk);
+        if (!write && !direct) memcpy(p, io, chunk * SECTOR);
         p += chunk * SECTOR;
         first += chunk;
         n -= chunk;
@@ -77,7 +72,7 @@ static void raw_destroy(DvmDisc *self)
     free(d);
 }
 
-static const DvmDiscIface raw_iface = { raw_destroy, raw_read, raw_write, raw_flush };
+static const DvmDiscIface raw_iface = {raw_destroy, raw_read, raw_write, raw_flush};
 
 static bool is_fat_vbr(const u8 *s)
 {
@@ -101,31 +96,26 @@ static bool ext_at(RawDisc *d, u8 *buf, u32 start)
  * "Linux filesystem" one. */
 static bool find_ext(RawDisc *d, u8 *buf, u32 *start)
 {
-    static const u8 gpt_linux[16] = { 0xAF, 0x3D, 0xC6, 0x0F, 0x83, 0x84, 0x72, 0x47,
-                                      0x8E, 0x79, 0x3D, 0x69, 0xD8, 0x47, 0x7D, 0xE4 };
+    static const u8 gpt_linux[16] = {0xAF, 0x3D, 0xC6, 0x0F, 0x83, 0x84, 0x72, 0x47,
+                                     0x8E, 0x79, 0x3D, 0x69, 0xD8, 0x47, 0x7D, 0xE4};
     u32 cand[128];
     int n = 0;
     if (ext_at(d, buf, 0)) {
         *start = 0;
         return true;
     }
-    if (!raw_io(d, buf, 0, 1, false) || buf[510] != 0x55 || buf[511] != 0xAA)
-        return false;
+    if (!raw_io(d, buf, 0, 1, false) || buf[510] != 0x55 || buf[511] != 0xAA) return false;
     if (buf[0x1C2] == 0xEE) {
-        if (!raw_io(d, buf, 1, 1, false) || memcmp(buf, "EFI PART", 8))
-            return false;
+        if (!raw_io(d, buf, 1, 1, false) || memcmp(buf, "EFI PART", 8)) return false;
         u32 table = rd32le(buf + 72), count = rd32le(buf + 80);
         for (u32 i = 0; i < count && i < 128; i++) {
-            if (i % 4 == 0 && !raw_io(d, buf, table + i / 4, 1, false))
-                break;
+            if (i % 4 == 0 && !raw_io(d, buf, table + i / 4, 1, false)) break;
             const u8 *e = buf + i % 4 * 128;
-            if (!memcmp(e, gpt_linux, 16))
-                cand[n++] = rd32le(e + 32);
+            if (!memcmp(e, gpt_linux, 16)) cand[n++] = rd32le(e + 32);
         }
     } else {
         for (int i = 0; i < 4; i++)
-            if (buf[0x1C2 + i * 16] == 0x83)
-                cand[n++] = rd32le(buf + 0x1C6 + i * 16);
+            if (buf[0x1C2 + i * 16] == 0x83) cand[n++] = rd32le(buf + 0x1C6 + i * 16);
     }
     for (int i = 0; i < n; i++)
         if (cand[i] && ext_at(d, buf, cand[i])) {
@@ -138,8 +128,7 @@ static bool find_ext(RawDisc *d, u8 *buf, u32 *start)
 /* Like blkid: ext4 if it uses anything ext3 can't read, ext3 if it has a journal. */
 static int ext_version(const u8 *sb)
 {
-    if ((rd32le(sb + 0x60) & ~0x16u) || (rd32le(sb + 0x64) & ~0x7u))
-        return 4;
+    if ((rd32le(sb + 0x60) & ~0x16u) || (rd32le(sb + 0x64) & ~0x7u)) return 4;
     return rd32le(sb + 0x5C) & 0x4 ? 3 : 2;
 }
 
@@ -147,42 +136,32 @@ static int ext_version(const u8 *sb)
  * and where it starts. */
 static int volume_type(RawDisc *d, u8 *buf, u32 *at)
 {
-    static const u8 gpt_basic_data[16] = { 0xA2, 0xA0, 0xD0, 0xEB, 0xE5, 0xB9, 0x33, 0x44,
-                                           0x87, 0xC0, 0x68, 0xB6, 0xB7, 0x26, 0x99, 0xC7 };
+    static const u8 gpt_basic_data[16] = {0xA2, 0xA0, 0xD0, 0xEB, 0xE5, 0xB9, 0x33, 0x44,
+                                          0x87, 0xC0, 0x68, 0xB6, 0xB7, 0x26, 0x99, 0xC7};
     u32 start[128];
     int n = 0;
     *at = 0;
-    if (!raw_io(d, buf, 0, 1, false))
-        return VOL_NONE;
-    if (!memcmp(buf + 3, "EXFAT   ", 8))
-        return VOL_EXFAT;
-    if (is_fat_vbr(buf))
-        return VOL_FAT;
-    if (buf[510] != 0x55 || buf[511] != 0xAA)
-        return VOL_NONE;
+    if (!raw_io(d, buf, 0, 1, false)) return VOL_NONE;
+    if (!memcmp(buf + 3, "EXFAT   ", 8)) return VOL_EXFAT;
+    if (is_fat_vbr(buf)) return VOL_FAT;
+    if (buf[510] != 0x55 || buf[511] != 0xAA) return VOL_NONE;
     if (buf[0x1C2] == 0xEE) {
-        if (!raw_io(d, buf, 1, 1, false) || memcmp(buf, "EFI PART", 8))
-            return VOL_NONE;
+        if (!raw_io(d, buf, 1, 1, false) || memcmp(buf, "EFI PART", 8)) return VOL_NONE;
         u32 table = rd32le(buf + 72), count = rd32le(buf + 80);
         for (u32 i = 0; i < count && i < 128; i++) {
-            if (i % 4 == 0 && !raw_io(d, buf, table + i / 4, 1, false))
-                break;
+            if (i % 4 == 0 && !raw_io(d, buf, table + i / 4, 1, false)) break;
             const u8 *e = buf + i % 4 * 128;
-            if (!memcmp(e, gpt_basic_data, 16))
-                start[n++] = rd32le(e + 32);
+            if (!memcmp(e, gpt_basic_data, 16)) start[n++] = rd32le(e + 32);
         }
     } else {
         for (int i = 0; i < 4; i++)
             start[n++] = rd32le(buf + 0x1C6 + i * 16);
     }
     for (int i = 0; i < n; i++) {
-        if (!start[i] || !raw_io(d, buf, start[i], 1, false))
-            continue;
+        if (!start[i] || !raw_io(d, buf, start[i], 1, false)) continue;
         *at = start[i];
-        if (!memcmp(buf + 3, "EXFAT   ", 8))
-            return VOL_EXFAT;
-        if (is_fat_vbr(buf))
-            return VOL_FAT;
+        if (!memcmp(buf + 3, "EXFAT   ", 8)) return VOL_EXFAT;
+        if (is_fat_vbr(buf)) return VOL_FAT;
     }
     *at = 0;
     return VOL_NONE;
@@ -191,8 +170,7 @@ static int volume_type(RawDisc *d, u8 *buf, u32 *at)
 static RawDisc *open_raw_dev(FSAClientHandle client, const char *dev)
 {
     RawDisc *d = calloc(1, sizeof(*d));
-    if (!d)
-        return NULL;
+    if (!d) return NULL;
     d->bounce = memalign(DMA_ALIGN, MAX_IO * SECTOR);
     if (!d->bounce || sdlock_raw_open(client, dev, &d->handle) < 0) {
         free(d->bounce);
@@ -217,8 +195,7 @@ int usbfat_mount(FSAClientHandle client, int slot, const char *name)
 int usbfat_mount_dev(FSAClientHandle client, const char *dev, const char *name, bool allow_fat)
 {
     RawDisc *d = open_raw_dev(client, dev);
-    if (!d)
-        return USBFAT_NONE;
+    if (!d) return USBFAT_NONE;
     /* FatFs mounts lazily and would accept anything, so only drives with a FAT or exFAT volume go on. */
     u32 start = 0, vbr;
     int type = volume_type(d, d->bounce, &vbr), ext = 0;
@@ -231,11 +208,9 @@ int usbfat_mount_dev(FSAClientHandle client, const char *dev, const char *name, 
         return USBFAT_NONE;
     }
     static bool ext_registered;
-    if (type == VOL_EXT && !ext_registered)
-        ext_registered = dvmRegisterFsDriver(&g_ext2FsDriver);
+    if (type == VOL_EXT && !ext_registered) ext_registered = dvmRegisterFsDriver(&g_ext2FsDriver);
     /* ext is read-only: the disc refuses writes, and the driver mounts without journal replay. */
-    if (type == VOL_EXT)
-        d->base.features &= ~FEATURE_MEDIUM_CANWRITE;
+    if (type == VOL_EXT) d->base.features &= ~FEATURE_MEDIUM_CANWRITE;
     /* An ext volume's first sector may be blank; its superblock holds the UUID. */
     rawguard_arm(&d->guard, client, d->handle, type == VOL_EXT ? start + 2 : vbr, d->bounce);
 
@@ -270,38 +245,30 @@ static RawDisc *open_raw(FSAClientHandle client, int slot)
 
 static int part_kind(RawDisc *d, u8 *buf, u32 start)
 {
-    if (!start || !raw_io(d, buf, start, 1, false))
-        return -1;
-    if (!memcmp(buf + 3, "NTFS    ", 8))
-        return PART_NTFS;
-    if (!memcmp(buf + 3, "EXFAT   ", 8))
-        return PART_EXFAT;
-    if (is_fat_vbr(buf))
-        return PART_FAT;
+    if (!start || !raw_io(d, buf, start, 1, false)) return -1;
+    if (!memcmp(buf + 3, "NTFS    ", 8)) return PART_NTFS;
+    if (!memcmp(buf + 3, "EXFAT   ", 8)) return PART_EXFAT;
+    if (is_fat_vbr(buf)) return PART_FAT;
     return -1;
 }
 
 int usbfat_list_parts(FSAClientHandle client, int slot, usbfat_part *out, int max)
 {
-    static const u8 gpt_basic_data[16] = { 0xA2, 0xA0, 0xD0, 0xEB, 0xE5, 0xB9, 0x33, 0x44,
-                                           0x87, 0xC0, 0x68, 0xB6, 0xB7, 0x26, 0x99, 0xC7 };
+    static const u8 gpt_basic_data[16] = {0xA2, 0xA0, 0xD0, 0xEB, 0xE5, 0xB9, 0x33, 0x44,
+                                          0x87, 0xC0, 0x68, 0xB6, 0xB7, 0x26, 0x99, 0xC7};
     RawDisc *d = open_raw(client, slot);
     u8 *buf = memalign(DMA_ALIGN, SECTOR), *tab = memalign(DMA_ALIGN, SECTOR);
     int n = 0;
-    if (!d || !buf || !tab || !raw_io(d, tab, 0, 1, false) || tab[510] != 0x55 || tab[511] != 0xAA)
-        goto done;
+    if (!d || !buf || !tab || !raw_io(d, tab, 0, 1, false) || tab[510] != 0x55 || tab[511] != 0xAA) goto done;
     if (is_fat_vbr(tab) || !memcmp(tab + 3, "NTFS    ", 8) || !memcmp(tab + 3, "EXFAT   ", 8))
-        goto done;                                   /* no partition table: a single volume */
+        goto done; /* no partition table: a single volume */
     if (tab[0x1C2] == 0xEE) {
-        if (!raw_io(d, buf, 1, 1, false) || memcmp(buf, "EFI PART", 8))
-            goto done;
+        if (!raw_io(d, buf, 1, 1, false) || memcmp(buf, "EFI PART", 8)) goto done;
         u32 table = rd32le(buf + 72), count = rd32le(buf + 80);
         for (u32 i = 0; i < count && i < 128 && n < max; i++) {
-            if (i % 4 == 0 && !raw_io(d, tab, table + i / 4, 1, false))
-                break;
+            if (i % 4 == 0 && !raw_io(d, tab, table + i / 4, 1, false)) break;
             const u8 *e = tab + i % 4 * 128;
-            if (memcmp(e, gpt_basic_data, 16))
-                continue;
+            if (memcmp(e, gpt_basic_data, 16)) continue;
             u32 start = rd32le(e + 32);
             int kind = part_kind(d, buf, start);
             if (kind >= 0) {
@@ -312,8 +279,7 @@ int usbfat_list_parts(FSAClientHandle client, int slot, usbfat_part *out, int ma
     } else {
         for (int i = 0; i < 4 && n < max; i++) {
             u8 type = tab[0x1BE + i * 16 + 4];
-            if (!type || type == 0x05 || type == 0x0F || type == 0x85)
-                continue;
+            if (!type || type == 0x05 || type == 0x0F || type == 0x85) continue;
             u32 start = rd32le(tab + 0x1C6 + i * 16);
             int kind = part_kind(d, buf, start);
             if (kind >= 0) {
@@ -325,16 +291,14 @@ int usbfat_list_parts(FSAClientHandle client, int slot, usbfat_part *out, int ma
 done:
     free(buf);
     free(tab);
-    if (d)
-        raw_destroy(&d->base);
+    if (d) raw_destroy(&d->base);
     return n;
 }
 
 bool usbfat_mount_part(FSAClientHandle client, int slot, u32 start, const char *name)
 {
     RawDisc *d = open_raw(client, slot);
-    if (!d)
-        return false;
+    if (!d) return false;
     rawguard_arm(&d->guard, client, d->handle, start, d->bounce);
     DvmDisc *disc = dvmDiscCacheCreate(&d->base, 8, 64);
     if (!dvmMountVolume(name, disc, start, "vfat")) {

@@ -22,13 +22,23 @@
 #include "wmodel.h"
 #include "../wiiufmt.h"
 
-#define MAX_TEX_SIDE 256                    /* textures are kept at most this size (sampling is nearest) */
+#define MAX_TEX_SIDE 256 /* textures are kept at most this size (sampling is nearest) */
 
-static uint32_t b32(const uint8_t *p) { return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]; }
-static uint16_t b16(const uint8_t *p) { return (uint16_t)(p[0] << 8 | p[1]); }
+static uint32_t b32(const uint8_t *p)
+{
+    return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3];
+}
+static uint16_t b16(const uint8_t *p)
+{
+    return (uint16_t)(p[0] << 8 | p[1]);
+}
 static float bf(const uint8_t *p)
 {
-    union { uint32_t u; float f; } c = { b32(p) };
+    union
+    {
+        uint32_t u;
+        float f;
+    } c = {b32(p)};
     return isfinite(c.f) ? c.f : 0;
 }
 
@@ -77,27 +87,93 @@ static bool attr(const uint8_t *p, uint32_t avail, uint32_t fmt, float o[4])
     o[3] = 1;
     int k;
     switch (fmt) {
-    case 0x000: if (avail < 1) return false; o[0] = p[0] / 255.0f; return true;
-    case 0x100: case 0x800: if (avail < 1) return false; o[0] = p[0]; return true;
-    case 0x004: case 0x005: if (avail < 2) return false; o[0] = p[0] / 255.0f; o[1] = p[1] / 255.0f; return true;
-    case 0x104: case 0x804: if (avail < 2) return false; o[0] = p[0]; o[1] = p[1]; return true;
-    case 0x204: case 0x205: if (avail < 2) return false; o[0] = (int8_t)p[0] / 127.0f; o[1] = (int8_t)p[1] / 127.0f; return true;
-    case 0x007: case 0x008:
-        if (avail < 4) return false; o[0] = b16(p) / 65535.0f; o[1] = b16(p + 2) / 65535.0f; return true;
-    case 0x207: case 0x208:
-        if (avail < 4) return false; o[0] = (int16_t)b16(p) / 32767.0f; o[1] = (int16_t)b16(p + 2) / 32767.0f; return true;
-    case 0x107: case 0x807: if (avail < 4) return false; o[0] = b16(p); o[1] = b16(p + 2); return true;
-    case 0x307: case 0xA07: if (avail < 4) return false; o[0] = (int16_t)b16(p); o[1] = (int16_t)b16(p + 2); return true;
-    case 0x809: if (avail < 4) return false; o[0] = half(b16(p)); o[1] = half(b16(p + 2)); return true;
-    case 0x806: if (avail < 4) return false; o[0] = bf(p); return true;
-    case 0x00A: if (avail < 4) return false; for (k = 0; k < 4; k++) o[k] = p[k] / 255.0f; return true;
-    case 0x10A: case 0x80A: if (avail < 4) return false; for (k = 0; k < 4; k++) o[k] = p[k]; return true;
-    case 0x20A: if (avail < 4) return false; for (k = 0; k < 4; k++) o[k] = (int8_t)p[k] / 127.0f; return true;
-    case 0x30A: case 0xA0A: if (avail < 4) return false; for (k = 0; k < 4; k++) o[k] = (int8_t)p[k]; return true;
+    case 0x000:
+        if (avail < 1) return false;
+        o[0] = p[0] / 255.0f;
+        return true;
+    case 0x100:
+    case 0x800:
+        if (avail < 1) return false;
+        o[0] = p[0];
+        return true;
+    case 0x004:
+    case 0x005:
+        if (avail < 2) return false;
+        o[0] = p[0] / 255.0f;
+        o[1] = p[1] / 255.0f;
+        return true;
+    case 0x104:
+    case 0x804:
+        if (avail < 2) return false;
+        o[0] = p[0];
+        o[1] = p[1];
+        return true;
+    case 0x204:
+    case 0x205:
+        if (avail < 2) return false;
+        o[0] = (int8_t)p[0] / 127.0f;
+        o[1] = (int8_t)p[1] / 127.0f;
+        return true;
+    case 0x007:
+    case 0x008:
+        if (avail < 4) return false;
+        o[0] = b16(p) / 65535.0f;
+        o[1] = b16(p + 2) / 65535.0f;
+        return true;
+    case 0x207:
+    case 0x208:
+        if (avail < 4) return false;
+        o[0] = (int16_t)b16(p) / 32767.0f;
+        o[1] = (int16_t)b16(p + 2) / 32767.0f;
+        return true;
+    case 0x107:
+    case 0x807:
+        if (avail < 4) return false;
+        o[0] = b16(p);
+        o[1] = b16(p + 2);
+        return true;
+    case 0x307:
+    case 0xA07:
+        if (avail < 4) return false;
+        o[0] = (int16_t)b16(p);
+        o[1] = (int16_t)b16(p + 2);
+        return true;
+    case 0x809:
+        if (avail < 4) return false;
+        o[0] = half(b16(p));
+        o[1] = half(b16(p + 2));
+        return true;
+    case 0x806:
+        if (avail < 4) return false;
+        o[0] = bf(p);
+        return true;
+    case 0x00A:
+        if (avail < 4) return false;
+        for (k = 0; k < 4; k++)
+            o[k] = p[k] / 255.0f;
+        return true;
+    case 0x10A:
+    case 0x80A:
+        if (avail < 4) return false;
+        for (k = 0; k < 4; k++)
+            o[k] = p[k];
+        return true;
+    case 0x20A:
+        if (avail < 4) return false;
+        for (k = 0; k < 4; k++)
+            o[k] = (int8_t)p[k] / 127.0f;
+        return true;
+    case 0x30A:
+    case 0xA0A:
+        if (avail < 4) return false;
+        for (k = 0; k < 4; k++)
+            o[k] = (int8_t)p[k];
+        return true;
     case 0x00B: {
         if (avail < 4) return false;
         uint32_t v = b32(p);
-        for (k = 0; k < 3; k++) o[k] = (v >> (k * 10) & 0x3FF) / 1023.0f;
+        for (k = 0; k < 3; k++)
+            o[k] = (v >> (k * 10) & 0x3FF) / 1023.0f;
         o[3] = (v >> 30) / 3.0f;
         return true;
     }
@@ -111,13 +187,41 @@ static bool attr(const uint8_t *p, uint32_t avail, uint32_t fmt, float o[4])
         }
         return true;
     }
-    case 0x00E: if (avail < 8) return false; for (k = 0; k < 4; k++) o[k] = b16(p + k * 2) / 65535.0f; return true;
-    case 0x20E: if (avail < 8) return false; for (k = 0; k < 4; k++) o[k] = (int16_t)b16(p + k * 2) / 32767.0f; return true;
-    case 0x10E: if (avail < 8) return false; for (k = 0; k < 4; k++) o[k] = b16(p + k * 2); return true;
-    case 0x80F: if (avail < 8) return false; for (k = 0; k < 4; k++) o[k] = half(b16(p + k * 2)); return true;
-    case 0x80D: if (avail < 8) return false; o[0] = bf(p); o[1] = bf(p + 4); return true;
-    case 0x811: if (avail < 12) return false; for (k = 0; k < 3; k++) o[k] = bf(p + k * 4); return true;
-    case 0x813: if (avail < 16) return false; for (k = 0; k < 4; k++) o[k] = bf(p + k * 4); return true;
+    case 0x00E:
+        if (avail < 8) return false;
+        for (k = 0; k < 4; k++)
+            o[k] = b16(p + k * 2) / 65535.0f;
+        return true;
+    case 0x20E:
+        if (avail < 8) return false;
+        for (k = 0; k < 4; k++)
+            o[k] = (int16_t)b16(p + k * 2) / 32767.0f;
+        return true;
+    case 0x10E:
+        if (avail < 8) return false;
+        for (k = 0; k < 4; k++)
+            o[k] = b16(p + k * 2);
+        return true;
+    case 0x80F:
+        if (avail < 8) return false;
+        for (k = 0; k < 4; k++)
+            o[k] = half(b16(p + k * 2));
+        return true;
+    case 0x80D:
+        if (avail < 8) return false;
+        o[0] = bf(p);
+        o[1] = bf(p + 4);
+        return true;
+    case 0x811:
+        if (avail < 12) return false;
+        for (k = 0; k < 3; k++)
+            o[k] = bf(p + k * 4);
+        return true;
+    case 0x813:
+        if (avail < 16) return false;
+        for (k = 0; k < 4; k++)
+            o[k] = bf(p + k * 4);
+        return true;
     }
     return false;
 }
@@ -179,13 +283,15 @@ static void m_mul(const mtx_t a, const mtx_t b, mtx_t o)
 static void m_point(const mtx_t m, const float v[3], float o[3])
 {
     float x = v[0], y = v[1], z = v[2];
-    for (int i = 0; i < 3; i++) o[i] = m[i * 4] * x + m[i * 4 + 1] * y + m[i * 4 + 2] * z + m[i * 4 + 3];
+    for (int i = 0; i < 3; i++)
+        o[i] = m[i * 4] * x + m[i * 4 + 1] * y + m[i * 4 + 2] * z + m[i * 4 + 3];
 }
 
 static void m_dir(const mtx_t m, const float v[3], float o[3])
 {
     float x = v[0], y = v[1], z = v[2];
-    for (int i = 0; i < 3; i++) o[i] = m[i * 4] * x + m[i * 4 + 1] * y + m[i * 4 + 2] * z;
+    for (int i = 0; i < 3; i++)
+        o[i] = m[i * 4] * x + m[i * 4 + 1] * y + m[i * 4 + 2] * z;
 }
 
 /* scale, rotation (Euler XYZ, or the quaternion x y z w), translation */
@@ -195,20 +301,41 @@ static void m_srt(mtx_t m, const float s[3], const float r[4], bool euler, const
     if (euler) {
         float cx = cosf(r[0]), sx = sinf(r[0]), cy = cosf(r[1]), sy = sinf(r[1]), cz = cosf(r[2]), sz = sinf(r[2]);
         /* Rz * Ry * Rx */
-        xx = cy * cz; xy = sx * sy * cz - cx * sz; xz = cx * sy * cz + sx * sz;
-        yx = cy * sz; yy = sx * sy * sz + cx * cz; yz = cx * sy * sz - sx * cz;
-        zx = -sy;     zy = sx * cy;                zz = cx * cy;
+        xx = cy * cz;
+        xy = sx * sy * cz - cx * sz;
+        xz = cx * sy * cz + sx * sz;
+        yx = cy * sz;
+        yy = sx * sy * sz + cx * cz;
+        yz = cx * sy * sz - sx * cz;
+        zx = -sy;
+        zy = sx * cy;
+        zz = cx * cy;
     } else {
         float x = r[0], y = r[1], z = r[2], w = r[3], l = sqrtf(x * x + y * y + z * z + w * w);
         if (l < 1e-6f) x = y = z = 0, w = 1, l = 1;
         x /= l, y /= l, z /= l, w /= l;
-        xx = 1 - 2 * (y * y + z * z); xy = 2 * (x * y - z * w);     xz = 2 * (x * z + y * w);
-        yx = 2 * (x * y + z * w);     yy = 1 - 2 * (x * x + z * z); yz = 2 * (y * z - x * w);
-        zx = 2 * (x * z - y * w);     zy = 2 * (y * z + x * w);     zz = 1 - 2 * (x * x + y * y);
+        xx = 1 - 2 * (y * y + z * z);
+        xy = 2 * (x * y - z * w);
+        xz = 2 * (x * z + y * w);
+        yx = 2 * (x * y + z * w);
+        yy = 1 - 2 * (x * x + z * z);
+        yz = 2 * (y * z - x * w);
+        zx = 2 * (x * z - y * w);
+        zy = 2 * (y * z + x * w);
+        zz = 1 - 2 * (x * x + y * y);
     }
-    m[0] = xx * s[0]; m[1] = xy * s[1]; m[2] = xz * s[2]; m[3] = t[0];
-    m[4] = yx * s[0]; m[5] = yy * s[1]; m[6] = yz * s[2]; m[7] = t[1];
-    m[8] = zx * s[0]; m[9] = zy * s[1]; m[10] = zz * s[2]; m[11] = t[2];
+    m[0] = xx * s[0];
+    m[1] = xy * s[1];
+    m[2] = xz * s[2];
+    m[3] = t[0];
+    m[4] = yx * s[0];
+    m[5] = yy * s[1];
+    m[6] = yz * s[2];
+    m[7] = t[1];
+    m[8] = zx * s[0];
+    m[9] = zy * s[1];
+    m[10] = zz * s[2];
+    m[11] = t[2];
 }
 
 /* ---------------------------------------------------------------- the model */
@@ -221,12 +348,12 @@ typedef struct {
     char name[64];
     uint8_t *rgba;
     int w, h;
-    bool alpha;                             /* has see-through texels (alpha tested) */
+    bool alpha; /* has see-through texels (alpha tested) */
 } tex_t;
 
 typedef struct {
-    uint32_t first, count;                  /* triangles in tri[] */
-    int tex;                                /* texture, or -1 */
+    uint32_t first, count; /* triangles in tri[] */
+    int tex;               /* texture, or -1 */
 } part_t;
 
 /* How a vertex follows the skeleton: mode 1 = the vertex is in the space of its bone (one bone: bi[0]), mode 2
@@ -242,24 +369,24 @@ typedef struct {
 typedef struct {
     char name[64];
     int parent;
-    float s[3], r[4], t[3];                 /* the bind pose, local */
+    float s[3], r[4], t[3]; /* the bind pose, local */
     bool euler;
-    mtx_t bind, inv;                        /* model-space matrix and its inverse */
+    mtx_t bind, inv; /* model-space matrix and its inverse */
 } bone_t;
 
 /* an FSKA curve: keys at frames[], each with `elems` coefficients (cubic 4, linear 2, other 1) */
 typedef struct {
     float *fr, *key;
-    int n, elems, type;                     /* type: 0 cubic, 1 linear, 2 baked, 4 / 5 / 6 integer steps */
-    bool raw;                               /* keys are 32-bit patterns (integer curves) */
+    int n, elems, type; /* type: 0 cubic, 1 linear, 2 baked, 4 / 5 / 6 integer steps */
+    bool raw;           /* keys are 32-bit patterns (integer curves) */
     float scale, offset;
 } acurve_t;
 
 typedef struct {
     int bone;
-    bool has[3];                            /* the base values present for scale, rotation, translation */
+    bool has[3]; /* the base values present for scale, rotation, translation */
     float base[3][4];
-    int curve[3][4];                        /* acurve_t index per component, or -1 */
+    int curve[3][4]; /* acurve_t index per component, or -1 */
 } atrack_t;
 
 typedef struct {
@@ -274,14 +401,14 @@ typedef struct {
 
 struct wmodel {
     vtx_t *v;
-    skin_t *sk;                             /* one per vertex */
+    skin_t *sk; /* one per vertex */
     uint32_t nv, cv, csk;
     bone_t *bone;
     int nbone;
     anim_t *anim;
     int nanim;
-    mtx_t *cur;                             /* scratch: the posed bones */
-    uint32_t *tri;                          /* 3 vertex indices each */
+    mtx_t *cur;    /* scratch: the posed bones */
+    uint32_t *tri; /* 3 vertex indices each */
     uint32_t ntri, ctri;
     part_t *part;
     int npart;
@@ -296,7 +423,8 @@ static bool grow(void **p, uint32_t *cap, uint32_t need, size_t sz)
 {
     if (need <= *cap) return true;
     uint32_t c = *cap ? *cap : 1024;
-    while (c < need) c *= 2;
+    while (c < need)
+        c *= 2;
     void *q = realloc(*p, (size_t)c * sz);
     if (!q) return false;
     *p = q;
@@ -307,7 +435,7 @@ static bool grow(void **p, uint32_t *cap, uint32_t need, size_t sz)
 int wmodel_count(const uint8_t *b, uint32_t n)
 {
     if (n < 0x60 || memcmp(b, "FRES", 4) || b16(b + 8) != 0xFEFF || (b[4] != 3 && b[4] != 4)) return 0;
-    buf_t d = { b, n };
+    buf_t d = {b, n};
     int c = 0, nm = b16(b + 0x50);
     uint32_t grp = rel(&d, 0x20);
     for (int i = 0; i < nm; i++) {
@@ -349,7 +477,8 @@ static bool take_tex(void *ctx, wtex_t *t, const char *label)
     uint8_t *full = malloc((size_t)t->w * t->h * 4);
     if (full && wtex_decode(t, full)) {
         int step = 1;
-        while (t->w / step > MAX_TEX_SIDE || t->h / step > MAX_TEX_SIDE) step *= 2;
+        while (t->w / step > MAX_TEX_SIDE || t->h / step > MAX_TEX_SIDE)
+            step *= 2;
         int w = t->w / step, h = t->h / step;
         if (w < 1) w = 1;
         if (h < 1) h = 1;
@@ -361,8 +490,10 @@ static bool take_tex(void *ctx, wtex_t *t, const char *label)
                 for (int xx = 0; xx < w; xx++) {
                     const uint8_t *s = full + ((size_t)y * step * t->w + (size_t)xx * step) * 4;
                     memcpy(small + ((size_t)y * w + xx) * 4, s, 4);
-                    if (s[3] < 128) clear++;
-                    else solid++;
+                    if (s[3] < 128)
+                        clear++;
+                    else
+                        solid++;
                 }
             x->rgba = small;
             x->w = w;
@@ -382,7 +513,11 @@ static bool take_tex(void *ctx, wtex_t *t, const char *label)
 /* the 32 bits as a float, without bf()'s clean-up (integer curves keep bit patterns here) */
 static float rawf(const uint8_t *p)
 {
-    union { uint32_t u; float f; } c = { b32(p) };
+    union
+    {
+        uint32_t u;
+        float f;
+    } c = {b32(p)};
     return c.f;
 }
 
@@ -394,7 +529,8 @@ static void curve_free(acurve_t *c)
 
 static void anim_free(anim_t *a)
 {
-    for (int i = 0; i < a->nc; i++) curve_free(&a->c[i]);
+    for (int i = 0; i < a->nc; i++)
+        curve_free(&a->c[i]);
     free(a->c);
     free(a->tr);
 }
@@ -440,14 +576,22 @@ static bool curve_read(const buf_t *d, uint32_t c, bool newl, acurve_t *o)
 static int32_t curve_int(const acurve_t *c, float stored)
 {
     if (!c->raw) return (int32_t)stored;
-    union { float f; uint32_t u; } k = { stored };
+    union
+    {
+        float f;
+        uint32_t u;
+    } k = {stored};
     return (int32_t)k.u;
 }
 
 static float curve_value(const acurve_t *c, float stored)
 {
     if (c->raw) {
-        union { float f; uint32_t u; } o = { c->offset };
+        union
+        {
+            float f;
+            uint32_t u;
+        } o = {c->offset};
         return (float)(curve_int(c, stored) + (int32_t)o.u);
     }
     return stored * c->scale + c->offset;
@@ -459,16 +603,17 @@ static float curve_eval(const acurve_t *c, float t)
     if (t <= c->fr[0]) return curve_value(c, c->key[0]);
     if (t >= c->fr[hi]) return curve_value(c, c->key[hi * e]);
     int i = 0;
-    while (i < hi && t >= c->fr[i + 1]) i++;
+    while (i < hi && t >= c->fr[i + 1])
+        i++;
     float f0 = c->fr[i], dt = c->fr[i + 1] - f0;
     const float *k = c->key + i * e;
     if (dt <= 0) return curve_value(c, k[0]);
     switch (c->type) {
-    case 0: {                               /* cubic: c0 + c1 u + c2 u^2 + c3 u^3 over the segment */
+    case 0: { /* cubic: c0 + c1 u + c2 u^2 + c3 u^3 over the segment */
         float u = (t - f0) / dt;
         return k[0] * c->scale + c->offset + u * (k[1] * c->scale + u * (k[2] * c->scale + u * k[3] * c->scale));
     }
-    case 1:                                 /* linear */
+    case 1: /* linear */
         return k[0] * c->scale + c->offset + k[1] * c->scale * (t - f0);
     default:
         return curve_value(c, k[0]);
@@ -522,9 +667,15 @@ static void fska_load(wmodel_t *m, const buf_t *d, uint32_t fs, uint32_t ver, co
         uint32_t bo = rel(d, ba + 0x14);
         if (bo && (uint64_t)bo + 0x28 <= d->n) {
             tr->has[0] = bflags & 0x08, tr->has[1] = bflags & 0x10, tr->has[2] = bflags & 0x20;
-            if (tr->has[0]) for (int e = 0; e < 3; e++) tr->base[0][e] = bf(d->b + bo + e * 4);
-            if (tr->has[1]) for (int e = 0; e < 4; e++) tr->base[1][e] = bf(d->b + bo + 12 + e * 4);
-            if (tr->has[2]) for (int e = 0; e < 3; e++) tr->base[2][e] = bf(d->b + bo + 28 + e * 4);
+            if (tr->has[0])
+                for (int e = 0; e < 3; e++)
+                    tr->base[0][e] = bf(d->b + bo + e * 4);
+            if (tr->has[1])
+                for (int e = 0; e < 4; e++)
+                    tr->base[1][e] = bf(d->b + bo + 12 + e * 4);
+            if (tr->has[2])
+                for (int e = 0; e < 3; e++)
+                    tr->base[2][e] = bf(d->b + bo + 28 + e * 4);
         }
         int any = 0;
         for (unsigned k = 0; k < ncurve && k < 9; k++) {
@@ -532,9 +683,12 @@ static void fska_load(wmodel_t *m, const buf_t *d, uint32_t fs, uint32_t ver, co
             if (!curve_read(d, cb + k * crec, newl, c)) continue;
             uint32_t tg = b32(d->b + cb + k * crec + 4) & 0xFFFFFFFCu;
             int g = -1, e = 0;
-            if (tg >= 0x04 && tg <= 0x0C) g = 0, e = (tg - 4) / 4;              /* scale */
-            else if (tg >= 0x10 && tg <= 0x18) g = 2, e = (tg - 0x10) / 4;      /* translation */
-            else if (tg >= 0x20 && tg <= 0x2C) g = 1, e = (tg - 0x20) / 4;      /* rotation */
+            if (tg >= 0x04 && tg <= 0x0C)
+                g = 0, e = (tg - 4) / 4; /* scale */
+            else if (tg >= 0x10 && tg <= 0x18)
+                g = 2, e = (tg - 0x10) / 4; /* translation */
+            else if (tg >= 0x20 && tg <= 0x2C)
+                g = 1, e = (tg - 0x20) / 4; /* rotation */
             if (g < 0) {
                 curve_free(c);
                 continue;
@@ -574,19 +728,29 @@ static bool m_inv(const mtx_t a, mtx_t o)
     float det = a[0] * c0 + a[1] * c1 + a[2] * c2;
     if (fabsf(det) < 1e-12f) return false;
     float id = 1.0f / det;
-    float r[9] = { c0 * id, (a[2] * a[9] - a[1] * a[10]) * id, (a[1] * a[6] - a[2] * a[5]) * id,
-                   c1 * id, (a[0] * a[10] - a[2] * a[8]) * id, (a[2] * a[4] - a[0] * a[6]) * id,
-                   c2 * id, (a[1] * a[8] - a[0] * a[9]) * id,  (a[0] * a[5] - a[1] * a[4]) * id };
+    float r[9] = {c0 * id, (a[2] * a[9] - a[1] * a[10]) * id, (a[1] * a[6] - a[2] * a[5]) * id,
+                  c1 * id, (a[0] * a[10] - a[2] * a[8]) * id, (a[2] * a[4] - a[0] * a[6]) * id,
+                  c2 * id, (a[1] * a[8] - a[0] * a[9]) * id,  (a[0] * a[5] - a[1] * a[4]) * id};
     for (int i = 0; i < 3; i++) {
-        for (int j = 0; j < 3; j++) o[i * 4 + j] = r[i * 3 + j];
+        for (int j = 0; j < 3; j++)
+            o[i * 4 + j] = r[i * 3 + j];
         o[i * 4 + 3] = -(o[i * 4] * a[3] + o[i * 4 + 1] * a[7] + o[i * 4 + 2] * a[11]);
     }
     return true;
 }
 
-int wmodel_anim_count(const wmodel_t *m) { return m->nanim; }
-const char *wmodel_anim_name(const wmodel_t *m, int i) { return i >= 0 && i < m->nanim ? m->anim[i].name : ""; }
-int wmodel_anim_frames(const wmodel_t *m, int i) { return i >= 0 && i < m->nanim ? m->anim[i].frames : 0; }
+int wmodel_anim_count(const wmodel_t *m)
+{
+    return m->nanim;
+}
+const char *wmodel_anim_name(const wmodel_t *m, int i)
+{
+    return i >= 0 && i < m->nanim ? m->anim[i].name : "";
+}
+int wmodel_anim_frames(const wmodel_t *m, int i)
+{
+    return i >= 0 && i < m->nanim ? m->anim[i].frames : 0;
+}
 
 /* Poses the model: anim < 0 is the bind pose, otherwise the animation at `frame` (looped). */
 void wmodel_pose(wmodel_t *m, int anim, float frame)
@@ -597,15 +761,19 @@ void wmodel_pose(wmodel_t *m, int anim, float frame)
         if (an->frames > 1) {
             frame = fmodf(frame, (float)(an->frames - 1));
             if (frame < 0) frame += an->frames - 1;
-        } else frame = 0;
+        } else
+            frame = 0;
     }
     int *track = NULL;
     if (an) {
         track = malloc(m->nbone * sizeof(int));
-        if (!track) an = NULL;
+        if (!track)
+            an = NULL;
         else {
-            for (int i = 0; i < m->nbone; i++) track[i] = -1;
-            for (int i = 0; i < an->ntr; i++) track[an->tr[i].bone] = i;
+            for (int i = 0; i < m->nbone; i++)
+                track[i] = -1;
+            for (int i = 0; i < an->ntr; i++)
+                track[an->tr[i].bone] = i;
         }
     }
     for (int i = 0; i < m->nbone; i++) {
@@ -615,30 +783,35 @@ void wmodel_pose(wmodel_t *m, int anim, float frame)
         bool euler = b->euler;
         if (an && track[i] >= 0) {
             const atrack_t *tr = &an->tr[track[i]];
-            float *dst[3] = { s, r, t };
+            float *dst[3] = {s, r, t};
             euler = an->euler;
             for (int g = 0; g < 3; g++) {
                 int ne = g == 1 ? 4 : 3;
                 if (g == 1 && !tr->has[1] && tr->curve[1][0] < 0 && tr->curve[1][1] < 0 && tr->curve[1][2] < 0 &&
                     tr->curve[1][3] < 0)
-                    euler = b->euler;       /* not animated: the bone's own rotation */
+                    euler = b->euler; /* not animated: the bone's own rotation */
                 for (int e = 0; e < ne; e++) {
-                    if (tr->curve[g][e] >= 0) dst[g][e] = curve_eval(&an->c[tr->curve[g][e]], frame);
-                    else if (tr->has[g]) dst[g][e] = tr->base[g][e];
+                    if (tr->curve[g][e] >= 0)
+                        dst[g][e] = curve_eval(&an->c[tr->curve[g][e]], frame);
+                    else if (tr->has[g])
+                        dst[g][e] = tr->base[g][e];
                 }
             }
         }
         mtx_t local;
         m_srt(local, s, r, euler, t);
-        if (b->parent >= 0 && b->parent < i) m_mul(m->cur[b->parent], local, m->cur[i]);
-        else memcpy(m->cur[i], local, sizeof(mtx_t));
+        if (b->parent >= 0 && b->parent < i)
+            m_mul(m->cur[b->parent], local, m->cur[i]);
+        else
+            memcpy(m->cur[i], local, sizeof(mtx_t));
     }
     free(track);
 
     /* smooth skinning's matrices: posed bone * inverse bind */
     mtx_t *sm = malloc(m->nbone * sizeof(mtx_t));
     if (sm)
-        for (int i = 0; i < m->nbone; i++) m_mul(m->cur[i], m->bone[i].inv, sm[i]);
+        for (int i = 0; i < m->nbone; i++)
+            m_mul(m->cur[i], m->bone[i].inv, sm[i]);
     for (uint32_t i = 0; i < m->nv; i++) {
         const skin_t *k = &m->sk[i];
         vtx_t *v = &m->v[i];
@@ -646,23 +819,27 @@ void wmodel_pose(wmodel_t *m, int anim, float frame)
             m_point(m->cur[k->bi[0]], k->pos, v->pos);
             m_dir(m->cur[k->bi[0]], k->nrm, v->nrm);
         } else if (k->mode == 2 && sm) {
-            float p[3] = { 0, 0, 0 }, n[3] = { 0, 0, 0 };
+            float p[3] = {0, 0, 0}, n[3] = {0, 0, 0};
             for (int j = 0; j < k->nb; j++) {
                 if (k->bi[j] >= m->nbone || k->bw[j] <= 0) continue;
                 float q[3], u[3];
                 m_point(sm[k->bi[j]], k->pos, q);
                 m_dir(sm[k->bi[j]], k->nrm, u);
-                for (int c = 0; c < 3; c++) p[c] += q[c] * k->bw[j], n[c] += u[c] * k->bw[j];
+                for (int c = 0; c < 3; c++)
+                    p[c] += q[c] * k->bw[j], n[c] += u[c] * k->bw[j];
             }
             memcpy(v->pos, p, sizeof(p));
             memcpy(v->nrm, n, sizeof(n));
-        } else continue;
+        } else
+            continue;
         float l = sqrtf(v->nrm[0] * v->nrm[0] + v->nrm[1] * v->nrm[1] + v->nrm[2] * v->nrm[2]);
-        if (l > 1e-6f) for (int c = 0; c < 3; c++) v->nrm[c] /= l;
+        if (l > 1e-6f)
+            for (int c = 0; c < 3; c++)
+                v->nrm[c] /= l;
     }
     free(sm);
     /* the camera follows the posed model (one that travels would leave the picture) */
-    float lo[3] = { 1e30f, 1e30f, 1e30f }, hi[3] = { -1e30f, -1e30f, -1e30f };
+    float lo[3] = {1e30f, 1e30f, 1e30f}, hi[3] = {-1e30f, -1e30f, -1e30f};
     for (uint32_t i = 0; i < m->ntri * 3; i++) {
         const float *p = m->v[m->tri[i]].pos;
         for (int c = 0; c < 3; c++) {
@@ -671,18 +848,21 @@ void wmodel_pose(wmodel_t *m, int anim, float frame)
         }
     }
     if (m->ntri)
-        for (int c = 0; c < 3; c++) m->center[c] = (lo[c] + hi[c]) / 2;
+        for (int c = 0; c < 3; c++)
+            m->center[c] = (lo[c] + hi[c]) / 2;
 }
 
 void wmodel_free(wmodel_t *m)
 {
     if (!m) return;
-    for (int i = 0; i < m->nanim; i++) anim_free(&m->anim[i]);
+    for (int i = 0; i < m->nanim; i++)
+        anim_free(&m->anim[i]);
     free(m->anim);
     free(m->bone);
     free(m->cur);
     free(m->sk);
-    for (int i = 0; i < m->ntex; i++) free(m->tex[i].rgba);
+    for (int i = 0; i < m->ntex; i++)
+        free(m->tex[i].rgba);
     free(m->tex);
     free(m->v);
     free(m->tri);
@@ -692,7 +872,7 @@ void wmodel_free(wmodel_t *m)
 
 wmodel_t *wmodel_load(const uint8_t *b, uint32_t n, int idx, const char **err)
 {
-    buf_t D = { b, n }, *d = &D;
+    buf_t D = {b, n}, *d = &D;
     *err = "This BFRES has no model in it";
     uint32_t fm = wmodel_count(b, n) ? nth_model(d, idx) : 0;
     if (!fm) return NULL;
@@ -705,7 +885,7 @@ wmodel_t *wmodel_load(const uint8_t *b, uint32_t n, int idx, const char **err)
     uint32_t sk = rel(d, fm + 0x0C);
     int nbone = 0, nmtb = 0;
     mtx_t *world = NULL;
-    uint32_t mtb = 0;                       /* matrix -> bone table (u16 each) */
+    uint32_t mtb = 0; /* matrix -> bone table (u16 each) */
     if (sk && (uint64_t)sk + 0x20 <= n && !memcmp(b + sk, "FSKL", 4)) {
         nbone = b16(b + sk + 8);
         nmtb = b16(b + sk + 10) + b16(b + sk + 12);
@@ -717,15 +897,17 @@ wmodel_t *wmodel_load(const uint8_t *b, uint32_t n, int idx, const char **err)
         if (!world) nbone = 0;
         for (int i = 0; i < nbone; i++) {
             const uint8_t *e = b + arr + i * 0x40;
-            float s[3] = { bf(e + 0x14), bf(e + 0x18), bf(e + 0x1C) };
-            float r[4] = { bf(e + 0x20), bf(e + 0x24), bf(e + 0x28), bf(e + 0x2C) };
-            float t[3] = { bf(e + 0x30), bf(e + 0x34), bf(e + 0x38) };
+            float s[3] = {bf(e + 0x14), bf(e + 0x18), bf(e + 0x1C)};
+            float r[4] = {bf(e + 0x20), bf(e + 0x24), bf(e + 0x28), bf(e + 0x2C)};
+            float t[3] = {bf(e + 0x30), bf(e + 0x34), bf(e + 0x38)};
             mtx_t local;
             bool euler = (b32(e + 0x10) & 0x7000) == 0x1000;
             m_srt(local, s, r, euler, t);
             int par = (int16_t)b16(e + 6);
-            if (par >= 0 && par < i) m_mul(world[par], local, world[i]);   /* parents come first */
-            else memcpy(world[i], local, sizeof(mtx_t));
+            if (par >= 0 && par < i)
+                m_mul(world[par], local, world[i]); /* parents come first */
+            else
+                memcpy(world[i], local, sizeof(mtx_t));
             if (m->bone || (m->bone = calloc(nbone, sizeof(bone_t)))) {
                 bone_t *bn = &m->bone[i];
                 snprintf(bn->name, sizeof(bn->name), "%s", rstr(d, arr + i * 0x40));
@@ -757,14 +939,16 @@ wmodel_t *wmodel_load(const uint8_t *b, uint32_t n, int idx, const char **err)
         const char *tn = rstr(d, refs);
         if (!tn[0]) continue;
         int k;
-        for (k = 0; k < nwant && strcmp(want[k], tn); k++) {}
+        for (k = 0; k < nwant && strcmp(want[k], tn); k++) {
+        }
         if (k == nwant) snprintf(want[nwant++], 64, "%s", tn);
         mat_tex[i] = k;
     }
     m->tex = calloc(nwant ? nwant : 1, sizeof(tex_t));
     if (!m->tex) goto oom;
     m->ntex = nwant;
-    for (int i = 0; i < nwant; i++) snprintf(m->tex[i].name, sizeof(m->tex[i].name), "%s", want[i]);
+    for (int i = 0; i < nwant; i++)
+        snprintf(m->tex[i].name, sizeof(m->tex[i].name), "%s", want[i]);
 
     /* shapes */
     int nvtx = b16(b + fm + 0x20), nshp = b16(b + fm + 0x22);
@@ -814,8 +998,10 @@ wmodel_t *wmodel_load(const uint8_t *b, uint32_t n, int idx, const char **err)
             memset(v, 0, sizeof(*v));
             memset(sk, 0, sizeof(*sk));
             if (get(&P, k, a)) memcpy(v->pos, a, 12);
-            if (get(&N, k, a)) memcpy(v->nrm, a, 12);
-            else v->nrm[1] = 1;
+            if (get(&N, k, a))
+                memcpy(v->nrm, a, 12);
+            else
+                v->nrm[1] = 1;
             if (get(&U, k, a)) v->uv[0] = a[0], v->uv[1] = a[1];
             memcpy(sk->pos, v->pos, 12);
             memcpy(sk->nrm, v->nrm, 12);
@@ -829,20 +1015,23 @@ wmodel_t *wmodel_load(const uint8_t *b, uint32_t n, int idx, const char **err)
                 }
             }
             if (skin >= 2 && nbone && get(&I, k, a)) {
-                float w[4] = { 1, 0, 0, 0 }, sum = 0;
+                float w[4] = {1, 0, 0, 0}, sum = 0;
                 if (!get(&W, k, w)) w[0] = 1, w[1] = w[2] = w[3] = 0;
                 int nb = skin < 4 ? skin : 4;
                 for (int j = 0; j < nb; j++) {
                     int mi = (int)a[j], bi = -1;
-                    if (sbt && mi >= 0 && mi < (int)nsb) bi = b16(b + sbt + mi * 2);
-                    else if (!sbt && mi >= 0 && mi < nmtb) bi = b16(b + mtb + mi * 2);
+                    if (sbt && mi >= 0 && mi < (int)nsb)
+                        bi = b16(b + sbt + mi * 2);
+                    else if (!sbt && mi >= 0 && mi < nmtb)
+                        bi = b16(b + mtb + mi * 2);
                     if (bi < 0 || bi >= nbone || w[j] <= 0) continue;
                     sk->bi[sk->nb] = bi;
                     sk->bw[sk->nb++] = w[j];
                     sum += w[j];
                 }
                 if (sum > 0) {
-                    for (int j = 0; j < sk->nb; j++) sk->bw[j] /= sum;
+                    for (int j = 0; j < sk->nb; j++)
+                        sk->bw[j] /= sum;
                     sk->mode = 2;
                 }
             }
@@ -854,7 +1043,9 @@ wmodel_t *wmodel_load(const uint8_t *b, uint32_t n, int idx, const char **err)
                 memcpy(v->nrm, o, 12);
             }
             float l = sqrtf(v->nrm[0] * v->nrm[0] + v->nrm[1] * v->nrm[1] + v->nrm[2] * v->nrm[2]);
-            if (l > 1e-6f) for (int c = 0; c < 3; c++) v->nrm[c] /= l;
+            if (l > 1e-6f)
+                for (int c = 0; c < 3; c++)
+                    v->nrm[c] /= l;
         }
         m->nv += count;
 
@@ -871,7 +1062,11 @@ wmodel_t *wmodel_load(const uint8_t *b, uint32_t n, int idx, const char **err)
                                       : (ile ? (uint32_t)(p[0] | p[1] << 8) : b16(p));
                 ix[c] = x + first;
             }
-            if (prim == 6 && (k & 1)) { uint32_t t = ix[1]; ix[1] = ix[2]; ix[2] = t; }
+            if (prim == 6 && (k & 1)) {
+                uint32_t t = ix[1];
+                ix[1] = ix[2];
+                ix[2] = t;
+            }
             if (ix[0] >= count || ix[1] >= count || ix[2] >= count) continue;
             if (ix[0] == ix[1] || ix[1] == ix[2] || ix[0] == ix[2]) continue;
             uint32_t *o = m->tri + m->ntri * 3;
@@ -893,7 +1088,7 @@ wmodel_t *wmodel_load(const uint8_t *b, uint32_t n, int idx, const char **err)
 
     /* textures: only those the materials use */
     if (nwant) {
-        texctx_t tc = { m, want, nwant };
+        texctx_t tc = {m, want, nwant};
         wiiu_textures(b, n, "x.bfres", take_tex, &tc);
     }
     for (int i = 0; i < m->npart; i++)
@@ -903,7 +1098,7 @@ wmodel_t *wmodel_load(const uint8_t *b, uint32_t n, int idx, const char **err)
     fska_all(m, d);
 
     /* the bounds, for the camera */
-    float lo[3] = { 1e30f, 1e30f, 1e30f }, hi[3] = { -1e30f, -1e30f, -1e30f };
+    float lo[3] = {1e30f, 1e30f, 1e30f}, hi[3] = {-1e30f, -1e30f, -1e30f};
     for (uint32_t i = 0; i < m->ntri * 3; i++) {
         const float *p = m->v[m->tri[i]].pos;
         for (int c = 0; c < 3; c++) {
@@ -912,7 +1107,8 @@ wmodel_t *wmodel_load(const uint8_t *b, uint32_t n, int idx, const char **err)
         }
     }
     float r2 = 0;
-    for (int c = 0; c < 3; c++) m->center[c] = (lo[c] + hi[c]) / 2;
+    for (int c = 0; c < 3; c++)
+        m->center[c] = (lo[c] + hi[c]) / 2;
     for (uint32_t i = 0; i < m->ntri * 3; i++) {
         const float *p = m->v[m->tri[i]].pos;
         float dx = p[0] - m->center[0], dy = p[1] - m->center[1], dz = p[2] - m->center[2];
@@ -946,13 +1142,13 @@ void wmodel_info(const wmodel_t *m, wmodel_info_t *i)
 /* ---------------------------------------------------------------- drawing */
 
 typedef struct {
-    float x, y, z, w;                       /* clip space */
+    float x, y, z, w; /* clip space */
     float u, v, light;
 } cv_t;
 
 typedef struct {
     uint8_t *rgb;
-    float *zb;                              /* 1 / w; larger is nearer; 0 is empty */
+    float *zb; /* 1 / w; larger is nearer; 0 is empty */
     int w, h;
     int shade;
 } target_t;
@@ -972,7 +1168,7 @@ static void line(target_t *t, float x0, float y0, float x1, float y1, const uint
 static void raster(target_t *t, const cv_t *a, const cv_t *b, const cv_t *c, const tex_t *tx)
 {
     float sx[3], sy[3], iw[3], uw[3], vw[3], lw[3];
-    const cv_t *p[3] = { a, b, c };
+    const cv_t *p[3] = {a, b, c};
     for (int i = 0; i < 3; i++) {
         iw[i] = 1.0f / p[i]->w;
         sx[i] = (p[i]->x * iw[i] * 0.5f + 0.5f) * t->w;
@@ -982,7 +1178,7 @@ static void raster(target_t *t, const cv_t *a, const cv_t *b, const cv_t *c, con
         lw[i] = p[i]->light * iw[i];
     }
     if (t->shade == WM_WIRE) {
-        static const uint8_t white[3] = { 230, 230, 230 };
+        static const uint8_t white[3] = {230, 230, 230};
         line(t, sx[0], sy[0], sx[1], sy[1], white);
         line(t, sx[1], sy[1], sx[2], sy[2], white);
         line(t, sx[2], sy[2], sx[0], sy[0], white);
@@ -1055,7 +1251,7 @@ static cv_t lerp(const cv_t *a, const cv_t *b, float k)
 /* clips against w = NEAR (behind the camera), then draws the fan */
 static void tri(target_t *t, const cv_t *a, const cv_t *b, const cv_t *c, const tex_t *tx)
 {
-    const cv_t *in[3] = { a, b, c };
+    const cv_t *in[3] = {a, b, c};
     cv_t out[4];
     int n = 0;
     for (int i = 0; i < 3; i++) {
@@ -1064,17 +1260,20 @@ static void tri(target_t *t, const cv_t *a, const cv_t *b, const cv_t *c, const 
         if (pin) out[n++] = *p;
         if (pin != qin) out[n++] = lerp(p, q, (NEAR - p->w) / (q->w - p->w));
     }
-    for (int i = 1; i + 1 < n; i++) raster(t, &out[0], &out[i], &out[i + 1], tx);
+    for (int i = 1; i + 1 < n; i++)
+        raster(t, &out[0], &out[i], &out[i + 1], tx);
 }
 
 void wmodel_render(const wmodel_t *m, uint8_t *rgb, int w, int h, float yaw, float pitch, float dist, float pan_x,
                    float pan_y, int shade)
 {
-    static const uint8_t bg_top[3] = { 40, 44, 60 }, bg_bot[3] = { 12, 12, 18 };
+    static const uint8_t bg_top[3] = {40, 44, 60}, bg_bot[3] = {12, 12, 18};
     for (int y = 0; y < h; y++) {
         uint8_t c[3];
-        for (int k = 0; k < 3; k++) c[k] = (uint8_t)(bg_top[k] + (bg_bot[k] - bg_top[k]) * y / (h > 1 ? h - 1 : 1));
-        for (int x = 0; x < w; x++) memcpy(rgb + ((size_t)y * w + x) * 3, c, 3);
+        for (int k = 0; k < 3; k++)
+            c[k] = (uint8_t)(bg_top[k] + (bg_bot[k] - bg_top[k]) * y / (h > 1 ? h - 1 : 1));
+        for (int x = 0; x < w; x++)
+            memcpy(rgb + ((size_t)y * w + x) * 3, c, 3);
     }
     float *zb = calloc((size_t)w * h, sizeof(float));
     cv_t *cv = malloc((size_t)m->nv * sizeof(cv_t));
@@ -1087,20 +1286,20 @@ void wmodel_render(const wmodel_t *m, uint8_t *rgb, int w, int h, float yaw, flo
     /* view: around the model's center, then back by dist radii */
     float cy = cosf(yaw * 0.0174533f), sy = sinf(yaw * 0.0174533f);
     float cp = cosf(pitch * 0.0174533f), sp = sinf(pitch * 0.0174533f);
-    float f = 1.0f / tanf(0.0174533f * 22.5f);                      /* 45 degrees high */
+    float f = 1.0f / tanf(0.0174533f * 22.5f); /* 45 degrees high */
     float aspect = (float)w / h, back = dist * m->radius, s = 1.0f;
-    static const float light[3] = { 0.35f, 0.6f, 0.72f };            /* towards the viewer, from above */
+    static const float light[3] = {0.35f, 0.6f, 0.72f}; /* towards the viewer, from above */
     for (uint32_t i = 0; i < m->nv; i++) {
         const vtx_t *v = &m->v[i];
         float x = v->pos[0] - m->center[0], y = v->pos[1] - m->center[1], z = v->pos[2] - m->center[2];
-        float x1 = x * cy + z * sy, z1 = -x * sy + z * cy;           /* yaw about Y */
-        float y2 = y * cp - z1 * sp, z2 = y * sp + z1 * cp;          /* pitch about X */
+        float x1 = x * cy + z * sy, z1 = -x * sy + z * cy;  /* yaw about Y */
+        float y2 = y * cp - z1 * sp, z2 = y * sp + z1 * cp; /* pitch about X */
         float nx = v->nrm[0], ny = v->nrm[1], nz = v->nrm[2];
         float nx1 = nx * cy + nz * sy, nz1 = -nx * sy + nz * cy;
         float ny2 = ny * cp - nz1 * sp, nz2 = ny * sp + nz1 * cp;
         float l = nx1 * light[0] + ny2 * light[1] + nz2 * light[2];
         cv_t *o = &cv[i];
-        float vz = back - z2;                                         /* distance in front of the camera */
+        float vz = back - z2; /* distance in front of the camera */
         o->x = (x1 - pan_x * m->radius) * f / aspect * s;
         o->y = (y2 - pan_y * m->radius) * f * s;
         o->w = vz;
@@ -1110,7 +1309,7 @@ void wmodel_render(const wmodel_t *m, uint8_t *rgb, int w, int h, float yaw, flo
         o->light = 0.35f + 0.75f * (l > 0 ? l : 0);
     }
 
-    target_t t = { rgb, zb, w, h, shade };
+    target_t t = {rgb, zb, w, h, shade};
     for (int p = 0; p < m->npart; p++) {
         const part_t *pt = &m->part[p];
         const tex_t *tx = shade != WM_WIRE && pt->tex >= 0 ? &m->tex[pt->tex] : NULL;
