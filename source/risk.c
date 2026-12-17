@@ -11,26 +11,38 @@
 #include "input.h"
 #include "vfs.h"
 
-static u32 g_unlocked;      /* one bit per protected drive, so each asks for its own code */
-static bool g_forced;       /* persistent "always unlocked" switch */
-static bool g_slc_warned;   /* the Wii U NAND's own warning, once per session */
-static bool g_hax_warned;   /* ISFShax's folder on the Wii U NAND, once per session */
+static u32 g_unlocked;    /* one bit per protected drive, so each asks for its own code */
+static bool g_forced;     /* persistent "always unlocked" switch */
+static bool g_slc_warned; /* the Wii U NAND's own warning, once per session */
+static bool g_hax_warned; /* ISFShax's folder on the Wii U NAND, once per session */
 
-bool risk_any_unlocked(void) { return g_unlocked || g_forced; }
-bool risk_dev_unlocked(int dev) { return g_forced || (dev >= 0 && (g_unlocked & (1u << dev))); }
+bool risk_any_unlocked(void)
+{
+    return g_unlocked || g_forced;
+}
+bool risk_dev_unlocked(int dev)
+{
+    return g_forced || (dev >= 0 && (g_unlocked & (1u << dev)));
+}
 bool risk_dev_writable(int dev)
 {
     return !vfs_is_protected(dev) || (risk_dev_unlocked(dev) && (dev != DEV_SLC || g_slc_warned));
 }
-bool risk_forced(void) { return g_forced; }
-void risk_lock(void) { g_unlocked = 0; g_slc_warned = false; }
+bool risk_forced(void)
+{
+    return g_forced;
+}
+void risk_lock(void)
+{
+    g_unlocked = 0;
+    g_slc_warned = false;
+}
 
 static const u32 KONAMI[10] = {
-    WPAD_BUTTON_UP, WPAD_BUTTON_UP, WPAD_BUTTON_DOWN, WPAD_BUTTON_DOWN,
-    WPAD_BUTTON_LEFT, WPAD_BUTTON_RIGHT, WPAD_BUTTON_LEFT, WPAD_BUTTON_RIGHT,
-    WPAD_BUTTON_B, WPAD_BUTTON_A,
+    WPAD_BUTTON_UP,    WPAD_BUTTON_UP,   WPAD_BUTTON_DOWN,  WPAD_BUTTON_DOWN, WPAD_BUTTON_LEFT,
+    WPAD_BUTTON_RIGHT, WPAD_BUTTON_LEFT, WPAD_BUTTON_RIGHT, WPAD_BUTTON_B,    WPAD_BUTTON_A,
 };
-static const char *const KONAMI_GLYPH[10] = { "UP", "UP", "DOWN", "DOWN", "LEFT", "RIGHT", "LEFT", "RIGHT", "B", "A" };
+static const char *const KONAMI_GLYPH[10] = {"UP", "UP", "DOWN", "DOWN", "LEFT", "RIGHT", "LEFT", "RIGHT", "B", "A"};
 
 /* Full-screen warning followed by the Konami code. `lines` are the warning
  * text, `title` the red banner. HOME cancels. */
@@ -59,8 +71,7 @@ static void draw_gate(const char *title, const char *const *lines, int n, int pr
     ui_goto(r, (cols - width) / 2);
     for (int i = 0; i < 10; i++) {
         ui_reset();
-        if (i < progress)
-            ui_bg(C_GREEN);
+        if (i < progress) ui_bg(C_GREEN);
         ui_color(C_WHITE, true);
         printf("[%s]", KONAMI_GLYPH[i]);
         ui_reset();
@@ -77,14 +88,12 @@ static bool konami_gate(const char *title, const char *const *lines, int n)
 {
     int progress = 0;
     draw_gate(title, lines, n, progress);
-    const u32 mask = WPAD_BUTTON_UP | WPAD_BUTTON_DOWN | WPAD_BUTTON_LEFT |
-                     WPAD_BUTTON_RIGHT | WPAD_BUTTON_A | WPAD_BUTTON_B | WPAD_BUTTON_HOME;
+    const u32 mask = WPAD_BUTTON_UP | WPAD_BUTTON_DOWN | WPAD_BUTTON_LEFT | WPAD_BUTTON_RIGHT | WPAD_BUTTON_A |
+                     WPAD_BUTTON_B | WPAD_BUTTON_HOME;
     while (progress < 10) {
         u32 p = DetectInput(IN_DOWN) & mask;
-        if (!p)
-            continue;
-        if (p & WPAD_BUTTON_HOME)
-            return false;
+        if (!p) continue;
+        if (p & WPAD_BUTTON_HOME) return false;
         if (p == KONAMI[progress])
             progress++;
         else
@@ -97,8 +106,7 @@ static bool konami_gate(const char *title, const char *const *lines, int n)
 /* Asked the first time something tries to change this protected drive. */
 bool risk_ensure_unlocked(int dev)
 {
-    if (risk_dev_unlocked(dev))
-        return true;
+    if (risk_dev_unlocked(dev)) return true;
     char first[96];
     snprintf(first, sizeof(first), "You are about to change the %s, part of the Wii U's protected storage.",
              g_devs[dev].name);
@@ -113,8 +121,7 @@ bool risk_ensure_unlocked(int dev)
         "* Not sure what a file does? Leave it alone.",
         "* The code unlocks this drive only, until you exit or lock it again.",
     };
-    if (!konami_gate("RISKY OPTION - READ THIS", lines, sizeof(lines) / sizeof(lines[0])))
-        return false;
+    if (!konami_gate("RISKY OPTION - READ THIS", lines, sizeof(lines) / sizeof(lines[0]))) return false;
     g_unlocked |= 1u << dev;
     return true;
 }
@@ -146,10 +153,8 @@ static bool slc_warning(void)
     ui_reset();
     for (;;) {
         u32 p = DetectInput(IN_DOWN);
-        if (p & WPAD_BUTTON_A)
-            return true;
-        if (p & (WPAD_BUTTON_B | WPAD_BUTTON_HOME))
-            return false;
+        if (p & WPAD_BUTTON_A) return true;
+        if (p & (WPAD_BUTTON_B | WPAD_BUTTON_HOME)) return false;
     }
 }
 
@@ -168,7 +173,7 @@ static u32 sm_ios(void)
         if (vfs_read(&f, tmd, sizeof(tmd)) == (s32)sizeof(tmd)) ios = tmd[0x18B];
         vfs_close(&f);
     }
-    if (!ios) ios = 80;                                         /* every vWii Wii Menu runs on IOS80 */
+    if (!ios) ios = 80; /* every vWii Wii Menu runs on IOS80 */
     return ios;
 }
 
@@ -180,8 +185,12 @@ static bool under(const char *p, const char *d)
 
 static const char *vwii_reason(const char *p)
 {
-    static const char *const tops[] = { "", "/", "/title", "/title/00000001", "/ticket", "/ticket/00000001", "/shared2",
-                                        "/shared2/sys", "/tmp", "/import", "/meta", "/wfs" };
+    static const char *const tops[] = {"",         "/",
+                                       "/title",   "/title/00000001",
+                                       "/ticket",  "/ticket/00000001",
+                                       "/shared2", "/shared2/sys",
+                                       "/tmp",     "/import",
+                                       "/meta",    "/wfs"};
     for (unsigned i = 0; i < sizeof(tops) / sizeof(tops[0]); i++)
         if (!strcmp(p, tops[i])) return "This is one of the NAND's own top folders.";
     if (under(p, "/title/00000001/00000002") || !strcmp(p, "/ticket/00000001/00000002.tik"))
@@ -199,7 +208,7 @@ static const char *vwii_reason(const char *p)
  * system.xml (which title the Wii U starts), the tickets, SCFM and the rest of sys/ except its logs, tmp, import and
  * hax (ISFShax) folders. On the MLC: every system title in sys/ (the Wii U Menu and Health & Safety, Aroma's host,
  * among them) except the update and import folders, and whatever title system.xml starts, even a game. */
-static char boot_dir[48];                   /* that title's folder on the MLC ("/usr/title/00050000/1012c000") */
+static char boot_dir[48]; /* that title's folder on the MLC ("/usr/title/00050000/1012c000") */
 static bool boot_read;
 
 void risk_boot_title_reload(void)
@@ -243,8 +252,7 @@ static const char *slc_core(const char *q)
                "ISFShax or hardware can bring it back.";
     if (!strcmp(q, "/config/system.xml"))
         return "This is system.xml, which says what the Wii U starts. A wrong one leaves it starting nothing.";
-    if (under(q, "/rights"))
-        return "This is the ticket store of every installed title, system titles included.";
+    if (under(q, "/rights")) return "This is the ticket store of every installed title, system titles included.";
     return NULL;
 }
 
@@ -254,8 +262,7 @@ static const char *slc_reason(const char *p)
     if (!strcmp(p, "/scfm.img"))
         return "This is scfm.img, the SLC's cache of the MLC. The two have to stay a matching pair.";
     const char *why;
-    if (!under(p, "/sys"))
-        return NULL;
+    if (!under(p, "/sys")) return NULL;
     const char *q = p + 4;
     if (!q[0]) return "This is sys, the Wii U's system folder.";
     if ((why = slc_core(q))) return why;
@@ -265,7 +272,7 @@ static const char *slc_reason(const char *p)
 
 static const char *mlc_reason(const char *p)
 {
-    static const char *const tops[] = { "", "/", "/sys", "/sys/title", "/usr" };
+    static const char *const tops[] = {"", "/", "/sys", "/sys/title", "/usr"};
     for (unsigned i = 0; i < sizeof(tops) / sizeof(tops[0]); i++)
         if (!strcmp(p, tops[i])) return "This is one of the Wii U storage's own top folders.";
     const char *boot = boot_title_dir();
@@ -290,11 +297,12 @@ const char *risk_brick_reason(const char *path)
     r++;
     char p[256];
     size_t n = 0;
-    for (; *r && n < sizeof(p) - 1; r++) {                    /* lower case, repeated slashes collapsed ("nand://title") */
+    for (; *r && n < sizeof(p) - 1; r++) { /* lower case, repeated slashes collapsed ("nand://title") */
         if (*r == '/' && n && p[n - 1] == '/') continue;
         p[n++] = (char)tolower((unsigned char)*r);
     }
-    while (n > 1 && p[n - 1] == '/') n--;
+    while (n > 1 && p[n - 1] == '/')
+        n--;
     p[n] = 0;
     return dev == DEV_NAND ? vwii_reason(p) : dev == DEV_SLC ? slc_reason(p) : mlc_reason(p);
 }
@@ -305,8 +313,10 @@ static bool brick_refused(const char *path, const char *what, const char *more)
     if (!why) return false;
     char m[400];
     bool vwii = vfs_dev_of(path) == DEV_NAND;
-    snprintf(m, sizeof(m), "GodModeU won't %s this:\n\n%s\n\nThis change could brick %s, so it is refused even in "
-             "Risky Mode.%s", what ? what : "change", why, vwii ? "vWii" : "the Wii U", vwii ? more : "");
+    snprintf(m, sizeof(m),
+             "GodModeU won't %s this:\n\n%s\n\nThis change could brick %s, so it is refused even in "
+             "Risky Mode.%s",
+             what ? what : "change", why, vwii ? "vWii" : "the Wii U", vwii ? more : "");
     ui_message(vwii ? "WOULD BRICK VWII" : "WOULD BRICK THE WII U", C_RED, m);
     return true;
 }
@@ -321,24 +331,20 @@ bool risk_authorize(const char *path, const char *what)
     if (brick_refused(path, what, " (Installing a Wii Menu or IOS WAD is for a WAD manager that checks it first.)"))
         return false;
     int dev = vfs_dev_of(path);
-    if (!vfs_is_protected(dev))
-        return true;
-    if (!risk_ensure_unlocked(dev))
-        return false;
-    if (dev != DEV_SLC)
-        return true;
-    if (!g_slc_warned)
-        g_slc_warned = slc_warning();
-    if (!g_slc_warned)
-        return false;
+    if (!vfs_is_protected(dev)) return true;
+    if (!risk_ensure_unlocked(dev)) return false;
+    if (dev != DEV_SLC) return true;
+    if (!g_slc_warned) g_slc_warned = slc_warning();
+    if (!g_slc_warned) return false;
     const char *in = strchr(path, ':');
     if (in && in[1] == '/') in++;
     bool hax = in && !strncasecmp(in + 1, "sys/hax", 7) && (in[8] == '\0' || in[8] == '/');
     if (hax && !g_hax_warned)
-        g_hax_warned = ui_confirm("ISFSHAX", C_YELLOW,
-                                  "This is ISFShax's folder (minute, its fw.img, plugins), the recovery layer that can "
-                                  "bring the Wii U back if its system is ever damaged.\n\nChanging it won't brick the "
-                                  "Wii U, but a mistake here can take away your way to unbrick it later.\n\nChange it?");
+        g_hax_warned =
+            ui_confirm("ISFSHAX", C_YELLOW,
+                       "This is ISFShax's folder (minute, its fw.img, plugins), the recovery layer that can "
+                       "bring the Wii U back if its system is ever damaged.\n\nChanging it won't brick the "
+                       "Wii U, but a mistake here can take away your way to unbrick it later.\n\nChange it?");
     return !hax || g_hax_warned;
 }
 
@@ -361,8 +367,7 @@ void risk_load_forced(void)
 static bool force_store(bool on)
 {
     char p[VFS_PATH_MAX];
-    if (!force_real("/force.cfg", p, sizeof(p)))
-        return false;
+    if (!force_real("/force.cfg", p, sizeof(p))) return false;
     if (!on) {
         struct stat st;
         unlink(p);
@@ -378,8 +383,7 @@ static bool force_store(bool on)
         mkdir(dir, 0777);
     }
     FILE *f = fopen(p, "wb");
-    if (!f)
-        return false;
+    if (!f) return false;
     bool ok = fputs("1\n", f) >= 0;
     return (fclose(f) == 0) && ok;
 }
@@ -389,11 +393,11 @@ bool risk_startup_poll(u32 min_ms, u64 began_ms)
 {
     int progress = 0;
     bool hit = false;
-    const u32 mask = WPAD_BUTTON_UP | WPAD_BUTTON_DOWN | WPAD_BUTTON_LEFT | WPAD_BUTTON_RIGHT | WPAD_BUTTON_A | WPAD_BUTTON_B;
+    const u32 mask =
+        WPAD_BUTTON_UP | WPAD_BUTTON_DOWN | WPAD_BUTTON_LEFT | WPAD_BUTTON_RIGHT | WPAD_BUTTON_A | WPAD_BUTTON_B;
     while (OSTicksToMilliseconds(OSGetSystemTime()) - began_ms < min_ms) {
-        u32 p = input_poll_nowait() & mask;     /* waits one frame */
-        if (!p)
-            continue;
+        u32 p = input_poll_nowait() & mask; /* waits one frame */
+        if (!p) continue;
         if (p == KONAMI[progress])
             progress++;
         else
@@ -410,8 +414,7 @@ bool risk_startup_poll(u32 min_ms, u64 began_ms)
 bool risk_toggle_forced(void)
 {
     bool want = !g_forced;
-    if (!force_store(want))
-        return false;
+    if (!force_store(want)) return false;
     g_forced = want;
     return true;
 }

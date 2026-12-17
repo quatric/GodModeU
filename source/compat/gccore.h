@@ -26,17 +26,17 @@
 #define MEM_K1_TO_K0(x) (x)
 
 /* YUY2 pixel pairs, as libogc names them */
-#define COLOR_BLACK 0x00800080
-#define COLOR_WHITE 0xEB7FEB7F
+#define COLOR_BLACK     0x00800080
+#define COLOR_WHITE     0xEB7FEB7F
 
 typedef uint32_t lwp_t;
 typedef uint32_t mutex_t;
 #define LWP_THREAD_NULL 0
-#define LWP_MUTEX_NULL 0
+#define LWP_MUTEX_NULL  0
 
 /* threads (wiiu/ogc_compat.c, on OSThread) */
-int32_t LWP_CreateThread(lwp_t *thethread, void *(*entry)(void *), void *arg, void *stackbase,
-                         uint32_t stack_size, uint8_t prio);
+int32_t LWP_CreateThread(lwp_t *thethread, void *(*entry)(void *), void *arg, void *stackbase, uint32_t stack_size,
+                         uint8_t prio);
 int32_t LWP_JoinThread(lwp_t thethread, void **value_ptr);
 int32_t LWP_MutexInit(mutex_t *mutex, bool use_recursive);
 int32_t LWP_MutexLock(mutex_t mutex);

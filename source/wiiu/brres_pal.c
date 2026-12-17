@@ -13,7 +13,7 @@ typedef struct {
     /* the BRRES around it: names and textures live outside the MDL0 */
     const u8 *file;
     u32 flen;
-    float (*mtx)[12];           /* by node id */
+    float (*mtx)[12]; /* by node id */
     u8 *has;
     int nmtx;
 } mdl_t;
@@ -29,16 +29,13 @@ static u32 brres_find(const u8 *f, u32 flen, const char *folder, const char *nam
     for (u32 i = 1; i <= n && (u64)g + 8 + (u64)(i + 1) * 16 <= flen; i++) {
         const u8 *e = f + g + 8 + i * 16;
         u64 fn = (u64)g + be32(e + 8), sub64 = (u64)g + be32(e + 12);
-        if (fn >= flen || sub64 + 8 > flen || strncmp((const char *)f + fn, folder, flen - fn))
-            continue;
+        if (fn >= flen || sub64 + 8 > flen || strncmp((const char *)f + fn, folder, flen - fn)) continue;
         u32 sub = (u32)sub64;
         u32 sn = be32(f + sub + 4);
         for (u32 k = 1; k <= sn && (u64)sub + 8 + (u64)(k + 1) * 16 <= flen; k++) {
             const u8 *se = f + sub + 8 + k * 16;
             u64 no = (u64)sub + be32(se + 8), at = (u64)sub + be32(se + 12);
-            if (no + nlen < flen && !memcmp(f + no, name, nlen) && !f[no + nlen] &&
-                at + 0x40 <= flen)
-                return (u32)at;
+            if (no + nlen < flen && !memcmp(f + no, name, nlen) && !f[no + nlen] && at + 0x40 <= flen) return (u32)at;
         }
     }
     return 0;
@@ -97,7 +94,7 @@ u32 model_brres_texture_palette(const u8 *b, u32 len, const char *tex)
         int si = ver >= 10 ? 8 : 6;
         s32 mg = (s32)be32(b + mo + 0x10 + si * 4);
         if (mg <= 0 || (u32)mg + 8 > msize) continue;
-        mdl_t d = { 0 };
+        mdl_t d = {0};
         d.b = b + mo;
         d.len = msize;
         d.file = b;

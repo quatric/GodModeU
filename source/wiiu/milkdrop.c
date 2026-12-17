@@ -19,9 +19,9 @@
 #include "milkdrop.h"
 #include "vfs.h"
 
-#define PCM_MAX 2048                    /* stereo frames handed over per picture, at most */
-#define STACK (512 * 1024)
-#define AUTO_SECONDS 30                 /* the next preset comes by itself after this */
+#define PCM_MAX      2048 /* stereo frames handed over per picture, at most */
+#define STACK        (512 * 1024)
+#define AUTO_SECONDS 30 /* the next preset comes by itself after this */
 
 static OSThread thread;
 static u8 *stack;
@@ -34,7 +34,7 @@ static s16 pend[PCM_MAX * 2];
 static int pend_n, want_w, want_h, skip;
 static bool job, quit;
 /* handed back (under mtx) */
-static u8 *done;                        /* RGBA */
+static u8 *done; /* RGBA */
 static int done_w, done_h;
 static char status[160];
 
@@ -67,7 +67,7 @@ static int worker(int argc, void *argv)
         job = false;
         OSUnlockMutex(&mtx);
 
-        if (w != open_w || h != open_h) {   /* a new size (full screen): projectM starts again at it */
+        if (w != open_w || h != open_h) { /* a new size (full screen): projectM starts again at it */
             char err[128] = "";
             int keep = open_w && !failed ? pmsoft_preset_index() : -1;
             pmsoft_close();
@@ -78,7 +78,7 @@ static int worker(int argc, void *argv)
                 char msg[160];
                 snprintf(msg, sizeof(msg), "MilkDrop could not start (%s)", err);
                 set_status(msg);
-            } else {                    /* a different preset each time the player opens, the same one at a new size */
+            } else { /* a different preset each time the player opens, the same one at a new size */
                 pmsoft_set_auto(AUTO_SECONDS);
                 if (keep >= 0)
                     pmsoft_select(keep);
@@ -86,14 +86,14 @@ static int worker(int argc, void *argv)
                     pmsoft_select((int)((u32)OSGetSystemTick() % (u32)pmsoft_preset_count()));
             }
         }
-        if (failed)
-            continue;
-        for (; sk > 0; sk--) pmsoft_next();
-        for (; sk < 0; sk++) pmsoft_prev();
+        if (failed) continue;
+        for (; sk > 0; sk--)
+            pmsoft_next();
+        for (; sk < 0; sk++)
+            pmsoft_prev();
         pmsoft_pcm(pcm, n);
         const u8 *rgb = pmsoft_render();
-        if (!rgb)
-            continue;
+        if (!rgb) continue;
         OSLockMutex(&mtx);
         if (!done || done_w != w || done_h != h) {
             free(done);
@@ -117,14 +117,11 @@ static int worker(int argc, void *argv)
 
 static bool start(void)
 {
-    if (running)
-        return true;
+    if (running) return true;
     OSInitMutex(&mtx);
     OSInitCond(&cond);
-    if (!stack)
-        stack = memalign(16, STACK);
-    if (!stack)
-        return false;
+    if (!stack) stack = memalign(16, STACK);
+    if (!stack) return false;
     quit = job = false;
     pend_n = skip = 0;
     want_w = want_h = 0;
@@ -140,14 +137,13 @@ static bool start(void)
 
 bool md_frame(const s16 *pcm, int frames, int w, int h, u8 *rgba)
 {
-    if (!start())
-        return false;
+    if (!start()) return false;
     OSLockMutex(&mtx);
     if (frames > PCM_MAX) {
         pcm += (frames - PCM_MAX) * 2;
         frames = PCM_MAX;
     }
-    if (pend_n + frames > PCM_MAX) {    /* the thread is behind: keep the newest */
+    if (pend_n + frames > PCM_MAX) { /* the thread is behind: keep the newest */
         int drop = pend_n + frames - PCM_MAX;
         memmove(pend, pend + drop * 2, (size_t)(pend_n - drop) * 4);
         pend_n -= drop;
@@ -159,16 +155,14 @@ bool md_frame(const s16 *pcm, int frames, int w, int h, u8 *rgba)
     job = true;
     OSSignalCond(&cond);
     bool have = done && done_w == w && done_h == h;
-    if (have)
-        memcpy(rgba, done, (size_t)w * h * 4);
+    if (have) memcpy(rgba, done, (size_t)w * h * 4);
     OSUnlockMutex(&mtx);
     return have;
 }
 
 void md_skip(int by)
 {
-    if (!running)
-        return;
+    if (!running) return;
     OSLockMutex(&mtx);
     skip += by;
     OSUnlockMutex(&mtx);
@@ -187,8 +181,7 @@ void md_status(char *out, int cap)
 
 void md_stop(void)
 {
-    if (!running)
-        return;
+    if (!running) return;
     OSLockMutex(&mtx);
     quit = true;
     OSSignalCond(&cond);

@@ -7,13 +7,25 @@
 static inline int32_t ISFS_GetAttr(const char *path, uint32_t *uid, uint16_t *gid, uint8_t *attr, uint8_t *op,
                                    uint8_t *gp, uint8_t *ot)
 {
-    (void)path; (void)uid; (void)gid; (void)attr; (void)op; (void)gp; (void)ot;
+    (void)path;
+    (void)uid;
+    (void)gid;
+    (void)attr;
+    (void)op;
+    (void)gp;
+    (void)ot;
     return -1;
 }
-static inline int32_t ISFS_SetAttr(const char *path, uint32_t uid, uint16_t gid, uint8_t attr, uint8_t op,
-                                   uint8_t gp, uint8_t ot)
+static inline int32_t ISFS_SetAttr(const char *path, uint32_t uid, uint16_t gid, uint8_t attr, uint8_t op, uint8_t gp,
+                                   uint8_t ot)
 {
-    (void)path; (void)uid; (void)gid; (void)attr; (void)op; (void)gp; (void)ot;
+    (void)path;
+    (void)uid;
+    (void)gid;
+    (void)attr;
+    (void)op;
+    (void)gp;
+    (void)ot;
     return -1;
 }
 #endif
