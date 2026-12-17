@@ -15,8 +15,7 @@
 static bool save_key(const char *path, const u8 key[16])
 {
     vfs_file f;
-    if (!vfs_open_write(&f, path))
-        return false;
+    if (!vfs_open_write(&f, path)) return false;
     bool ok = vfs_write(&f, key, 16) == 16;
     return vfs_close_checked(&f) && ok;
 }

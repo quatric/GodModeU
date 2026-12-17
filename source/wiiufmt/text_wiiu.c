@@ -61,7 +61,8 @@ static void pf(sb_t *s, const char *fmt, ...)
 
 static void indent(sb_t *s, int d)
 {
-    for (int i = 0; i < d && i < 40; i++) sb_put(s, "  ", 2);
+    for (int i = 0; i < d && i < 40; i++)
+        sb_put(s, "  ", 2);
 }
 
 static uint32_t e32(const uint8_t *p, bool le)
@@ -69,10 +70,14 @@ static uint32_t e32(const uint8_t *p, bool le)
     return le ? (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24
               : (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3];
 }
-static uint16_t e16(const uint8_t *p, bool le) { return le ? (uint16_t)(p[0] | p[1] << 8) : (uint16_t)(p[0] << 8 | p[1]); }
+static uint16_t e16(const uint8_t *p, bool le)
+{
+    return le ? (uint16_t)(p[0] | p[1] << 8) : (uint16_t)(p[0] << 8 | p[1]);
+}
 static uint32_t e24(const uint8_t *p, bool le)
 {
-    return le ? (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 : (uint32_t)p[0] << 16 | (uint32_t)p[1] << 8 | p[2];
+    return le ? (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16
+              : (uint32_t)p[0] << 16 | (uint32_t)p[1] << 8 | p[2];
 }
 static float ef(const uint8_t *p, bool le)
 {
@@ -103,11 +108,17 @@ static void put_u16(sb_t *s, const uint8_t *p, uint32_t bytes, bool le)
         uint32_t c = e16(p + i, le);
         if (!c) break;
         char o[4];
-        if (c == '\n') sb_put(s, "\\n", 2);
-        else if (c < 0x20) pf(s, "{%02X}", (unsigned)c);
-        else if (c < 0x80) o[0] = (char)c, sb_put(s, o, 1);
-        else if (c < 0x800) o[0] = (char)(0xC0 | c >> 6), o[1] = (char)(0x80 | (c & 63)), sb_put(s, o, 2);
-        else o[0] = (char)(0xE0 | c >> 12), o[1] = (char)(0x80 | ((c >> 6) & 63)), o[2] = (char)(0x80 | (c & 63)), sb_put(s, o, 3);
+        if (c == '\n')
+            sb_put(s, "\\n", 2);
+        else if (c < 0x20)
+            pf(s, "{%02X}", (unsigned)c);
+        else if (c < 0x80)
+            o[0] = (char)c, sb_put(s, o, 1);
+        else if (c < 0x800)
+            o[0] = (char)(0xC0 | c >> 6), o[1] = (char)(0x80 | (c & 63)), sb_put(s, o, 2);
+        else
+            o[0] = (char)(0xE0 | c >> 12), o[1] = (char)(0x80 | ((c >> 6) & 63)), o[2] = (char)(0x80 | (c & 63)),
+            sb_put(s, o, 3);
     }
 }
 
@@ -117,7 +128,7 @@ typedef struct {
     const uint8_t *b;
     uint32_t n;
     bool le;
-    uint32_t keys, strs;    /* string table nodes */
+    uint32_t keys, strs; /* string table nodes */
     int ver;
 } byml_t;
 
@@ -141,7 +152,7 @@ static void byml_node(sb_t *s, const byml_t *y, uint32_t off, int depth)
     uint8_t t = y->b[off];
     uint32_t cnt = e24(y->b + off + 1, y->le);
     char tmp[256];
-    if (t == 0xC0) {                                     /* array */
+    if (t == 0xC0) { /* array */
         uint32_t vals = off + 4 + ((cnt + 3) & ~3u);
         if (!cnt) {
             sb_put(s, " []\n", 4);
@@ -154,7 +165,7 @@ static void byml_node(sb_t *s, const byml_t *y, uint32_t off, int depth)
             sb_put(s, "-", 1);
             byml_value(s, y, y->b[off + 4 + i], e32(y->b + vals + i * 4, y->le), depth + 1);
         }
-    } else if (t == 0xC1) {                              /* hash */
+    } else if (t == 0xC1) { /* hash */
         if (!cnt) {
             sb_put(s, " {}\n", 4);
             return;
@@ -177,34 +188,60 @@ static void byml_value(sb_t *s, const byml_t *y, uint8_t type, uint32_t v, int d
     char tmp[256];
     float f;
     switch (type) {
-    case 0xA0: pf(s, " \"%s\"\n", byml_str(y, y->strs, v, tmp, sizeof(tmp))); break;
-    case 0xA1: pf(s, " <binary at %X>\n", (unsigned)v); break;
-    case 0xC0: case 0xC1: byml_node(s, y, v, depth); break;
-    case 0xD0: pf(s, " %s\n", v ? "true" : "false"); break;
-    case 0xD1: pf(s, " %d\n", (int)v); break;
-    case 0xD2: memcpy(&f, &v, 4); pf(s, " %g\n", (double)f); break;
-    case 0xD3: pf(s, " %uu\n", (unsigned)v); break;
-    case 0xD4: case 0xD5: case 0xD6:
+    case 0xA0:
+        pf(s, " \"%s\"\n", byml_str(y, y->strs, v, tmp, sizeof(tmp)));
+        break;
+    case 0xA1:
+        pf(s, " <binary at %X>\n", (unsigned)v);
+        break;
+    case 0xC0:
+    case 0xC1:
+        byml_node(s, y, v, depth);
+        break;
+    case 0xD0:
+        pf(s, " %s\n", v ? "true" : "false");
+        break;
+    case 0xD1:
+        pf(s, " %d\n", (int)v);
+        break;
+    case 0xD2:
+        memcpy(&f, &v, 4);
+        pf(s, " %g\n", (double)f);
+        break;
+    case 0xD3:
+        pf(s, " %uu\n", (unsigned)v);
+        break;
+    case 0xD4:
+    case 0xD5:
+    case 0xD6:
         if (v + 8ull <= y->n) {
-            uint64_t q = (uint64_t)e32(y->b + v + (y->le ? 4 : 0), y->le) << 32 | e32(y->b + v + (y->le ? 0 : 4), y->le);
-            if (type == 0xD4) pf(s, " %lld\n", (long long)q);
-            else if (type == 0xD5) pf(s, " %lluu\n", (unsigned long long)q);
+            uint64_t q =
+                (uint64_t)e32(y->b + v + (y->le ? 4 : 0), y->le) << 32 | e32(y->b + v + (y->le ? 0 : 4), y->le);
+            if (type == 0xD4)
+                pf(s, " %lld\n", (long long)q);
+            else if (type == 0xD5)
+                pf(s, " %lluu\n", (unsigned long long)q);
             else {
                 double d;
                 memcpy(&d, &q, 8);
                 pf(s, " %g\n", d);
             }
-        } else sb_put(s, " <bad>\n", 7);
+        } else
+            sb_put(s, " <bad>\n", 7);
         break;
-    case 0xFF: sb_put(s, " null\n", 6); break;
-    default: pf(s, " <type %02X: %08X>\n", type, (unsigned)v); break;
+    case 0xFF:
+        sb_put(s, " null\n", 6);
+        break;
+    default:
+        pf(s, " <type %02X: %08X>\n", type, (unsigned)v);
+        break;
     }
 }
 
 static bool dump_byml(sb_t *s, const uint8_t *b, uint32_t n)
 {
     if (n < 0x10) return false;
-    byml_t y = { b, n, b[0] == 'Y', 0, 0, 0 };
+    byml_t y = {b, n, b[0] == 'Y', 0, 0, 0};
     y.ver = e16(b + 2, y.le);
     if (y.ver < 1 || y.ver > 7) return false;
     y.keys = e32(b + 4, y.le);
@@ -227,12 +264,14 @@ static bool dump_byml(sb_t *s, const uint8_t *b, uint32_t n)
 static bool dump_xmb(sb_t *s, const uint8_t *b, uint32_t n)
 {
     if (n < 44) return false;
-    uint32_t nodes = e32(b + 4, true), values = e32(b + 8, true), nt = e32(b + 0x18, true),
-             pt = e32(b + 0x1C, true), names = e32(b + 0x24, true), vals = e32(b + 0x28, true);
-    if (!nodes || nodes > 0x100000 || (uint64_t)nt + nodes * 16ull > n || (uint64_t)pt + values * 8ull > n) return false;
+    uint32_t nodes = e32(b + 4, true), values = e32(b + 8, true), nt = e32(b + 0x18, true), pt = e32(b + 0x1C, true),
+             names = e32(b + 0x24, true), vals = e32(b + 0x28, true);
+    if (!nodes || nodes > 0x100000 || (uint64_t)nt + nodes * 16ull > n || (uint64_t)pt + values * 8ull > n)
+        return false;
     int16_t *par = malloc(nodes * sizeof(int16_t));
     if (!par) return false;
-    for (uint32_t i = 0; i < nodes; i++) par[i] = (int16_t)e16(b + nt + i * 16 + 12, true);
+    for (uint32_t i = 0; i < nodes; i++)
+        par[i] = (int16_t)e16(b + nt + i * 16 + 12, true);
     /* depth by walking up (bounded) */
     char tmp[256], tv[512];
     pf(s, "XMB, %u nodes\n", (unsigned)nodes);
@@ -240,7 +279,8 @@ static bool dump_xmb(sb_t *s, const uint8_t *b, uint32_t n)
     for (uint32_t i = 0; i < nodes && !s->full; i++) {
         const uint8_t *e = b + nt + i * 16;
         int d = 0;
-        for (int p = par[i]; p >= 0 && p < (int)nodes && d < 64; p = par[p]) d++;
+        for (int p = par[i]; p >= 0 && p < (int)nodes && d < 64; p = par[p])
+            d++;
         indent(s, d);
         pf(s, "<%s", cstr(b, n, (uint64_t)names + e32(e, true), tmp, sizeof(tmp)));
         int np = (int16_t)e16(e + 4, true), fp = (int16_t)e16(e + 8, true);
@@ -258,10 +298,27 @@ static bool dump_xmb(sb_t *s, const uint8_t *b, uint32_t n)
 /* ================================================================ AAMP (BGLPBD) */
 
 static const char *const aamp_names[] = {
-    "param_root", "root_grid", "aabb_min_pos", "aabb_max_pos", "voxel_step_pos", "param_obj",
-    "dir_light_indirect", "point_light_indirect", "spot_light_indirect", "emission_scale", "grid",
-    "sh_index_buffer", "sh_data_buffer", "index_buffer", "data_buffer", "max_sh_data_num",
-    "max_index_num", "use_index", "data_num", "index_num", NULL,
+    "param_root",
+    "root_grid",
+    "aabb_min_pos",
+    "aabb_max_pos",
+    "voxel_step_pos",
+    "param_obj",
+    "dir_light_indirect",
+    "point_light_indirect",
+    "spot_light_indirect",
+    "emission_scale",
+    "grid",
+    "sh_index_buffer",
+    "sh_data_buffer",
+    "index_buffer",
+    "data_buffer",
+    "max_sh_data_num",
+    "max_index_num",
+    "use_index",
+    "data_num",
+    "index_num",
+    NULL,
 };
 
 static const char *aamp_name(uint32_t h, char *tmp, size_t tn)
@@ -272,7 +329,8 @@ static const char *aamp_name(uint32_t h, char *tmp, size_t tn)
     return tmp;
 }
 
-static void aamp_value(sb_t *s, const uint8_t *b, uint32_t n, uint32_t at, uint32_t len, uint32_t type, bool le, bool v2)
+static void aamp_value(sb_t *s, const uint8_t *b, uint32_t n, uint32_t at, uint32_t len, uint32_t type, bool le,
+                       bool v2)
 {
     if (at >= n) {
         sb_put(s, "<bad>\n", 6);
@@ -280,34 +338,58 @@ static void aamp_value(sb_t *s, const uint8_t *b, uint32_t n, uint32_t at, uint3
     }
     if (at + len > n) len = n - at;
     switch (type) {
-    case 0: pf(s, "%s\n", (v2 ? e32(b + at, le) : b[at]) ? "true" : "false"); break;
-    case 1: pf(s, "%g\n", (double)ef(b + at, le)); break;
-    case 2: pf(s, "%d\n", (int)e32(b + at, le)); break;
-    case 17: pf(s, "%uu\n", (unsigned)e32(b + at, le)); break;
-    case 3: case 4: case 5: case 6: case 16: {
+    case 0:
+        pf(s, "%s\n", (v2 ? e32(b + at, le) : b[at]) ? "true" : "false");
+        break;
+    case 1:
+        pf(s, "%g\n", (double)ef(b + at, le));
+        break;
+    case 2:
+        pf(s, "%d\n", (int)e32(b + at, le));
+        break;
+    case 17:
+        pf(s, "%uu\n", (unsigned)e32(b + at, le));
+        break;
+    case 3:
+    case 4:
+    case 5:
+    case 6:
+    case 16: {
         int k = type == 3 ? 2 : type == 4 ? 3 : 4;
         sb_put(s, "[", 1);
-        for (int i = 0; i < k && at + i * 4 + 4 <= n; i++) pf(s, "%s%g", i ? ", " : "", (double)ef(b + at + i * 4, le));
+        for (int i = 0; i < k && at + i * 4 + 4 <= n; i++)
+            pf(s, "%s%g", i ? ", " : "", (double)ef(b + at + i * 4, le));
         sb_put(s, "]\n", 2);
         break;
     }
-    case 7: case 8: case 15: case 20: {
+    case 7:
+    case 8:
+    case 15:
+    case 20: {
         char t[257];
         pf(s, "\"%s\"\n", cstr(b, n, at, t, sizeof(t)));
         break;
     }
-    case 13: case 14: case 18: {
+    case 13:
+    case 14:
+    case 18: {
         uint32_t cnt = v2 ? (at >= 4 ? e32(b + at - 4, le) : 0) : len / 4;
         pf(s, "buffer of %u:", (unsigned)cnt);
         for (uint32_t i = 0; i < cnt && i < 16 && at + i * 4 + 4 <= n; i++) {
-            if (type == 14) pf(s, " %g", (double)ef(b + at + i * 4, le));
-            else pf(s, type == 13 ? " %d" : " %u", (int)e32(b + at + i * 4, le));
+            if (type == 14)
+                pf(s, " %g", (double)ef(b + at + i * 4, le));
+            else
+                pf(s, type == 13 ? " %d" : " %u", (int)e32(b + at + i * 4, le));
         }
         sb_put(s, cnt > 16 ? " ...\n" : "\n", cnt > 16 ? 5 : 1);
         break;
     }
-    case 19: pf(s, "binary, %u bytes\n", (unsigned)(v2 ? (at >= 4 ? e32(b + at - 4, le) : 0) : len)); break;
-    default: pf(s, "<type %u>\n", (unsigned)type); break;
+    case 19:
+        pf(s, "binary, %u bytes\n", (unsigned)(v2 ? (at >= 4 ? e32(b + at - 4, le) : 0) : len));
+        break;
+    default:
+        pf(s, "<type %u>\n", (unsigned)type);
+        break;
     }
 }
 
@@ -317,7 +399,8 @@ static void aamp_v2_list(sb_t *s, const uint8_t *b, uint32_t n, uint32_t off, bo
     if (d > 32 || off + 12 > n || s->full) return;
     indent(s, d);
     pf(s, "list %s:\n", aamp_name(e32(b + off, le), tmp, sizeof(tmp)));
-    uint32_t lo = e16(b + off + 4, le), lc = e16(b + off + 6, le), oo = e16(b + off + 8, le), oc = e16(b + off + 10, le);
+    uint32_t lo = e16(b + off + 4, le), lc = e16(b + off + 6, le), oo = e16(b + off + 8, le),
+             oc = e16(b + off + 10, le);
     for (uint32_t i = 0; i < oc && oo; i++) {
         uint32_t ob = off + oo * 4 + i * 8;
         if (ob + 8 > n) break;
@@ -333,7 +416,8 @@ static void aamp_v2_list(sb_t *s, const uint8_t *b, uint32_t n, uint32_t off, bo
             aamp_value(s, b, n, pe + (f4 & 0xFFFFFF) * 4, 1024, f4 >> 24, le, true);
         }
     }
-    for (uint32_t i = 0; i < lc && lo; i++) aamp_v2_list(s, b, n, off + lo * 4 + i * 12, le, d + 1);
+    for (uint32_t i = 0; i < lc && lo; i++)
+        aamp_v2_list(s, b, n, off + lo * 4 + i * 12, le, d + 1);
 }
 
 static uint32_t aamp_v1_list(sb_t *s, const uint8_t *b, uint32_t n, uint32_t off, bool le, int d)
@@ -430,16 +514,21 @@ static bool dump_flyt(sb_t *s, const uint8_t *b, uint32_t n)
         uint32_t sz = e32(h + 4, le), end = pos + sz;
         if (sz < 8 || end > n) break;
         if (!memcmp(h, "lyt1", 4) && sz >= 0x14)
-            pf(s, "layout %gx%g%s\n", (double)ef(h + 0xC, le), (double)ef(h + 0x10, le), h[8] ? ", drawn from the center" : "");
-        else if (!memcmp(h, "txl1", 4)) name_list(s, b, n, pos, end, le, "textures");
-        else if (!memcmp(h, "fnl1", 4)) name_list(s, b, n, pos, end, le, "fonts");
+            pf(s, "layout %gx%g%s\n", (double)ef(h + 0xC, le), (double)ef(h + 0x10, le),
+               h[8] ? ", drawn from the center" : "");
+        else if (!memcmp(h, "txl1", 4))
+            name_list(s, b, n, pos, end, le, "textures");
+        else if (!memcmp(h, "fnl1", 4))
+            name_list(s, b, n, pos, end, le, "fonts");
         else if (!memcmp(h, "mat1", 4)) {
             uint32_t cnt = e16(h + 8, le);
             pf(s, "materials (%u):\n", (unsigned)cnt);
             for (uint32_t i = 0; i < cnt && pos + 0xC + i * 4 + 4 <= end; i++)
                 pf(s, "  %s\n", nm(b, n, pos + e32(h + 0xC + i * 4, le), 0x1C, t));
-        } else if (!memcmp(h, "pas1", 4) || !memcmp(h, "grs1", 4)) d++;
-        else if (!memcmp(h, "pae1", 4) || !memcmp(h, "gre1", 4)) d = d > 0 ? d - 1 : 0;
+        } else if (!memcmp(h, "pas1", 4) || !memcmp(h, "grs1", 4))
+            d++;
+        else if (!memcmp(h, "pae1", 4) || !memcmp(h, "gre1", 4))
+            d = d > 0 ? d - 1 : 0;
         else if (!memcmp(h, "pan1", 4) || !memcmp(h, "pic1", 4) || !memcmp(h, "txt1", 4) || !memcmp(h, "wnd1", 4) ||
                  !memcmp(h, "bnd1", 4) || !memcmp(h, "prt1", 4) || !memcmp(h, "scr1", 4) || !memcmp(h, "ali1", 4)) {
             if (sz < 0x54) goto next;
@@ -474,11 +563,16 @@ static bool dump_flyt(sb_t *s, const uint8_t *b, uint32_t n)
 
 static const char *curve_name(const uint8_t *m)
 {
-    static const struct { const char *tag, *what; } t[] = {
-        { "FLPA", "pane SRT" },     { "FLVI", "visibility" }, { "FLTS", "texture SRT" }, { "FLVC", "vertex colour" },
-        { "FLMC", "material colour" }, { "FLTP", "texture pattern" }, { "FLIM", "indirect texture" },
-        { "FLAC", "alpha compare" }, { "FLFS", "font shadow" }, { "FLCT", "per-character transform" },
-        { "FLWN", "window" }, { "FLEU", "extended user data" }, { "FLMI", "material ID" }, { NULL, NULL },
+    static const struct {
+        const char *tag, *what;
+    } t[] = {
+        {"FLPA", "pane SRT"},         {"FLVI", "visibility"},
+        {"FLTS", "texture SRT"},      {"FLVC", "vertex colour"},
+        {"FLMC", "material colour"},  {"FLTP", "texture pattern"},
+        {"FLIM", "indirect texture"}, {"FLAC", "alpha compare"},
+        {"FLFS", "font shadow"},      {"FLCT", "per-character transform"},
+        {"FLWN", "window"},           {"FLEU", "extended user data"},
+        {"FLMI", "material ID"},      {NULL, NULL},
     };
     for (int i = 0; t[i].tag; i++)
         if (!memcmp(m, t[i].tag, 4)) return t[i].what;
@@ -504,8 +598,8 @@ static bool dump_flan(sb_t *s, const uint8_t *b, uint32_t n)
                 pf(s, "  group %s\n", nm(b, n, pos + go + i * 0x24, 0x24, t));
         } else if (!memcmp(h, "pai1", 4) && sz >= 0x14) {
             uint32_t frames = e16(h + 8, le), tc = e16(h + 0xC, le), ec = e16(h + 0xE, le), eo = e32(h + 0x10, le);
-            pf(s, "%u frames%s, %u textures, %u animated panes / materials\n", (unsigned)frames, h[0xA] ? ", looped" : "",
-               (unsigned)tc, (unsigned)ec);
+            pf(s, "%u frames%s, %u textures, %u animated panes / materials\n", (unsigned)frames,
+               h[0xA] ? ", looped" : "", (unsigned)tc, (unsigned)ec);
             for (uint32_t i = 0; i < tc && pos + 0x14 + i * 4 + 4 <= end; i++)
                 pf(s, "  texture %s\n", cstr(b, n, (uint64_t)pos + 0x14 + e32(h + 0x14 + i * 4, le), t, sizeof(t)));
             for (uint32_t i = 0; i < ec && pos + eo + i * 4 + 4 <= end && !s->full; i++) {
@@ -535,13 +629,16 @@ static bool dump_fseq(sb_t *s, const uint8_t *b, uint32_t n)
     uint32_t nb = e16(b + 0x10, le), data = 0, dsz = 0, labl = 0;
     for (uint32_t i = 0; i < nb && 0x14 + i * 12 + 12 <= n; i++) {
         uint32_t id = e16(b + 0x14 + i * 12, le), off = e32(b + 0x18 + i * 12, le), sz = e32(b + 0x1C + i * 12, le);
-        if (id == 0x5000) data = off, dsz = sz;
-        else if (id == 0x5001) labl = off;
+        if (id == 0x5000)
+            data = off, dsz = sz;
+        else if (id == 0x5001)
+            labl = off;
     }
     uint32_t ver = e32(b + 8, le);
-    pf(s, "BFSEQ version %u.%u.%u: a NintendoWare sequence (MIDI-like events). It needs its sound bank to play,\n"
-          "so it is shown as its labels here.\n\n", (unsigned)((ver >> 16) & 255), (unsigned)((ver >> 8) & 255),
-       (unsigned)(ver & 255));
+    pf(s,
+       "BFSEQ version %u.%u.%u: a NintendoWare sequence (MIDI-like events). It needs its sound bank to play,\n"
+       "so it is shown as its labels here.\n\n",
+       (unsigned)((ver >> 16) & 255), (unsigned)((ver >> 8) & 255), (unsigned)(ver & 255));
     if (data) pf(s, "DATA block: %u bytes at %X\n", (unsigned)dsz, (unsigned)data);
     if (labl && labl + 12 <= n && !memcmp(b + labl, "LABL", 4)) {
         uint32_t cnt = e32(b + labl + 8, le);
@@ -578,22 +675,38 @@ int wiiu_text_kind(const uint8_t *h, uint32_t n, const char *name)
 
 char *wiiu_text_dump(const uint8_t *b, uint32_t n, const char *name, const char **kind, uint32_t *len)
 {
-    sb_t s = { 0 };
+    sb_t s = {0};
     bool ok = false;
     *kind = "Wii U";
     switch (wiiu_text_kind(b, n, name)) {
-    case WT_BYML: *kind = "BYML"; ok = dump_byml(&s, b, n); break;
-    case WT_XMB: *kind = "XMB"; ok = dump_xmb(&s, b, n); break;
+    case WT_BYML:
+        *kind = "BYML";
+        ok = dump_byml(&s, b, n);
+        break;
+    case WT_XMB:
+        *kind = "XMB";
+        ok = dump_xmb(&s, b, n);
+        break;
     case WT_AAMP: {
         bool lp = false;
-        for (uint32_t i = 0; i + 5 <= n && i < 0x40 && !lp; i++) lp = !memcmp(b + i, "glpbd", 5);
+        for (uint32_t i = 0; i + 5 <= n && i < 0x40 && !lp; i++)
+            lp = !memcmp(b + i, "glpbd", 5);
         *kind = lp ? "BGLPBD" : "AAMP";
         ok = dump_aamp(&s, b, n);
         break;
     }
-    case WT_FLYT: *kind = "BFLYT"; ok = n >= 0x14 && dump_flyt(&s, b, n); break;
-    case WT_FLAN: *kind = "BFLAN"; ok = n >= 0x14 && dump_flan(&s, b, n); break;
-    case WT_FSEQ: *kind = "BFSEQ"; ok = n >= 0x20 && dump_fseq(&s, b, n); break;
+    case WT_FLYT:
+        *kind = "BFLYT";
+        ok = n >= 0x14 && dump_flyt(&s, b, n);
+        break;
+    case WT_FLAN:
+        *kind = "BFLAN";
+        ok = n >= 0x14 && dump_flan(&s, b, n);
+        break;
+    case WT_FSEQ:
+        *kind = "BFSEQ";
+        ok = n >= 0x20 && dump_fseq(&s, b, n);
+        break;
     }
     if (!ok || !s.p) {
         free(s.p);

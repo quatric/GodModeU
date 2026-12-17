@@ -1,7 +1,8 @@
 /*
- * HOME > Launch: the Wii U Homebrew Launcher and other Wii U homebrew (through Aroma's RPXLoader), and on the vWii side the Wii Menu (Priiloader runs first when it is installed), the Homebrew Channel and a
- * GodModeWii channel, each straight through CMPT or, for channels, through hbl2hbc (FIX94), which skips the
- * screen and controller prompts. Aroma's plugin menu opens from here too.
+ * HOME > Launch: the Wii U Homebrew Launcher and other Wii U homebrew (through Aroma's RPXLoader), and on the vWii side
+ * the Wii Menu (Priiloader runs first when it is installed), the Homebrew Channel and a GodModeWii channel, each
+ * straight through CMPT or, for channels, through hbl2hbc (FIX94), which skips the screen and controller prompts.
+ * Aroma's plugin menu opens from here too.
  *
  * The launch itself happens in main() once the drives are let go (launch_now).
  */
@@ -19,24 +20,24 @@
 #include "ui.h"
 #include "vfs.h"
 
-#define HBL2HBC_TXT   "sd:/hbl2hbc.txt"
-#define HBL2HBC_SAVED GMW_DIR "/hbl2hbc.txt.saved"   /* the user's own, put back at the next start */
+#define HBL2HBC_TXT       "sd:/hbl2hbc.txt"
+#define HBL2HBC_SAVED     GMW_DIR "/hbl2hbc.txt.saved" /* the user's own, put back at the next start */
 /* fopen and remove go through the SD card's system mount (vfs.h): wut's own sd: device isn't there under
  * Tiramisu, where writing the vWii note failed with "Is the SD card writable?" */
-#define HBL2HBC_REAL  GMW_SD_REAL "/hbl2hbc.txt"
+#define HBL2HBC_REAL      GMW_SD_REAL "/hbl2hbc.txt"
 /* Started from the Homebrew Launcher (Tiramisu), the app runs inside Mii Maker, and CMPT from there drops to the
  * Wii U Menu with the TV picture off instead of starting the vWii. So the vWii launch is written here, the app starts
  * itself again in the Health & Safety title through Tiramisu's Mocha (where CMPT works, as it does under Aroma), and
  * that start does the launch straight away. */
-#define VWII_PENDING  GMW_DIR "/vwii_launch.txt"
+#define VWII_PENDING      GMW_DIR "/vwii_launch.txt"
 #define VWII_PENDING_REAL GMW_REAL "/vwii_launch.txt"
 
 enum { L_NONE, L_RPX, L_VWII_MENU, L_VWII_TITLE, L_SELF };
 static int kind = L_NONE;
-static char rpx[VFS_PATH_MAX];          /* relative to the SD card's top, as RPXLoader takes it */
-static uint32_t vwii_low;               /* 00010001-xxxxxxxx */
-static char self_rpx[256];              /* this .rpx, relative to the SD card's top (Homebrew Launcher only) */
-static bool pending_menu;               /* L_SELF: the Wii Menu, else vwii_low */
+static char rpx[VFS_PATH_MAX]; /* relative to the SD card's top, as RPXLoader takes it */
+static uint32_t vwii_low;      /* 00010001-xxxxxxxx */
+static char self_rpx[256];     /* this .rpx, relative to the SD card's top (Homebrew Launcher only) */
+static bool pending_menu;      /* L_SELF: the Wii Menu, else vwii_low */
 
 static bool first_file(const char *const *list, int n, char *out, size_t sz)
 {
@@ -55,8 +56,10 @@ static bool first_file(const char *const *list, int n, char *out, size_t sz)
 static bool find_hbl(char *out, size_t sz)
 {
     static const char *const at[] = {
-        "wiiu/apps/homebrew_launcher/homebrew_launcher.wuhb", "wiiu/apps/homebrew_launcher.wuhb",
-        "wiiu/apps/homebrew_launcher/homebrew_launcher.rpx", "wiiu/apps/homebrew_launcher.rpx",
+        "wiiu/apps/homebrew_launcher/homebrew_launcher.wuhb",
+        "wiiu/apps/homebrew_launcher.wuhb",
+        "wiiu/apps/homebrew_launcher/homebrew_launcher.rpx",
+        "wiiu/apps/homebrew_launcher.rpx",
     };
     return first_file(at, 4, out, sz);
 }
@@ -64,7 +67,10 @@ static bool find_hbl(char *out, size_t sz)
 static bool find_hbl2hbc(char *out, size_t sz)
 {
     static const char *const at[] = {
-        "wiiu/apps/hbl2hbc/hbl2hbc.wuhb", "wiiu/apps/hbl2hbc.wuhb", "wiiu/apps/hbl2hbc/hbl2hbc.rpx", "wiiu/apps/hbl2hbc.rpx",
+        "wiiu/apps/hbl2hbc/hbl2hbc.wuhb",
+        "wiiu/apps/hbl2hbc.wuhb",
+        "wiiu/apps/hbl2hbc/hbl2hbc.rpx",
+        "wiiu/apps/hbl2hbc.rpx",
     };
     return first_file(at, 4, out, sz);
 }
@@ -101,7 +107,7 @@ static uint32_t vwii_channel_named(const char *what)
         vfs_close(&f);
         if (!ok || memcmp(b + 0x40, "IMET", 4)) continue;
         char name[43];
-        for (int k = 0; k < 42; k++) {          /* English, UTF-16BE, after the Japanese name */
+        for (int k = 0; k < 42; k++) { /* English, UTF-16BE, after the Japanese name */
             unsigned c = b[0xB0 + 2 * k] << 8 | b[0xB1 + 2 * k];
             name[k] = c && c < 0x80 ? (char)c : c ? '?' : 0;
             if (!c) break;
@@ -119,7 +125,7 @@ static bool priiloader_there(void)
     int n = 0;
     bool yes = false;
     if (!vfs_list("nand:/title/00000001/00000002/content", &e, &n)) return false;
-    for (int i = 0; i < n; i++)                 /* Priiloader moves the Wii Menu's own .app to 1xxxxxxx.app */
+    for (int i = 0; i < n; i++) /* Priiloader moves the Wii Menu's own .app to 1xxxxxxx.app */
         if (strlen(e[i].name) == 12 && e[i].name[0] == '1' && !strcasecmp(e[i].name + 8, ".app")) yes = true;
     free(e);
     return yes;
@@ -131,7 +137,7 @@ static bool hbl2hbc_target(uint32_t low, const char *name)
     if (vfs_exists(HBL2HBC_TXT) && !vfs_exists(HBL2HBC_SAVED)) vfs_rename(HBL2HBC_TXT, HBL2HBC_SAVED);
     FILE *f = fopen(HBL2HBC_REAL, "wb");
     if (!f) return false;
-    char id[5] = { (char)(low >> 24), (char)(low >> 16), (char)(low >> 8), (char)low, 0 };
+    char id[5] = {(char)(low >> 24), (char)(low >> 16), (char)(low >> 8), (char)low, 0};
     fprintf(f, "%s=%s\n", id, name);
     return fclose(f) == 0;
 }
@@ -141,10 +147,14 @@ void launch_set_self(int argc, char **argv)
     self_rpx[0] = 0;
     if (argc < 1 || !argv || !argv[0]) return;
     const char *a = argv[0];
-    if (!strncasecmp(a, "sd:/", 4)) a += 4;
-    else if (!strncasecmp(a, "fs:/vol/external01/", 19)) a += 19;
-    else if (!strncasecmp(a, "/vol/external01/", 16)) a += 16;
-    else return;
+    if (!strncasecmp(a, "sd:/", 4))
+        a += 4;
+    else if (!strncasecmp(a, "fs:/vol/external01/", 19))
+        a += 19;
+    else if (!strncasecmp(a, "/vol/external01/", 16))
+        a += 16;
+    else
+        return;
     size_t n = strlen(a);
     if (n > 4 && n < sizeof(self_rpx) && !strcasecmp(a + n - 4, ".rpx")) snprintf(self_rpx, sizeof(self_rpx), "%s", a);
 }
@@ -158,7 +168,7 @@ static bool self_path(void)
         snprintf(p, sizeof(p), "sd:/%s", self_rpx);
         if (vfs_stat(p, &dir, NULL) && !dir) return true;
     }
-    static const char *const at[] = { "wiiu/apps/GodModeU/GodModeU.rpx", "wiiu/apps/GodModeU.rpx" };
+    static const char *const at[] = {"wiiu/apps/GodModeU/GodModeU.rpx", "wiiu/apps/GodModeU.rpx"};
     return first_file(at, 2, self_rpx, sizeof(self_rpx));
 }
 
@@ -167,8 +177,10 @@ static bool write_pending(bool menu, uint32_t low)
     gmw_mkdir(GMW_REAL);
     FILE *f = fopen(VWII_PENDING_REAL, "wb");
     if (!f) return false;
-    if (menu) fprintf(f, "menu\n");
-    else fprintf(f, "title %08X\n", (unsigned)low);
+    if (menu)
+        fprintf(f, "menu\n");
+    else
+        fprintf(f, "title %08X\n", (unsigned)low);
     return fclose(f) == 0;
 }
 
@@ -181,8 +193,8 @@ bool launch_pending(void)
         if (!fgets(line, sizeof(line), f)) line[0] = 0;
         fclose(f);
     }
-    remove(VWII_PENDING_REAL);          /* once only, whatever happens next */
-    if (launched_from_hbl()) return false;   /* left over from a start that didn't get here */
+    remove(VWII_PENDING_REAL);             /* once only, whatever happens next */
+    if (launched_from_hbl()) return false; /* left over from a start that didn't get here */
     unsigned low = 0;
     if (!strncmp(line, "menu", 4)) {
         kind = L_VWII_MENU;
@@ -223,7 +235,11 @@ int launch_menu(void)
     enum { I_HBL, I_WIIMENU, I_HBC, I_HBC_H, I_GMW, I_GMW_H, I_AROMA };
     const char *items[8];
     int code[8], n = 0;
-#define ITEM(t, c) do { items[n] = (t); code[n++] = (c); } while (0)
+#define ITEM(t, c)                                                                                                     \
+    do {                                                                                                               \
+        items[n] = (t);                                                                                                \
+        code[n++] = (c);                                                                                               \
+    } while (0)
     if (have_hbl) ITEM("Wii U Homebrew Launcher", I_HBL);
     ITEM(prii ? "vWii: Priiloader, then the Wii Menu" : "vWii: Wii Menu", I_WIIMENU);
     if (hbc) ITEM("vWii: Homebrew Channel", I_HBC);
@@ -249,8 +265,9 @@ int launch_menu(void)
         uint32_t low = code[r] == I_HBC ? hbc : code[r] == I_GMW ? gmw : 0;
         if (launched_from_hbl()) {
             if (!self_path()) {
-                ui_message("LAUNCH", C_RED, "Started from the Homebrew Launcher, the vWii is started through GodModeU.rpx, "
-                                            "and it isn't in sd:/wiiu/apps/GodModeU/.");
+                ui_message("LAUNCH", C_RED,
+                           "Started from the Homebrew Launcher, the vWii is started through GodModeU.rpx, "
+                           "and it isn't in sd:/wiiu/apps/GodModeU/.");
                 return LAUNCH_CLOSE;
             }
             if (!write_pending(menu, low)) {
@@ -314,7 +331,7 @@ static bool cmpt_launch(bool menu, uint64_t tid)
         if (CMPTCheckScreenState() < 0) CMPTAcctSetScreenType(CMPT_SCREEN_TYPE_TV);
     }
     int32_t r = menu ? CMPTLaunchMenu(buf, size) : CMPTLaunchTitle(buf, size, tid);
-    if (r < 0) free(buf);                       /* on success it is the vWii's now */
+    if (r < 0) free(buf); /* on success it is the vWii's now */
     return r >= 0;
 }
 
@@ -323,15 +340,19 @@ bool launch_now(void)
     switch (kind) {
     case L_RPX: {
         if (rpx_launch(rpx)) return true;
-        size_t n = strlen(rpx);             /* no RPXLoader (Tiramisu): Mocha starts an .rpx, not a .wuhb */
+        size_t n = strlen(rpx); /* no RPXLoader (Tiramisu): Mocha starts an .rpx, not a .wuhb */
         return n > 4 && !strcasecmp(rpx + n - 4, ".rpx") && mocha_launch(rpx);
     }
     case L_SELF:
         if (mocha_launch(self_rpx)) return true;
-        /* Mocha couldn't: try CMPT from here after all (the vwii_launch.txt left behind is removed at the next start) */
+        /* Mocha couldn't: try CMPT from here after all (the vwii_launch.txt left behind is removed at the next start)
+         */
         return cmpt_launch(pending_menu, 0x0001000100000000ULL | vwii_low);
-    case L_VWII_MENU: return cmpt_launch(true, 0);
-    case L_VWII_TITLE: return cmpt_launch(false, 0x0001000100000000ULL | vwii_low);
-    default:          return false;
+    case L_VWII_MENU:
+        return cmpt_launch(true, 0);
+    case L_VWII_TITLE:
+        return cmpt_launch(false, 0x0001000100000000ULL | vwii_low);
+    default:
+        return false;
     }
 }

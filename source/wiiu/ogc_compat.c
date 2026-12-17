@@ -36,7 +36,8 @@ int32_t LWP_CreateThread(lwp_t *out, void *(*entry)(void *), void *arg, void *st
 {
     (void)stackbase;
     int i = 0;
-    while (i < MAX_THREADS && threads[i].used) i++;
+    while (i < MAX_THREADS && threads[i].used)
+        i++;
     if (i == MAX_THREADS) return -1;
     lthread *t = &threads[i];
     memset(t, 0, sizeof(*t));
@@ -73,7 +74,7 @@ int32_t LWP_JoinThread(lwp_t th, void **value)
 
 int32_t LWP_MutexInit(mutex_t *m, bool recursive)
 {
-    (void)recursive;                  /* OSMutex is always recursive */
+    (void)recursive; /* OSMutex is always recursive */
     OSMutex *x = malloc(sizeof(OSMutex));
     if (!x) return -1;
     OSInitMutex(x);
@@ -81,9 +82,27 @@ int32_t LWP_MutexInit(mutex_t *m, bool recursive)
     return 0;
 }
 
-int32_t LWP_MutexLock(mutex_t m) { if (m) OSLockMutex((OSMutex *)(uintptr_t)m); return 0; }
-int32_t LWP_MutexUnlock(mutex_t m) { if (m) OSUnlockMutex((OSMutex *)(uintptr_t)m); return 0; }
-int32_t LWP_MutexDestroy(mutex_t m) { free((void *)(uintptr_t)m); return 0; }
-void LWP_YieldThread(void) { OSYieldThread(); }
+int32_t LWP_MutexLock(mutex_t m)
+{
+    if (m) OSLockMutex((OSMutex *)(uintptr_t)m);
+    return 0;
+}
+int32_t LWP_MutexUnlock(mutex_t m)
+{
+    if (m) OSUnlockMutex((OSMutex *)(uintptr_t)m);
+    return 0;
+}
+int32_t LWP_MutexDestroy(mutex_t m)
+{
+    free((void *)(uintptr_t)m);
+    return 0;
+}
+void LWP_YieldThread(void)
+{
+    OSYieldThread();
+}
 
-void VIDEO_WaitVSync(void) { screen_vsync(); }
+void VIDEO_WaitVSync(void)
+{
+    screen_vsync();
+}
