@@ -15,11 +15,11 @@
 #include "vfs.h"
 
 #define FFL_RES_PATH "mlc:/sys/title/0005001b/10056000/content/FFLResHigh.dat"
-#define MAX_RES (16u * 1024 * 1024)
-#define TEX_RES 256                     /* the face texture: FFL's own size for a picture this big */
+#define MAX_RES      (16u * 1024 * 1024)
+#define TEX_RES      256 /* the face texture: FFL's own size for a picture this big */
 
 static ffl_res *res;
-static u8 *res_data;                    /* the whole file (about 4 MB): reading it part by part off the MLC was slow */
+static u8 *res_data; /* the whole file (about 4 MB): reading it part by part off the MLC was slow */
 static facework *work;
 
 static u32 *render(const u8 *rec, int expression);
@@ -31,8 +31,10 @@ bool ufaces_open(char *err, size_t errsz)
     ui_splash("Loading the Wii U's Mii face library...");
     vfs_file f;
     if (!vfs_open_read(&f, FFL_RES_PATH)) {
-        snprintf(err, errsz, "Couldn't open the Wii U's Mii face library (%s), so the Miis are shown without "
-                 "pictures.", FFL_RES_PATH);
+        snprintf(err, errsz,
+                 "Couldn't open the Wii U's Mii face library (%s), so the Miis are shown without "
+                 "pictures.",
+                 FFL_RES_PATH);
         return false;
     }
     u64 size = f.size;
@@ -47,8 +49,10 @@ bool ufaces_open(char *err, size_t errsz)
     int r = got != size ? FFL_E_IO : ffl_res_open_mem(&res, res_data, size);
     if (r != FFL_OK) {
         ufaces_close();
-        snprintf(err, errsz, "Couldn't read the Wii U's Mii face library (%s), so the Miis are shown without "
-                 "pictures.", ffl_strerror(r));
+        snprintf(err, errsz,
+                 "Couldn't read the Wii U's Mii face library (%s), so the Miis are shown without "
+                 "pictures.",
+                 ffl_strerror(r));
         return false;
     }
     work = facework_new(UFACES_REC, render);
@@ -62,7 +66,7 @@ facework *ufaces_work(void)
 
 void ufaces_close(void)
 {
-    facework_free(work);                            /* first: it may be drawing with the library */
+    facework_free(work); /* first: it may be drawing with the library */
     work = NULL;
     if (res) ffl_res_close(res);
     res = NULL;
@@ -76,18 +80,18 @@ static u32 *render(const u8 *rec, int expression)
     const int w = MIIFACE_WIDTH, h = MIIFACE_HEIGHT;
     ffl_charinfo ci;
     ffl_model model;
-    if (ffl_charinfo_from_ver3(rec, UFACES_REC, 0, &ci) != FFL_OK ||   /* FFL_ODB.dat keeps them big-endian */
+    if (ffl_charinfo_from_ver3(rec, UFACES_REC, 0, &ci) != FFL_OK || /* FFL_ODB.dat keeps them big-endian */
         ffl_model_build(res, &ci, expression, TEX_RES, &model) != FFL_OK)
         return NULL;
     u8 *rgba = calloc((size_t)w * h, 4);
     u32 *out = rgba ? malloc((size_t)w * h * 2) : NULL;
-    ffl_view view = { 0, 0, 0, 1, 0, 0 };
+    ffl_view view = {0, 0, 0, 1, 0, 0};
     if (out && ffl_render(&model, &view, w, h, rgba) == FFL_OK) {
         for (int i = 0; i < w * h; i += 2) {
             int y[2], u = 0, v = 0;
             for (int k = 0; k < 2; k++) {
                 const u8 *p = rgba + (i + k) * 4;
-                int a = p[3], r = p[0] * a / 255, g = p[1] * a / 255, b = p[2] * a / 255;   /* over black */
+                int a = p[3], r = p[0] * a / 255, g = p[1] * a / 255, b = p[2] * a / 255; /* over black */
                 y[k] = 16 + ((66 * r + 129 * g + 25 * b + 128) >> 8);
                 u += 128 + ((-38 * r - 74 * g + 112 * b + 128) >> 8);
                 v += 128 + ((112 * r - 94 * g - 18 * b + 128) >> 8);

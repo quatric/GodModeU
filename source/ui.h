@@ -13,8 +13,8 @@ void ui_shutdown(void);
 void ui_present(void);
 /* Lets Aroma's plugin menu (L + Down + Minus) open over the app, then redraws. */
 void ui_plugin_menu(void);
-int  ui_cols(void);
-int  ui_rows(void);
+int ui_cols(void);
+int ui_rows(void);
 
 void ui_clear(void);
 /* Clears the whole screen, the border around the text area too: after a viewer drew over it. */
@@ -41,17 +41,15 @@ void ui_message(const char *title, int color, const char *text);
 /* Several pages of text; L / R (or - / +) flip between them, A closes. */
 void ui_message_pages(const char *title, int color, const char *const *pages, int n);
 /* The same, and true (closed) once the button sequence code[] has been entered on the last page. */
-bool ui_message_pages_code(const char *title, int color, const char *const *pages, int n,
-                           const u32 *code, int code_n);
+bool ui_message_pages_code(const char *title, int color, const char *const *pages, int n, const u32 *code, int code_n);
 /* TiVo mode has been switched on or off: "TiVo" in big coloured letters, and what changed. */
 void ui_tivo_dialog(bool on, bool saved, bool sounds_on);
 /* While on, dialog windows get a red body instead of blue (problem summaries). */
 void ui_alert_window(bool on);
 bool ui_confirm(const char *title, int color, const char *text);
-#define UI_MENU_HOME (-2)      /* HOME pressed inside a menu (B / cancel is -1) */
-int  ui_menu(const char *title, const char **items, const bool *enabled, int n, int start);
-int  ui_menu_ex(const char *title, const char **items, const bool *enabled, int n, int start,
-                const char *strip);
+#define UI_MENU_HOME (-2) /* HOME pressed inside a menu (B / cancel is -1) */
+int ui_menu(const char *title, const char **items, const bool *enabled, int n, int start);
+int ui_menu_ex(const char *title, const char **items, const bool *enabled, int n, int start, const char *strip);
 bool ui_text_input(const char *title, char *buf, int maxlen);
 /* Like ui_text_input, but any printable ASCII and an empty result is allowed (editing file
  * lines). */
@@ -67,7 +65,7 @@ void ui_busy_begin(const char *what);
 void ui_busy_end(void);
 void ui_busy_tick(void);
 void ui_busy_progress(u64 done, u64 total);
-void ui_busy_text(const char *what);      /* changes the loading box's text */
+void ui_busy_text(const char *what); /* changes the loading box's text */
 
 /* The footer hint lines ("A Open  B Back ...") can be clicked with the pointer or mouse: a poll highlights
  * the one under it and ui_hint_under() says which button it stands for (0: none). */
@@ -85,9 +83,12 @@ bool ui_screenshot(char *out, size_t n);
 /* Test builds only: saves the framebuffer as sd:/shot_N.yuv (YUY2) and says the viewer should
  * close. */
 bool ui_test_dump(void);
-#define UI_TEST_SHOT() if (ui_test_dump()) break
+#define UI_TEST_SHOT()                                                                                                 \
+    if (ui_test_dump()) break
 #else
-#define UI_TEST_SHOT() do { } while (0)
+#define UI_TEST_SHOT()                                                                                                 \
+    do {                                                                                                               \
+    } while (0)
 #endif
 
 /* The screensaver: on after ui_saver_minutes() idle minutes (0: never by itself), or now with ui_saver_start. */
@@ -96,7 +97,7 @@ int ui_saver_minutes(void);
 void ui_saver_set_minutes(int m);
 void ui_saver_start(void);
 bool ui_saver_active(void);
-void ui_saver_draw(void);                /* input.c: before each flip */
-bool ui_saver_input(bool activity);      /* input.c: after each poll; true swallows it */
+void ui_saver_draw(void);           /* input.c: before each flip */
+bool ui_saver_input(bool activity); /* input.c: after each poll; true swallows it */
 
 #endif

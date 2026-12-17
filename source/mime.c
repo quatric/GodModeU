@@ -23,9 +23,13 @@ static void put(out_t *o, const char *s, size_t n)
     if (o->bad) return;
     if (o->len + n + 1 > o->cap) {
         size_t c = o->cap ? o->cap : 4096;
-        while (o->len + n + 1 > c) c *= 2;
+        while (o->len + n + 1 > c)
+            c *= 2;
         char *q = realloc(o->p, c);
-        if (!q) { o->bad = true; return; }
+        if (!q) {
+            o->bad = true;
+            return;
+        }
         o->p = q;
         o->cap = c;
     }
@@ -33,16 +37,34 @@ static void put(out_t *o, const char *s, size_t n)
     o->len += n;
     o->p[o->len] = 0;
 }
-static void puts_(out_t *o, const char *s) { put(o, s, strlen(s)); }
+static void puts_(out_t *o, const char *s)
+{
+    put(o, s, strlen(s));
+}
 
 static void put_utf8(out_t *o, unsigned c)
 {
     char b[4];
     int n;
-    if (c < 0x80) { b[0] = (char)c; n = 1; }
-    else if (c < 0x800) { b[0] = (char)(0xC0 | c >> 6); b[1] = (char)(0x80 | (c & 63)); n = 2; }
-    else if (c < 0x10000) { b[0] = (char)(0xE0 | c >> 12); b[1] = (char)(0x80 | (c >> 6 & 63)); b[2] = (char)(0x80 | (c & 63)); n = 3; }
-    else { b[0] = (char)(0xF0 | c >> 18); b[1] = (char)(0x80 | (c >> 12 & 63)); b[2] = (char)(0x80 | (c >> 6 & 63)); b[3] = (char)(0x80 | (c & 63)); n = 4; }
+    if (c < 0x80) {
+        b[0] = (char)c;
+        n = 1;
+    } else if (c < 0x800) {
+        b[0] = (char)(0xC0 | c >> 6);
+        b[1] = (char)(0x80 | (c & 63));
+        n = 2;
+    } else if (c < 0x10000) {
+        b[0] = (char)(0xE0 | c >> 12);
+        b[1] = (char)(0x80 | (c >> 6 & 63));
+        b[2] = (char)(0x80 | (c & 63));
+        n = 3;
+    } else {
+        b[0] = (char)(0xF0 | c >> 18);
+        b[1] = (char)(0x80 | (c >> 12 & 63));
+        b[2] = (char)(0x80 | (c >> 6 & 63));
+        b[3] = (char)(0x80 | (c & 63));
+        n = 4;
+    }
     put(o, b, n);
 }
 
@@ -53,13 +75,22 @@ static void put_charset(out_t *o, const unsigned char *s, size_t n, const char *
     if (!be && !le && n >= 2 && ((s[0] == 0xFE && s[1] == 0xFF) || (s[0] == 0xFF && s[1] == 0xFE))) be = true;
     if (be || le) {
         size_t i = 0;
-        if (n >= 2 && s[0] == 0xFF && s[1] == 0xFE) { le = true; be = false; i = 2; }
-        else if (n >= 2 && s[0] == 0xFE && s[1] == 0xFF) { le = false; i = 2; }
+        if (n >= 2 && s[0] == 0xFF && s[1] == 0xFE) {
+            le = true;
+            be = false;
+            i = 2;
+        } else if (n >= 2 && s[0] == 0xFE && s[1] == 0xFF) {
+            le = false;
+            i = 2;
+        }
         for (; i + 1 < n; i += 2) {
             unsigned c = le ? (unsigned)(s[i] | s[i + 1] << 8) : (unsigned)(s[i] << 8 | s[i + 1]);
             if (c >= 0xD800 && c < 0xDC00 && i + 3 < n) {
                 unsigned d = le ? (unsigned)(s[i + 2] | s[i + 3] << 8) : (unsigned)(s[i + 2] << 8 | s[i + 3]);
-                if (d >= 0xDC00 && d < 0xE000) { c = 0x10000 + ((c - 0xD800) << 10) + (d - 0xDC00); i += 2; }
+                if (d >= 0xDC00 && d < 0xE000) {
+                    c = 0x10000 + ((c - 0xD800) << 10) + (d - 0xDC00);
+                    i += 2;
+                }
             }
             if (c != '\r') put_utf8(o, c);
         }
@@ -69,8 +100,10 @@ static void put_charset(out_t *o, const unsigned char *s, size_t n, const char *
                  !strncasecmp(charset, "latin", 5);
     for (size_t i = 0; i < n; i++) {
         if (s[i] == '\r') continue;
-        if (latin && s[i] >= 0x80) put_utf8(o, s[i]);
-        else put(o, (const char *)s + i, 1);
+        if (latin && s[i] >= 0x80)
+            put_utf8(o, s[i]);
+        else
+            put(o, (const char *)s + i, 1);
     }
 }
 
@@ -102,7 +135,10 @@ static size_t unbase64(unsigned char *s, size_t n)
         if (v < 0) continue;
         acc = acc << 6 | (unsigned)v;
         bits += 6;
-        if (bits >= 8) { bits -= 8; s[o++] = (unsigned char)(acc >> bits); }
+        if (bits >= 8) {
+            bits -= 8;
+            s[o++] = (unsigned char)(acc >> bits);
+        }
     }
     return o;
 }
@@ -111,7 +147,7 @@ static size_t unqp(unsigned char *s, size_t n, bool header)
 {
     size_t o = 0;
     for (size_t i = 0; i < n; i++) {
-        if (s[i] == '=' && i + 1 < n && (s[i + 1] == '\n' || s[i + 1] == '\r')) {      /* soft line break */
+        if (s[i] == '=' && i + 1 < n && (s[i + 1] == '\n' || s[i + 1] == '\r')) { /* soft line break */
             i++;
             if (s[i] == '\r' && i + 1 < n && s[i + 1] == '\n') i++;
         } else if (s[i] == '=' && i + 2 < n && hexv(s[i + 1]) >= 0 && hexv(s[i + 2]) >= 0) {
@@ -127,7 +163,7 @@ static size_t unqp(unsigned char *s, size_t n, bool header)
 /* ---------------------------------------------------------------- headers */
 
 typedef struct {
-    const char *start, *end;   /* the header block, without the blank line */
+    const char *start, *end; /* the header block, without the blank line */
     const char *body, *bend;
 } entity_t;
 
@@ -167,8 +203,10 @@ static bool header(const entity_t *e, const char *name, char *out, size_t sz)
             size_t o = 0;
             const char *v = q + nl + 1;
             for (;;) {
-                while (v < le && (*v == ' ' || *v == '\t')) v++;
-                while (v < le && *v != '\r' && o + 1 < sz) out[o++] = *v++;
+                while (v < le && (*v == ' ' || *v == '\t'))
+                    v++;
+                while (v < le && *v != '\r' && o + 1 < sz)
+                    out[o++] = *v++;
                 const char *nx = le < e->end ? le + 1 : e->end;
                 if (nx < e->end && (*nx == ' ' || *nx == '\t')) {
                     if (o + 1 < sz) out[o++] = ' ';
@@ -193,15 +231,18 @@ static bool param(const char *v, const char *name, char *out, size_t sz)
     size_t nl = strlen(name);
     for (const char *p = strchr(v, ';'); p; p = strchr(p + 1, ';')) {
         const char *q = p + 1;
-        while (*q == ' ' || *q == '\t') q++;
+        while (*q == ' ' || *q == '\t')
+            q++;
         if (strncasecmp(q, name, nl) || q[nl] != '=') continue;
         q += nl + 1;
         size_t o = 0;
         if (*q == '"') {
             q++;
-            while (*q && *q != '"' && o + 1 < sz) out[o++] = *q++;
+            while (*q && *q != '"' && o + 1 < sz)
+                out[o++] = *q++;
         } else {
-            while (*q && *q != ';' && *q != ' ' && o + 1 < sz) out[o++] = *q++;
+            while (*q && *q != ';' && *q != ' ' && o + 1 < sz)
+                out[o++] = *q++;
         }
         out[o] = 0;
         return true;
@@ -216,12 +257,21 @@ static void put_header_text(out_t *o, const char *v)
     bool after_word = false;
     while (*v) {
         const char *w = strstr(v, "=?");
-        if (!w) { puts_(o, v); return; }
+        if (!w) {
+            puts_(o, v);
+            return;
+        }
         if (w > v && !isspace((unsigned char)w[-1])) after_word = false;
-        const char *q1 = strchr(w + 2, '?'), *q2 = q1 ? strchr(q1 + 1, '?') : NULL, *e = q2 ? strstr(q2 + 1, "?=") : NULL;
-        if (!e || q2 - q1 != 2) { put(o, v, (size_t)(w - v) + 2); v = w + 2; continue; }
-        const char *gap = v;                                   /* spaces between two encoded words go */
-        while (gap < w && isspace((unsigned char)*gap)) gap++;
+        const char *q1 = strchr(w + 2, '?'), *q2 = q1 ? strchr(q1 + 1, '?') : NULL,
+                   *e = q2 ? strstr(q2 + 1, "?=") : NULL;
+        if (!e || q2 - q1 != 2) {
+            put(o, v, (size_t)(w - v) + 2);
+            v = w + 2;
+            continue;
+        }
+        const char *gap = v; /* spaces between two encoded words go */
+        while (gap < w && isspace((unsigned char)*gap))
+            gap++;
         if (gap != w || !after_word) put(o, v, (size_t)(w - v));
         char cs[32];
         size_t cl = (size_t)(q1 - w - 2) < sizeof(cs) - 1 ? (size_t)(q1 - w - 2) : sizeof(cs) - 1;
@@ -255,12 +305,20 @@ static void strip_html(out_t *o, const char *s, size_t n)
             tag = false;
         } else if (!tag) {
             if (s[i] == '&') {
-                static const struct { const char *e; const char *c; } ent[] = {
-                    { "&nbsp;", " " }, { "&amp;", "&" }, { "&lt;", "<" }, { "&gt;", ">" }, { "&quot;", "\"" }, { "&#39;", "'" },
+                static const struct {
+                    const char *e;
+                    const char *c;
+                } ent[] = {
+                    {"&nbsp;", " "}, {"&amp;", "&"}, {"&lt;", "<"}, {"&gt;", ">"}, {"&quot;", "\""}, {"&#39;", "'"},
                 };
                 size_t k = 0;
-                while (k < 6 && strncasecmp(s + i, ent[k].e, strlen(ent[k].e))) k++;
-                if (k < 6) { puts_(o, ent[k].c); i += strlen(ent[k].e) - 1; continue; }
+                while (k < 6 && strncasecmp(s + i, ent[k].e, strlen(ent[k].e)))
+                    k++;
+                if (k < 6) {
+                    puts_(o, ent[k].c);
+                    i += strlen(ent[k].e) - 1;
+                    continue;
+                }
             }
             if (s[i] != '\r') put(o, s + i, 1);
         }
@@ -281,27 +339,40 @@ static void multipart(out_t *o, const entity_t *e, const char *type, const char 
     while (q < e->bend) {
         const char *le = line_end(q, e->bend);
         if ((size_t)(le - q) >= dl && !memcmp(q, delim, dl)) {
-            if (cur && np < 64) { parts[np] = cur; ends[np++] = q; }
-            if ((size_t)(le - q) >= dl + 2 && q[dl] == '-' && q[dl + 1] == '-') { cur = NULL; break; }
+            if (cur && np < 64) {
+                parts[np] = cur;
+                ends[np++] = q;
+            }
+            if ((size_t)(le - q) >= dl + 2 && q[dl] == '-' && q[dl + 1] == '-') {
+                cur = NULL;
+                break;
+            }
             cur = le < e->bend ? le + 1 : e->bend;
         }
         q = le < e->bend ? le + 1 : e->bend;
     }
-    if (cur && np < 64) { parts[np] = cur; ends[np++] = e->bend; }
+    if (cur && np < 64) {
+        parts[np] = cur;
+        ends[np++] = e->bend;
+    }
     bool alt = !strcasecmp(type, "multipart/alternative");
-    if (alt) {                                  /* one of them: plain text if there is some, else the first */
+    if (alt) { /* one of them: plain text if there is some, else the first */
         int pick = 0;
         for (int i = 0; i < np; i++) {
             entity_t s;
             char ct[128];
             split(parts[i], ends[i], &s);
             header(&s, "Content-Type", ct, sizeof(ct));
-            if (!ct[0] || !strncasecmp(ct, "text/plain", 10)) { pick = i; break; }
+            if (!ct[0] || !strncasecmp(ct, "text/plain", 10)) {
+                pick = i;
+                break;
+            }
         }
         if (np) entity(o, parts[pick], ends[pick], depth + 1, shown);
         return;
     }
-    for (int i = 0; i < np; i++) entity(o, parts[i], ends[i], depth + 1, shown);
+    for (int i = 0; i < np; i++)
+        entity(o, parts[i], ends[i], depth + 1, shown);
 }
 
 static void entity(out_t *o, const char *p, const char *end, int depth, bool *shown)
@@ -320,7 +391,10 @@ static void entity(out_t *o, const char *p, const char *end, int depth, bool *sh
 
     if (!strncasecmp(type, "multipart/", 10)) {
         char b[80];
-        if (param(ct, "boundary", b, sizeof(b))) { multipart(o, &e, type, b, depth, shown); return; }
+        if (param(ct, "boundary", b, sizeof(b))) {
+            multipart(o, &e, type, b, depth, shown);
+            return;
+        }
     }
     if (!strncasecmp(type, "message/rfc822", 14)) {
         puts_(o, "\n--- Forwarded message ---\n");
@@ -329,16 +403,21 @@ static void entity(out_t *o, const char *p, const char *end, int depth, bool *sh
     }
     size_t n = (size_t)(e.bend - e.body);
     unsigned char *raw = malloc(n + 1);
-    if (!raw) { o->bad = true; return; }
+    if (!raw) {
+        o->bad = true;
+        return;
+    }
     memcpy(raw, e.body, n);
-    if (!strncasecmp(cte, "base64", 6)) n = unbase64(raw, n);
-    else if (!strncasecmp(cte, "quoted-printable", 16)) n = unqp(raw, n, false);
+    if (!strncasecmp(cte, "base64", 6))
+        n = unbase64(raw, n);
+    else if (!strncasecmp(cte, "quoted-printable", 16))
+        n = unqp(raw, n, false);
     bool attach = !strncasecmp(disp, "attachment", 10) || name[0];
     if (!strncasecmp(type, "text/", 5) && !attach) {
         if (*shown) puts_(o, "\n\n");
         *shown = true;
         if (!strcasecmp(type, "text/html")) {
-            out_t t = { 0 };
+            out_t t = {0};
             put_charset(&t, raw, n, charset);
             if (t.p) strip_html(o, t.p, t.len);
             free(t.p);
@@ -347,7 +426,8 @@ static void entity(out_t *o, const char *p, const char *end, int depth, bool *sh
         }
     } else {
         char line[300];
-        snprintf(line, sizeof(line), "\n[Attachment: %s, %s, %u bytes]\n", name[0] ? name : "(no name)", type, (unsigned)n);
+        snprintf(line, sizeof(line), "\n[Attachment: %s, %s, %u bytes]\n", name[0] ? name : "(no name)", type,
+                 (unsigned)n);
         puts_(o, line);
     }
     free(raw);
@@ -360,20 +440,20 @@ bool mime_is(const unsigned char *buf, size_t len)
     entity_t e;
     size_t n = len < 16384 ? len : 16384;
     split((const char *)buf, (const char *)buf + n, &e);
-    if (e.body == e.end + 0 && e.end == (const char *)buf + n) return false;     /* no blank line: no headers */
+    if (e.body == e.end + 0 && e.end == (const char *)buf + n) return false; /* no blank line: no headers */
     char v[128];
     bool mime = header(&e, "MIME-Version", v, sizeof(v)), type = header(&e, "Content-Type", v, sizeof(v));
-    int mailish = header(&e, "From", v, sizeof(v)) + header(&e, "Subject", v, sizeof(v)) + header(&e, "Date", v, sizeof(v)) +
-                  header(&e, "To", v, sizeof(v));
+    int mailish = header(&e, "From", v, sizeof(v)) + header(&e, "Subject", v, sizeof(v)) +
+                  header(&e, "Date", v, sizeof(v)) + header(&e, "To", v, sizeof(v));
     return (mime && (type || mailish)) || (type && mailish >= 2);
 }
 
 char *mime_render(const unsigned char *buf, size_t len, size_t *outlen)
 {
-    out_t o = { 0 };
+    out_t o = {0};
     entity_t e;
     split((const char *)buf, (const char *)buf + len, &e);
-    static const char *const show[] = { "From", "To", "Cc", "Date", "Subject" };
+    static const char *const show[] = {"From", "To", "Cc", "Date", "Subject"};
     for (int i = 0; i < 5; i++) {
         char v[1024];
         if (!header(&e, show[i], v, sizeof(v)) || !v[0]) continue;
@@ -386,7 +466,10 @@ char *mime_render(const unsigned char *buf, size_t len, size_t *outlen)
     bool shown = false;
     entity(&o, (const char *)buf, (const char *)buf + len, 0, &shown);
     puts_(&o, "\n");
-    if (o.bad) { free(o.p); return NULL; }
+    if (o.bad) {
+        free(o.p);
+        return NULL;
+    }
     *outlen = o.len;
     return o.p;
 }

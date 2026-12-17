@@ -1,9 +1,8 @@
 /*
  * A text console in the YUY2 framebuffer that behaves like libogc's: the same 8 x 16 font,
  * the same 16 pixel margin (102 x 28 cells, where GodModeWii's 640 pixels have 76 x 28), the same ANSI escapes and the
- * same 24-entry colour table (normal, bright and dim sets of the eight ANSI colours, as YUY2 pixel pairs), so GodModeWii's
- * interface code (and its colour themes, which rewrite that table) prints to it unchanged through
- * stdout.
+ * same 24-entry colour table (normal, bright and dim sets of the eight ANSI colours, as YUY2 pixel pairs), so
+ * GodModeWii's interface code (and its colour themes, which rewrite that table) prints to it unchanged through stdout.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -21,7 +20,7 @@ extern const uint8_t console_font_8x16[4096];
 #define CW 8
 #define CH 16
 
-static int cols, rows;                      /* set by con_init() from the framebuffer's size */
+static int cols, rows; /* set by con_init() from the framebuffer's size */
 static int cx, cy, saved_x, saved_y;
 static int fg = 7, bg = 0;
 static bool bold, dim;
@@ -40,7 +39,7 @@ static uint32_t yuy2_of(int r, int g, int b)
 void con_reset_colors(void)
 {
     static const uint8_t base[8][3] = {
-        { 0, 0, 0 }, { 1, 0, 0 }, { 0, 1, 0 }, { 1, 1, 0 }, { 0, 0, 1 }, { 1, 0, 1 }, { 0, 1, 1 }, { 1, 1, 1 },
+        {0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {1, 1, 0}, {0, 0, 1}, {1, 0, 1}, {0, 1, 1}, {1, 1, 1},
     };
     for (int c = 0; c < 8; c++) {
         int n = c == 7 ? 192 : 128;
@@ -50,12 +49,27 @@ void con_reset_colors(void)
     }
 }
 
-uint32_t *con_color_table(void) { return table; }
-int con_cols(void) { return cols; }
-int con_rows(void) { return rows; }
+uint32_t *con_color_table(void)
+{
+    return table;
+}
+int con_cols(void)
+{
+    return cols;
+}
+int con_rows(void)
+{
+    return rows;
+}
 
-static uint32_t fg_word(void) { return table[(dim ? 16 : bold ? 8 : 0) + fg]; }
-static uint32_t bg_word(void) { return table[bg]; }
+static uint32_t fg_word(void)
+{
+    return table[(dim ? 16 : bold ? 8 : 0) + fg];
+}
+static uint32_t bg_word(void)
+{
+    return table[bg];
+}
 
 /* One pixel pair: each half's luma from its own colour, the chroma averaged. */
 static inline uint32_t pair(uint32_t a, uint32_t b)
@@ -71,7 +85,7 @@ static void draw_char(int col, int row, uint8_t ch)
     uint32_t *fb = (uint32_t *)screen_xfb();
     const uint8_t *g = console_font_8x16 + ch * 16;
     uint32_t f = fg_word(), b = bg_word();
-    uint32_t pw[4] = { b, pair(b, f), pair(f, b), f };   /* 00, 01, 10, 11 */
+    uint32_t pw[4] = {b, pair(b, f), pair(f, b), f}; /* 00, 01, 10, 11 */
     int x = (X0 + col * CW) / 2;
     for (int y = 0; y < CH; y++) {
         uint32_t *line = fb + (Y0 + row * CH + y) * (SCREEN_W / 2) + x;
@@ -91,7 +105,8 @@ static void clear_cells(int row, int c0, int c1)
     if (c1 > cols) c1 = cols;
     for (int y = 0; y < CH; y++) {
         uint32_t *line = fb + (Y0 + row * CH + y) * (SCREEN_W / 2) + (X0 + c0 * CW) / 2;
-        for (int i = 0; i < (c1 - c0) * CW / 2; i++) line[i] = b;
+        for (int i = 0; i < (c1 - c0) * CW / 2; i++)
+            line[i] = b;
     }
 }
 
@@ -124,18 +139,38 @@ void con_clear(void)
 
 static void sgr(const int *p, int n)
 {
-    if (!n) { fg = 7; bg = 0; bold = dim = false; return; }
+    if (!n) {
+        fg = 7;
+        bg = 0;
+        bold = dim = false;
+        return;
+    }
     for (int i = 0; i < n; i++) {
         int v = p[i];
-        if (v == 0) { fg = 7; bg = 0; bold = dim = false; }
-        else if (v == 1) { bold = true; dim = false; }
-        else if (v == 2) { dim = true; bold = false; }
-        else if (v == 22) bold = dim = false;
-        else if (v >= 30 && v <= 37) fg = v - 30;
-        else if (v == 39) fg = 7;
-        else if (v >= 40 && v <= 47) bg = v - 40;
-        else if (v == 49) bg = 0;
-        else if (v >= 90 && v <= 97) { fg = v - 90; bold = true; }
+        if (v == 0) {
+            fg = 7;
+            bg = 0;
+            bold = dim = false;
+        } else if (v == 1) {
+            bold = true;
+            dim = false;
+        } else if (v == 2) {
+            dim = true;
+            bold = false;
+        } else if (v == 22)
+            bold = dim = false;
+        else if (v >= 30 && v <= 37)
+            fg = v - 30;
+        else if (v == 39)
+            fg = 7;
+        else if (v >= 40 && v <= 47)
+            bg = v - 40;
+        else if (v == 49)
+            bg = 0;
+        else if (v >= 90 && v <= 97) {
+            fg = v - 90;
+            bold = true;
+        }
     }
 }
 
@@ -143,7 +178,8 @@ static void escape(char cmd, const int *p, int n)
 {
     int a = n > 0 ? p[0] : 0, b = n > 1 ? p[1] : 0;
     switch (cmd) {
-    case 'H': case 'f':
+    case 'H':
+    case 'f':
         cy = (a ? a : 1) - 1;
         cx = (b ? b : 1) - 1;
         if (cy < 0) cy = 0;
@@ -151,25 +187,50 @@ static void escape(char cmd, const int *p, int n)
         if (cx < 0) cx = 0;
         if (cx > cols) cx = cols;
         break;
-    case 'A': cy -= a ? a : 1; if (cy < 0) cy = 0; break;
-    case 'B': cy += a ? a : 1; if (cy >= rows) cy = rows - 1; break;
-    case 'C': cx += a ? a : 1; if (cx > cols) cx = cols; break;
-    case 'D': cx -= a ? a : 1; if (cx < 0) cx = 0; break;
+    case 'A':
+        cy -= a ? a : 1;
+        if (cy < 0) cy = 0;
+        break;
+    case 'B':
+        cy += a ? a : 1;
+        if (cy >= rows) cy = rows - 1;
+        break;
+    case 'C':
+        cx += a ? a : 1;
+        if (cx > cols) cx = cols;
+        break;
+    case 'D':
+        cx -= a ? a : 1;
+        if (cx < 0) cx = 0;
+        break;
     case 'J':
-        if (a == 2) con_clear();
+        if (a == 2)
+            con_clear();
         else if (a == 0) {
             clear_cells(cy, cx, cols);
-            for (int r = cy + 1; r < rows; r++) clear_cells(r, 0, cols);
+            for (int r = cy + 1; r < rows; r++)
+                clear_cells(r, 0, cols);
         }
         break;
     case 'K':
-        if (a == 0) clear_cells(cy, cx, cols);
-        else if (a == 1) clear_cells(cy, 0, cx + 1);
-        else clear_cells(cy, 0, cols);
+        if (a == 0)
+            clear_cells(cy, cx, cols);
+        else if (a == 1)
+            clear_cells(cy, 0, cx + 1);
+        else
+            clear_cells(cy, 0, cols);
         break;
-    case 'm': sgr(p, n); break;
-    case 's': saved_x = cx; saved_y = cy; break;
-    case 'u': cx = saved_x; cy = saved_y; break;
+    case 'm':
+        sgr(p, n);
+        break;
+    case 's':
+        saved_x = cx;
+        saved_y = cy;
+        break;
+    case 'u':
+        cx = saved_x;
+        cy = saved_y;
+        break;
     }
 }
 
@@ -210,11 +271,22 @@ void con_write(const char *s, size_t len)
             continue;
         }
         switch (c) {
-        case 0x1b: state = S_ESC; break;
-        case '\n': newline(); break;
-        case '\r': cx = 0; break;
-        case '\b': if (cx > 0) cx--; break;
-        case '\t': cx = (cx + 4) & ~3; if (cx >= cols) newline(); break;
+        case 0x1b:
+            state = S_ESC;
+            break;
+        case '\n':
+            newline();
+            break;
+        case '\r':
+            cx = 0;
+            break;
+        case '\b':
+            if (cx > 0) cx--;
+            break;
+        case '\t':
+            cx = (cx + 4) & ~3;
+            if (cx >= cols) newline();
+            break;
         default:
             if (cx >= cols) newline();
             draw_char(cx++, cy, c);
@@ -227,15 +299,17 @@ void con_write(const char *s, size_t len)
 
 static bool muted;
 static OSThread *owner;
-void con_mute(bool on) { muted = on; }
+void con_mute(bool on)
+{
+    muted = on;
+}
 
 static ssize_t con_write_r(struct _reent *r, void *fd, const char *ptr, size_t len)
 {
     (void)r;
     (void)fd;
     /* only the app's own thread: projectM's thread prints its log, which landed mid-screen and moved the cursor */
-    if (!muted && OSGetCurrentThread() == owner)
-        con_write(ptr, len);
+    if (!muted && OSGetCurrentThread() == owner) con_write(ptr, len);
     return (ssize_t)len;
 }
 
@@ -247,12 +321,12 @@ static ssize_t discard_write(struct _reent *r, void *fd, const char *ptr, size_t
     return (ssize_t)len;
 }
 
-static const devoptab_t con_tab = { .name = "stdout", .write_r = con_write_r };
-static const devoptab_t discard_tab = { .name = "stderr", .write_r = discard_write };
+static const devoptab_t con_tab = {.name = "stdout", .write_r = con_write_r};
+static const devoptab_t discard_tab = {.name = "stderr", .write_r = discard_write};
 
 void con_init(void)
 {
-    cols = (SCREEN_W - 2 * X0) / CW;            /* 102 x 28 cells */
+    cols = (SCREEN_W - 2 * X0) / CW; /* 102 x 28 cells */
     rows = (SCREEN_H - 2 * Y0) / CH;
     con_reset_colors();
     owner = OSGetCurrentThread();

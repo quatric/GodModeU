@@ -36,7 +36,10 @@ static int32_t vsrc_read(void *ctx, uint64_t off, void *buf, uint32_t len)
     }
     return (int32_t)done;
 }
-static void vsrc_close(void *ctx) { (void)ctx; }
+static void vsrc_close(void *ctx)
+{
+    (void)ctx;
+}
 
 static bool mkdirs(const char *dir)
 {
@@ -48,7 +51,11 @@ static bool mkdirs(const char *dir)
     return vfs_mkdir(dir) || (vfs_stat(dir, &is_dir, NULL) && is_dir);
 }
 
-static bool vio_mkdirs(void *ctx, const char *dir) { (void)ctx; return mkdirs(dir); }
+static bool vio_mkdirs(void *ctx, const char *dir)
+{
+    (void)ctx;
+    return mkdirs(dir);
+}
 static void *vio_open(void *ctx, const char *path)
 {
     (void)ctx;
@@ -80,7 +87,11 @@ static bool vio_close(void *ctx, void *fh)
     free(fh);
     return ok;
 }
-static void vio_remove(void *ctx, const char *path) { (void)ctx; vfs_remove(path, false); }
+static void vio_remove(void *ctx, const char *path)
+{
+    (void)ctx;
+    vfs_remove(path, false);
+}
 
 static void progress(const char *name, const char *what, u64 done, u64 total)
 {
@@ -110,7 +121,7 @@ bool wad_is_dlc(const char *path)
     uint64_t tid = 0;
     bool ok = false;
     if (ftype_detect(path) == FT_WAD && vfs_open_read(&f, path)) {
-        src_t s = { vsrc_read, vsrc_close, &f, f.size };
+        src_t s = {vsrc_read, vsrc_close, &f, f.size};
         ok = w2b_peek(&s, &tid) && (tid >> 32) == 0x00010005;
         vfs_close(&f);
     }
@@ -138,9 +149,9 @@ int wad_split_paths(char **paths, int n)
         ui_message("SPLIT DLC WAD", C_RED, "Insert a writable SD card (or USB drive) for the split WADs.");
         return 0;
     }
-    static const int sizes[] = { 1, 5, 10, 20, 50 };
-    const char *items[] = { "1 content per WAD", "5 contents per WAD", "10 contents per WAD", "20 contents per WAD",
-                            "50 contents per WAD" };
+    static const int sizes[] = {1, 5, 10, 20, 50};
+    const char *items[] = {"1 content per WAD", "5 contents per WAD", "10 contents per WAD", "20 contents per WAD",
+                           "50 contents per WAD"};
     char q[600];
     snprintf(q, sizeof(q),
              "Split %d DLC WAD%s into small WADs, the way dlc-wad-splitter does it?\n\n"
@@ -166,12 +177,12 @@ int wad_split_paths(char **paths, int n)
         vfs_file f;
         if (vfs_open_read(&f, paths[i])) {
             vfs_unbuffered(&f);
-            src_t s = { vsrc_read, vsrc_close, &f, f.size };
+            src_t s = {vsrc_read, vsrc_close, &f, f.size};
             uint64_t tid = 0;
             w2b_peek(&s, &tid);
             char base[24];
             snprintf(base, sizeof(base), "%016llx", (unsigned long long)tid);
-            w2b_io_t io = { (void *)name, vio_mkdirs, vio_open, vio_write, vio_close, vio_remove, split_progress };
+            w2b_io_t io = {(void *)name, vio_mkdirs, vio_open, vio_write, vio_close, vio_remove, split_progress};
             progress(name, "Looking for the contents...", 0, 1);
             made = w2b_split(&s, dir, base, sizes[r], &io, &res);
             vfs_close(&f);

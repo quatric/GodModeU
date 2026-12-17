@@ -15,14 +15,14 @@ typedef struct wlayout wlayout_t;
 typedef uint8_t *(*wl_load_fn)(void *ctx, const char *name, uint32_t *len);
 
 typedef struct {
-    float w, h;                             /* the layout's screen */
+    float w, h; /* the layout's screen */
     int panes, pictures, texts, windows, parts, hidden;
-    int textures, missing;                  /* textures named, and how many of those weren't found */
+    int textures, missing; /* textures named, and how many of those weren't found */
 } wlayout_info_t;
 
 enum {
-    WL_HIDDEN = 1,                          /* draw hidden panes too */
-    WL_BOXES = 2,                           /* outline every pane */
+    WL_HIDDEN = 1, /* draw hidden panes too */
+    WL_BOXES = 2,  /* outline every pane */
 };
 
 /* The layout in b (which may be freed afterwards); its textures and parts come through load. NULL with

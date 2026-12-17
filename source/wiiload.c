@@ -30,14 +30,17 @@
 #include "install.h"
 #include "ftype.h"
 
-#define WIILOAD_PORT  4299
-#define IOS_NONBLOCK  0x04
-#define IDLE_MS       (15 * 1000)          /* a client that stops sending is dropped */
-#define CHUNK         (32 * 1024)
-#define SIZE_MAX_IN   (512u << 20)
-#define LOG_LINES     8
+#define WIILOAD_PORT 4299
+#define IOS_NONBLOCK 0x04
+#define IDLE_MS      (15 * 1000) /* a client that stops sending is dropped */
+#define CHUNK        (32 * 1024)
+#define SIZE_MAX_IN  (512u << 20)
+#define LOG_LINES    8
 
-static u64 now_ms(void) { return ticks_to_millisecs(gettime()); }
+static u64 now_ms(void)
+{
+    return ticks_to_millisecs(gettime());
+}
 
 static char logbuf[LOG_LINES][96];
 static int log_n;
@@ -63,8 +66,7 @@ static bool lan_peer(u32 ip_net)
 {
     u32 ip = ntohl(ip_net);
     u32 a = ip >> 24, b = (ip >> 16) & 0xFF;
-    return a == 10 || (a == 172 && b >= 16 && b <= 31) || (a == 192 && b == 168) ||
-           (a == 169 && b == 254) || a == 127;
+    return a == 10 || (a == 172 && b >= 16 && b <= 31) || (a == 192 && b == 168) || (a == 169 && b == 254) || a == 127;
 }
 
 static s32 make_listener(void)
@@ -100,13 +102,15 @@ static void draw(u32 ip, int dev, bool full, const char *busy, u64 done, u64 tot
     ui_field(2, 1, cols - 2, busy ? "Receiving" : "Waiting for wiiload");
     ui_color(C_WHITE, true);
 
-    ui_field(4, 1, cols - 2, "Address :  %u.%u.%u.%u  (port %d)", ip >> 24, (ip >> 16) & 255,
-             (ip >> 8) & 255, ip & 255, WIILOAD_PORT);
-    ui_field(5, 1, cols - 2, "Send    :  WIILOAD=tcp:%u.%u.%u.%u wiiload <file>", ip >> 24,
-             (ip >> 16) & 255, (ip >> 8) & 255, ip & 255);
+    ui_field(4, 1, cols - 2, "Address :  %u.%u.%u.%u  (port %d)", ip >> 24, (ip >> 16) & 255, (ip >> 8) & 255, ip & 255,
+             WIILOAD_PORT);
+    ui_field(5, 1, cols - 2, "Send    :  WIILOAD=tcp:%u.%u.%u.%u wiiload <file>", ip >> 24, (ip >> 16) & 255,
+             (ip >> 8) & 255, ip & 255);
     ui_color(C_YELLOW, true);
     ui_field(6, 1, cols - 2, "Drive   :  %s",
-             dev < 0 ? "no drive to put it on!" : dev == DEV_SD ? "SD card" : g_devs[dev].tag);
+             dev < 0         ? "no drive to put it on!"
+             : dev == DEV_SD ? "SD card"
+                             : g_devs[dev].tag);
     ui_color(C_WHITE, false);
     ui_field(7, 1, cols - 2, "Apps    :  .zip / .7z / .rar / .rpx / .wuhb go into wiiu/apps/");
     ui_color(C_CYAN, true);
@@ -141,8 +145,7 @@ static void draw(u32 ip, int dev, bool full, const char *busy, u64 done, u64 tot
     }
 
     ui_color(C_CYAN, true);
-    ui_field(rows - 2, 1, cols - 2,
-             busy ? "Hold B: cancel" : "1: SD card / USB drive    B / HOME: stop");
+    ui_field(rows - 2, 1, cols - 2, busy ? "Hold B: cancel" : "1: SD card / USB drive    B / HOME: stop");
     ui_reset();
 }
 
@@ -193,10 +196,9 @@ static void safe_name(char *out, size_t sz, const char *in)
     size_t k = 0;
     for (; *in && k + 1 < sz; in++) {
         unsigned char ch = *in;
-        out[k++] = (ch < 0x20 || ch == ':' || ch == '*' || ch == '?' || ch == '"' || ch == '<' ||
-                    ch == '>' || ch == '|')
-                       ? '_'
-                       : ch;
+        out[k++] =
+            (ch < 0x20 || ch == ':' || ch == '*' || ch == '?' || ch == '"' || ch == '<' || ch == '>' || ch == '|') ? '_'
+                                                                                                                   : ch;
     }
     out[k] = 0;
     if (!k || !strcmp(out, ".") || !strcmp(out, "..")) snprintf(out, sz, "wiiload.bin");
@@ -286,7 +288,7 @@ static bool receive(conn_t *c, char *path, size_t pathsz, u8 *head, u32 *headn)
                     break;
                 }
                 dn = CHUNK - z.avail_out;
-                if (dn > size - wrote) {        /* more than the sender said: stop before it fills the drive */
+                if (dn > size - wrote) { /* more than the sender said: stop before it fills the drive */
                     wl_log("Got more than the %u bytes expected", (unsigned)size);
                     ok = false;
                     break;
@@ -345,8 +347,10 @@ static bool receive(conn_t *c, char *path, size_t pathsz, u8 *head, u32 *headn)
      * zip: many formats are zips inside (.mym themes, .epub ...), so only a name ending in .zip is
      * installed as one */
     const char *ext = NULL;
-    if (*headn >= 6 && !memcmp(head, "7z\xBC\xAF\x27\x1C", 6)) ext = ".7z";
-    else if (*headn >= 4 && !memcmp(head, "Rar!", 4)) ext = ".rar";
+    if (*headn >= 6 && !memcmp(head, "7z\xBC\xAF\x27\x1C", 6))
+        ext = ".7z";
+    else if (*headn >= 4 && !memcmp(head, "Rar!", 4))
+        ext = ".rar";
     /* Wii U programs keep their own name: an .rpx is an ELF too, and a .wuhb has its own magic */
     if (ext) {
         char *dot = strrchr(name, '.');
@@ -366,8 +370,8 @@ static bool receive(conn_t *c, char *path, size_t pathsz, u8 *head, u32 *headn)
     }
     char sz[24];
     ui_fmt_size(sz, sizeof(sz), size);
-    wl_log("Received %s (%s) from %u.%u.%u.%u", name, sz, c->ip >> 24, (c->ip >> 16) & 255,
-           (c->ip >> 8) & 255, c->ip & 255);
+    wl_log("Received %s (%s) from %u.%u.%u.%u", name, sz, c->ip >> 24, (c->ip >> 16) & 255, (c->ip >> 8) & 255,
+           c->ip & 255);
     return true;
 }
 
@@ -389,8 +393,7 @@ static bool install_progress(const char *file, u64 done, u64 total)
 }
 
 /* true when the user chose to start the program now */
-static bool handle(const char *path, const u8 *head, u32 headn, int dev, char *launch,
-                   size_t launchsz)
+static bool handle(const char *path, const u8 *head, u32 headn, int dev, char *launch, size_t launchsz)
 {
     const char *name = vfs_basename(path);
 
@@ -451,8 +454,10 @@ static bool handle(const char *path, const u8 *head, u32 headn, int dev, char *l
             return false;
         }
         char q[300];
-        snprintf(q, sizeof(q), "\"%s\" already exists at the root of the %s.\n\nReplace it with the file "
-                 "just received? (No keeps the new one in GodModeU/wiiload.)", name, g_devs[dev].tag);
+        snprintf(q, sizeof(q),
+                 "\"%s\" already exists at the root of the %s.\n\nReplace it with the file "
+                 "just received? (No keeps the new one in GodModeU/wiiload.)",
+                 name, g_devs[dev].tag);
 #ifdef GMW_AUTOTEST
         wl_log("Would ask: replace %s at the root? (answered yes)", name);
         bool replace = true;
@@ -512,15 +517,15 @@ bool wiiload_run(char *launch, size_t launchsz)
         if (s >= 0) {
             u32 pip = ntohl(a.sin_addr.s_addr);
             if (!lan_peer(a.sin_addr.s_addr)) {
-                wl_log("Refused %u.%u.%u.%u: not on the local network", pip >> 24,
-                       (pip >> 16) & 255, (pip >> 8) & 255, pip & 255);
+                wl_log("Refused %u.%u.%u.%u: not on the local network", pip >> 24, (pip >> 16) & 255, (pip >> 8) & 255,
+                       pip & 255);
                 net_close(s);
             } else if (dev < 0) {
                 wl_log("Nowhere to put it: insert an SD card or a USB drive");
                 net_close(s);
             } else {
                 net_fcntl(s, F_SETFL, IOS_NONBLOCK);
-                conn_t c = { s, now_ms(), pip, dev };
+                conn_t c = {s, now_ms(), pip, dev};
                 char path[VFS_PATH_MAX];
                 u8 head[0x100];
                 u32 headn = 0;
@@ -536,7 +541,7 @@ bool wiiload_run(char *launch, size_t launchsz)
 #ifdef GMW_AUTOTEST
                 draw(ip, dev, true, NULL, 0, 0);
                 ui_test_dump();
-                break;                              /* test builds: one upload */
+                break; /* test builds: one upload */
 #endif
             }
         }
