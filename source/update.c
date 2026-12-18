@@ -46,17 +46,43 @@ static void hbl_app_path(int argc, char **argv)
         WIIUUPDATE_SetAppPath("sd:/wiiu/apps/GodModeU/GodModeU.rpx");
 }
 
+/* Crash reports go here, only if the user says yes after a crash */
+#define CRASH_DSN "https://99268e23f2659cae3af88bb62ed9b6f5@o107347.ingest.us.sentry.io/4512625222615040"
+
 void update_start(int argc, char **argv)
 {
     hbl_app_path(argc, argv);
     WIIUUPDATE_SetQuitCheck(quit_check);
     WIIUUPDATE_SetUserAgent("GodModeU/" GMW_VERSION
                             " ( https://github.com/quatric/GodModeU )"); /* MusicBrainz asks for it */
+    WIIUUPDATE_CrashInit("GodModeU", GMW_VERSION, CRASH_DSN, NULL);
     WIIUUPDATE_Start("quatric", "GodModeU", GMW_VERSION);
+}
+
+/* A report of an earlier crash is asked about once; only a yes sends it */
+static void crash_poll(void)
+{
+    static bool asked;
+    if (asked) return;
+    asked = true;
+    if (!WIIUUPDATE_CrashPending()) return;
+    if (!ui_confirm("CRASH REPORT", C_CYAN,
+                    "GodModeU crashed last time.\n\nSend a crash report to help fix it? It has the error, the call "
+                    "stack and your IP address. No files or names.")) {
+        WIIUUPDATE_CrashDiscard();
+        return;
+    }
+    ui_busy_begin("sending report");
+    ui_busy_tick();
+    int st = WIIUUPDATE_CrashSend();
+    ui_busy_end();
+    ui_message(st >= 200 && st < 300 ? "SENT" : "NOT SENT", st >= 200 && st < 300 ? C_GREEN : C_RED,
+               st >= 200 && st < 300 ? "Thank you." : "It could not be sent. You will be asked again next time.");
 }
 
 int update_poll(void)
 {
+    crash_poll();
     if (!WIIUUPDATE_TakeNotice()) return 0;
 
     char text[320];
