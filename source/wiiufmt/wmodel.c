@@ -1214,7 +1214,9 @@ static void raster(target_t *t, const cv_t *a, const cv_t *b, const cv_t *c, con
                 u -= floorf(u);
                 v -= floorf(v);
                 int ix = (int)(u * tx->w), iy = (int)(v * tx->h);
+                if (ix < 0) ix = 0;
                 if (ix >= tx->w) ix = tx->w - 1;
+                if (iy < 0) iy = 0;
                 if (iy >= tx->h) iy = tx->h - 1;
                 const uint8_t *s = tx->rgba + ((size_t)iy * tx->w + ix) * 4;
                 if (tx->alpha && s[3] < 128) continue;

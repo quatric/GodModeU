@@ -339,15 +339,19 @@ static void aamp_value(sb_t *s, const uint8_t *b, uint32_t n, uint32_t at, uint3
     if (at + len > n) len = n - at;
     switch (type) {
     case 0:
+        if (v2 && n - at < 4) { sb_put(s, "<bad>\n", 6); return; }
         pf(s, "%s\n", (v2 ? e32(b + at, le) : b[at]) ? "true" : "false");
         break;
     case 1:
+        if (n - at < 4 || (!v2 && len < 4)) { sb_put(s, "<bad>\n", 6); return; }
         pf(s, "%g\n", (double)ef(b + at, le));
         break;
     case 2:
+        if (n - at < 4 || (!v2 && len < 4)) { sb_put(s, "<bad>\n", 6); return; }
         pf(s, "%d\n", (int)e32(b + at, le));
         break;
     case 17:
+        if (n - at < 4 || (!v2 && len < 4)) { sb_put(s, "<bad>\n", 6); return; }
         pf(s, "%uu\n", (unsigned)e32(b + at, le));
         break;
     case 3:
@@ -511,8 +515,9 @@ static bool dump_flyt(sb_t *s, const uint8_t *b, uint32_t n)
     uint32_t pos = hs;
     for (uint32_t k = 0; k < ns && pos + 8 <= n && !s->full; k++) {
         const uint8_t *h = b + pos;
-        uint32_t sz = e32(h + 4, le), end = pos + sz;
-        if (sz < 8 || end > n) break;
+        uint32_t sz = e32(h + 4, le);
+        if (sz < 8 || sz > n - pos) break;
+        uint32_t end = pos + sz;
         if (!memcmp(h, "lyt1", 4) && sz >= 0x14)
             pf(s, "layout %gx%g%s\n", (double)ef(h + 0xC, le), (double)ef(h + 0x10, le),
                h[8] ? ", drawn from the center" : "");
@@ -588,8 +593,9 @@ static bool dump_flan(sb_t *s, const uint8_t *b, uint32_t n)
     uint32_t pos = hs;
     for (uint32_t k = 0; k < ns && pos + 8 <= n && !s->full; k++) {
         const uint8_t *h = b + pos;
-        uint32_t sz = e32(h + 4, le), end = pos + sz;
-        if (sz < 8 || end > n) break;
+        uint32_t sz = e32(h + 4, le);
+        if (sz < 8 || sz > n - pos) break;
+        uint32_t end = pos + sz;
         if (!memcmp(h, "pat1", 4) && sz >= 0x1C) {
             uint32_t gc = e16(h + 0xA, le), no = e32(h + 0xC, le), go = e32(h + 0x10, le);
             pf(s, "tag \"%s\", frames %d to %d\n", cstr(b, n, (uint64_t)pos + no, t, sizeof(t)),
@@ -603,8 +609,9 @@ static bool dump_flan(sb_t *s, const uint8_t *b, uint32_t n)
             for (uint32_t i = 0; i < tc && pos + 0x14 + i * 4 + 4 <= end; i++)
                 pf(s, "  texture %s\n", cstr(b, n, (uint64_t)pos + 0x14 + e32(h + 0x14 + i * 4, le), t, sizeof(t)));
             for (uint32_t i = 0; i < ec && pos + eo + i * 4 + 4 <= end && !s->full; i++) {
-                uint32_t ent = pos + e32(h + eo + i * 4, le);
-                if (ent + 0x24 > end) continue;
+                uint32_t eoff = e32(h + eo + i * 4, le);
+                if (eoff > end - pos || end - pos - eoff < 0x24) continue;
+                uint32_t ent = pos + eoff;
                 uint32_t tags = b[ent + 0x1C];
                 pf(s, "  %s %s:", b[ent + 0x1D] ? "material" : "pane", nm(b, n, ent, 0x1C, t));
                 for (uint32_t j = 0; j < tags && ent + 0x20 + j * 4 + 4 <= end; j++) {
@@ -645,8 +652,9 @@ static bool dump_fseq(sb_t *s, const uint8_t *b, uint32_t n)
         pf(s, "%u labels:\n", (unsigned)cnt);
         char t[128];
         for (uint32_t i = 0; i < cnt && labl + 12 + i * 8 + 8 <= n && !s->full; i++) {
-            uint32_t lo = labl + 8 + e32(b + labl + 12 + i * 8 + 4, le);
-            if (lo + 16 > n) continue;
+            uint32_t loff = e32(b + labl + 12 + i * 8 + 4, le);
+            if (loff > n - labl - 8 || n - labl - 8 - loff < 16) continue;
+            uint32_t lo = labl + 8 + loff;
             uint32_t at = e32(b + lo + 4, le), len = e32(b + lo + 8, le);
             if (len > sizeof(t) - 1) len = sizeof(t) - 1;
             pf(s, "  %-40s at %06X\n", nm(b, n, lo + 12, len, t), (unsigned)at);

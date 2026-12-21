@@ -971,7 +971,7 @@ static int parse_nut(const uint8_t *b, uint32_t n, wtex_add_fn add, void *ctx)
         const uint8_t *h = b + hp;
         uint32_t total = b32(h), dsz = b32(h + 8);
         unsigned hsz = b16(h + 0xC), fmt = h[0x13], w = b16(h + 0x14), hh = b16(h + 0x16);
-        if (hsz < 0x30 || (uint64_t)hp + hsz > n || !w || !hh) break;
+        if (hsz < 0x30 || (uint64_t)hp + hsz > n || !w || !hh || w > MAX_DIM || hh > MAX_DIM) break;
         uint32_t at = ver >= 0x200 ? dp : hp + hsz;
         if (ver < 0x200 && !dsz) dsz = total > hsz ? total - hsz : 0;
         if ((uint64_t)at + dsz > n) break;
@@ -1035,6 +1035,7 @@ static int parse_dds(const uint8_t *b, uint32_t n, const char *name, wtex_add_fn
 {
     if (n < 128 || memcmp(b, "DDS ", 4) || l32(b + 4) != 124) return 0;
     unsigned h = l32(b + 12), w = l32(b + 16);
+    if (!w || !h || w > MAX_DIM || h > MAX_DIM) return 0;
     uint32_t pff = l32(b + 80), four = l32(b + 84), bits = l32(b + 88);
     uint32_t data = 128;
     wtex_t *t = calloc(1, sizeof(*t));
