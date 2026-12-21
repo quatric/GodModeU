@@ -514,7 +514,7 @@ static const char *nm(const uint8_t *b, uint32_t n, uint32_t at, uint32_t max, c
 /* "txl1" / "fnl1": u16 count, pad, u32 offsets from +0xC */
 static void name_list(sb_t *s, const uint8_t *b, uint32_t n, uint32_t sec, uint32_t end, bool le, const char *what)
 {
-    uint32_t cnt = e16(b + sec + 8, le);
+    uint32_t cnt = end - sec >= 0xC ? e16(b + sec + 8, le) : 0;
     pf(s, "%s (%u):\n", what, (unsigned)cnt);
     char t[128];
     for (uint32_t i = 0; i < cnt && sec + 0xC + i * 4 + 4 <= end; i++)
@@ -542,7 +542,7 @@ static bool dump_flyt(sb_t *s, const uint8_t *b, uint32_t n)
             name_list(s, b, n, pos, end, le, "textures");
         else if (!memcmp(h, "fnl1", 4))
             name_list(s, b, n, pos, end, le, "fonts");
-        else if (!memcmp(h, "mat1", 4)) {
+        else if (!memcmp(h, "mat1", 4) && sz >= 0xC) {
             uint32_t cnt = e16(h + 8, le);
             pf(s, "materials (%u):\n", (unsigned)cnt);
             for (uint32_t i = 0; i < cnt && pos + 0xC + i * 4 + 4 <= end; i++)
@@ -570,7 +570,7 @@ static bool dump_flyt(sb_t *s, const uint8_t *b, uint32_t n)
         } else if (!memcmp(h, "grp1", 4) && sz >= 0x24) {
             indent(s, d);
             pf(s, "group \"%s\"\n", nm(b, n, pos + 8, 0x18, t));
-        } else if (!memcmp(h, "usd1", 4)) {
+        } else if (!memcmp(h, "usd1", 4) && sz >= 0xC) {
             indent(s, d + 1);
             pf(s, "user data (%u entries)\n", (unsigned)e16(h + 8, le));
         } else {
@@ -617,7 +617,7 @@ static bool dump_flan(sb_t *s, const uint8_t *b, uint32_t n)
             uint32_t gc = e16(h + 0xA, le), no = e32(h + 0xC, le), go = e32(h + 0x10, le);
             pf(s, "tag \"%s\", frames %d to %d\n", cstr(b, n, (uint64_t)pos + no, t, sizeof(t)),
                (int)(int16_t)e16(h + 0x14, le), (int)(int16_t)e16(h + 0x16, le));
-            for (uint32_t i = 0; i < gc && pos + go + (i + 1) * 0x24ull <= end; i++)
+            for (uint32_t i = 0; i < gc && (uint64_t)pos + go + (i + 1) * 0x24ull <= end; i++)
                 pf(s, "  group %s\n", nm(b, n, pos + go + i * 0x24, 0x24, t));
         } else if (!memcmp(h, "pai1", 4) && sz >= 0x14) {
             uint32_t frames = e16(h + 8, le), tc = e16(h + 0xC, le), ec = e16(h + 0xE, le), eo = e32(h + 0x10, le);
@@ -625,14 +625,14 @@ static bool dump_flan(sb_t *s, const uint8_t *b, uint32_t n)
                h[0xA] ? ", looped" : "", (unsigned)tc, (unsigned)ec);
             for (uint32_t i = 0; i < tc && pos + 0x14 + i * 4 + 4 <= end; i++)
                 pf(s, "  texture %s\n", cstr(b, n, (uint64_t)pos + 0x14 + e32(h + 0x14 + i * 4, le), t, sizeof(t)));
-            for (uint32_t i = 0; i < ec && pos + eo + i * 4 + 4 <= end && !s->full; i++) {
+            for (uint32_t i = 0; i < ec && (uint64_t)pos + eo + i * 4 + 4 <= end && !s->full; i++) {
                 uint32_t eoff = e32(h + eo + i * 4, le);
                 if (eoff > end - pos || end - pos - eoff < 0x24) continue;
                 uint32_t ent = pos + eoff;
                 uint32_t tags = b[ent + 0x1C];
                 pf(s, "  %s %s:", b[ent + 0x1D] ? "material" : "pane", nm(b, n, ent, 0x1C, t));
                 for (uint32_t j = 0; j < tags && ent + 0x20 + j * 4 + 4 <= end; j++) {
-                    uint32_t tg = ent + e32(b + ent + 0x20 + j * 4, le);
+                    uint64_t tg = (uint64_t)ent + e32(b + ent + 0x20 + j * 4, le);
                     if (tg + 4 <= end) pf(s, "%s %s", j ? "," : "", curve_name(b + tg));
                 }
                 sb_put(s, "\n", 1);

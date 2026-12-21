@@ -1156,8 +1156,9 @@ typedef struct {
 static void line(target_t *t, float x0, float y0, float x1, float y1, const uint8_t c[3])
 {
     float dx = x1 - x0, dy = y1 - y0;
-    int steps = (int)(fabsf(dx) > fabsf(dy) ? fabsf(dx) : fabsf(dy)) + 1;
-    if (steps > 4096) return;
+    float len = fabsf(dx) > fabsf(dy) ? fabsf(dx) : fabsf(dy);
+    if (!(len < 4096)) return; /* also not a number */
+    int steps = (int)len + 1;
     for (int i = 0; i <= steps; i++) {
         int x = (int)(x0 + dx * i / steps), y = (int)(y0 + dy * i / steps);
         if (x >= 0 && y >= 0 && x < t->w && y < t->h) memcpy(t->rgb + ((size_t)y * t->w + x) * 3, c, 3);

@@ -300,8 +300,10 @@ void usage_browse(const char *start)
                     char *one[1] = {child};
                     ops_delete(one, 1);
                     int dev = vfs_dev_of(dir);
-                    if (dev >= 0) vfs_space_changed(dev);
-                    vfs_update_space(dev);
+                    if (dev >= 0) {
+                        vfs_space_changed(dev);
+                        vfs_update_space(dev);
+                    }
                     int keep = cursor;
                     urow *nr;
                     int nn;

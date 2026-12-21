@@ -1337,7 +1337,8 @@ static archive_t *open_u8(const src_t *file, const char *name)
     uint8_t h[0x10];
     if (!src_read_full(file, base, h, 0x10)) return NULL;
     uint32_t root_off = be32(h + 4), hdr_size = be32(h + 8);
-    if (root_off != 0x20 || hdr_size < 0x20 + 12 || hdr_size > 64u * 1024 * 1024) return NULL;
+    /* hdr_size counts the nodes and names only: an empty archive is the root node and its "" (13 bytes) */
+    if (root_off != 0x20 || hdr_size < 12 + 1 || hdr_size > 64u * 1024 * 1024) return NULL;
 
     uint8_t *tab = malloc(hdr_size);
     if (!tab) {

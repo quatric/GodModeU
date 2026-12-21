@@ -1146,8 +1146,8 @@ static void quad(canvas_t *cv, const mtx_t *m, const fill_t *f, const float xy[4
 
 static void line(canvas_t *cv, float x0, float y0, float x1, float y1, const uint8_t *c)
 {
-    int n = (int)(fmaxf(fabsf(x1 - x0), fabsf(y1 - y0))) + 1;
-    if (n > 8192) n = 8192;
+    float len = fmaxf(fabsf(x1 - x0), fabsf(y1 - y0));
+    int n = len < 8191 ? (int)len + 1 : 8192;
     for (int i = 0; i <= n; i++) {
         int x = (int)(x0 + (x1 - x0) * i / n), y = (int)(y0 + (y1 - y0) * i / n);
         if (x < 0 || y < 0 || x >= cv->w || y >= cv->h) continue;
