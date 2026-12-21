@@ -3,7 +3,7 @@
 
 #include <stdbool.h>
 
-#define GMW_VERSION "0.9.1"
+#define GMW_VERSION "0.10.0"
 
 enum { EXIT_LOADER, EXIT_MENU, EXIT_POWEROFF, EXIT_RESTART, EXIT_REBOOT, EXIT_LAUNCH };
 
