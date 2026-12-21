@@ -339,19 +339,31 @@ static void aamp_value(sb_t *s, const uint8_t *b, uint32_t n, uint32_t at, uint3
     if (at + len > n) len = n - at;
     switch (type) {
     case 0:
-        if (v2 && n - at < 4) { sb_put(s, "<bad>\n", 6); return; }
+        if (v2 && n - at < 4) {
+            sb_put(s, "<bad>\n", 6);
+            return;
+        }
         pf(s, "%s\n", (v2 ? e32(b + at, le) : b[at]) ? "true" : "false");
         break;
     case 1:
-        if (n - at < 4 || (!v2 && len < 4)) { sb_put(s, "<bad>\n", 6); return; }
+        if (n - at < 4 || (!v2 && len < 4)) {
+            sb_put(s, "<bad>\n", 6);
+            return;
+        }
         pf(s, "%g\n", (double)ef(b + at, le));
         break;
     case 2:
-        if (n - at < 4 || (!v2 && len < 4)) { sb_put(s, "<bad>\n", 6); return; }
+        if (n - at < 4 || (!v2 && len < 4)) {
+            sb_put(s, "<bad>\n", 6);
+            return;
+        }
         pf(s, "%d\n", (int)e32(b + at, le));
         break;
     case 17:
-        if (n - at < 4 || (!v2 && len < 4)) { sb_put(s, "<bad>\n", 6); return; }
+        if (n - at < 4 || (!v2 && len < 4)) {
+            sb_put(s, "<bad>\n", 6);
+            return;
+        }
         pf(s, "%uu\n", (unsigned)e32(b + at, le));
         break;
     case 3:
