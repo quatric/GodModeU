@@ -335,7 +335,8 @@ int32_t ASND_GetFirstUnusedVoice(void)
 static int32_t set_voice(int32_t n, int32_t format, int32_t pitch, void *snd, int32_t size, int32_t vl, int32_t vr,
                          ASNDVoiceCallback cb, bool infinite)
 {
-    if (n < 0 || n >= MAX_SND_VOICES || !snd || format < 0 || format > 7 || size < frame_bytes(format)) return SND_INVALID;
+    if (n < 0 || n >= MAX_SND_VOICES || !snd || format < 0 || format > 7 || size < frame_bytes(format))
+        return SND_INVALID;
     if (!inited) ASND_Init();
     if (!inited) return SND_INVALID;
     OSLockMutex(&lock);
