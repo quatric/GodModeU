@@ -696,7 +696,10 @@ static bool disc_open(wimg_t *im, const char *path, disc_t *d, char *err, size_t
         const u8 *fe = fst + 0x20 + ecount + e * 16;
         u64 noff = be32(fe) & 0xFFFFFF;
         if (nameoff + noff >= 0x8000) continue;
-        const char *name = (const char *)fst + nameoff + noff;
+        size_t max_name = (size_t)(0x8000 - (nameoff + noff));
+        const char *raw_name = (const char *)fst + nameoff + noff;
+        if (!memchr(raw_name, 0, max_name)) continue;
+        const char *name = raw_name;
         if (strncasecmp(name, "title.", 6)) continue;
         u32 len = be32(fe + 8);
         u64 coff = (u64)be32(fe + 4) << 5;
@@ -1029,10 +1032,14 @@ static archive_t *wud_open_src(const src_t *f, const char *name, bool drive, cha
     p->im.s = &a->base;
 
     const u8 *fst = p->d.fst;
-    u32 ecount = be32(fst + 8) << 5;
+    u64 ecount = (u64)be32(fst + 8) << 5;
+    if (0x20 + ecount + 16 > p->d.fstsize) {
+        snprintf(wud_err, sizeof(wud_err), "The game's file table is damaged");
+        goto fail_a;
+    }
     const u8 *ents = fst + 0x20 + ecount;
     u32 total = be32(ents + 8);
-    u64 nameoff = 0x20 + (u64)ecount + (u64)total * 16;
+    u64 nameoff = 0x20 + ecount + (u64)total * 16;
     if (total < 2 || nameoff >= p->d.fstsize) {
         snprintf(wud_err, sizeof(wud_err), "The game's file table is damaged");
         goto fail_a;
@@ -1052,7 +1059,7 @@ static archive_t *wud_open_src(const src_t *f, const char *name, bool drive, cha
         char nm[200];
         size_t k = 0;
         for (const char *s = (const char *)fst + nameoff + no;
-             *s && k < sizeof(nm) - 1 && (const u8 *)s < fst + p->d.fstsize; s++)
+             (const u8 *)s < fst + p->d.fstsize && *s && k < sizeof(nm) - 1; s++)
             nm[k++] = *s;
         nm[k] = '\0';
         if (!k) continue;
