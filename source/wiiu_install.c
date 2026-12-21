@@ -979,6 +979,7 @@ static int32_t wud_read(archive_t *a, const tnode *n, uint64_t off, void *buf, u
                 iv[1] = (u8)c;
             }
             if (!img_read(&p->im, start + a0, p->raw, span)) return done ? (int32_t)done : -1;
+            p->cc = -1;
             aes128_cbc_decrypt(&p->key, iv, p->raw, p->plain, span);
             memcpy(o + done, p->plain + skip, take);
             pos += take;

@@ -893,7 +893,7 @@ static int parse_tropical(const uint8_t *b, uint32_t n, const char *name, wtex_a
     uint32_t pos = 0x20;
     if (memcmp(b + pos, "HEAD", 4)) return 0;
     uint64_t hsz = b64(b + pos + 4);
-    if (hsz < 0x24 || pos + 0x18 + hsz > n) return 0;
+    if (hsz < 0x24 || hsz > (uint64_t)(n - pos - 0x18)) return 0;
     const uint8_t *hb = b + pos + 0x18;
     unsigned type = b32(hb), tf = b32(hb + 4), w = b32(hb + 8), h = b32(hb + 12), depth = b32(hb + 16),
              tile = b32(hb + 20), swr = b32(hb + 24);
@@ -903,7 +903,7 @@ static int parse_tropical(const uint8_t *b, uint32_t n, const char *name, wtex_a
     pos += 0x18 + (uint32_t)hsz;
     if (pos + 0x18 > n || memcmp(b + pos, "GPU", 3)) return 0;
     uint64_t gsz = b64(b + pos + 4);
-    if (pos + 0x18 + gsz > n) return 0;
+    if (gsz > (uint64_t)(n - pos - 0x18)) return 0;
     pos += 0x18 + (uint32_t)gsz;
     if (pos + 0x40 > n || memcmp(b + pos, "META", 4)) return 0;
     const uint8_t *mb = b + pos;

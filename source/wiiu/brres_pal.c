@@ -121,8 +121,8 @@ u32 model_brres_texture_palette(const u8 *b, u32 len, const char *tex)
     u32 at = brres_palette(b, len, NULL, 0, tex, tlen);
     if (at) return at;
     if (be32(b + pals + 4) == 1 && pals + 8 + 32 <= len) {
-        at = pals + be32(b + pals + 8 + 16 + 12);
-        if (at + 0x20 <= len && !memcmp(b + at, "PLT0", 4)) return at;
+        u64 at64 = (u64)pals + be32(b + pals + 8 + 16 + 12);
+        if (at64 + 0x20 <= len && !memcmp(b + at64, "PLT0", 4)) return (u32)at64;
     }
     return 0;
 }

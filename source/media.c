@@ -678,7 +678,7 @@ bool kmp_view(const char *path)
     putf(&s, "Mario Kart Wii course data, version %u, %u sections\n\n", (unsigned)be32(b + 12), (unsigned)n);
 
     for (u32 i = 0; i < n && 0x10 + i * 4 + 4 <= len; i++) {
-        u32 o = hl + be32(b + 0x10 + i * 4);
+        u64 o = (u64)hl + be32(b + 0x10 + i * 4);
         if (o + 8 > len) continue;
         const char *d = "";
         for (size_t k = 0; k < sizeof(what) / sizeof(what[0]); k++)
