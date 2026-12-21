@@ -382,17 +382,21 @@ static wlayout_t *parse(const uint8_t *b, uint32_t n, wl_load_fn load, void *ctx
                 for (int c = 0; c < 4; c++)
                     p->infl[c] = (float)(int16_t)r16(&r, pos + 0x54 + c * 2);
                 int nf = h[0x64];
-                uint32_t co = pos + r32(&r, pos + 0x68), fo = pos + r32(&r, pos + 0x6C);
-                if (co + 0x14 <= end) {
+                uint64_t co64 = (uint64_t)pos + r32(&r, pos + 0x68), fo64 = (uint64_t)pos + r32(&r, pos + 0x6C);
+                if (co64 + 0x14 <= end) {
+                    uint32_t co = (uint32_t)co64;
                     for (int c = 0; c < 4; c++)
                         rcol(&r, co + c * 4, p->vc[c]);
                     p->mat = r16(&r, co + 0x10);
-                    if (b[co + 0x12] && co + 0x14 + 32 <= end) read_uv(&r, co + 0x14, p);
+                    if (b[co + 0x12] && co64 + 0x14 + 32 <= end) read_uv(&r, co + 0x14, p);
                 }
                 if (nf > 8) nf = 0;
                 for (int i = 0; i < nf; i++) {
-                    uint32_t fa = pos + r32(&r, fo + i * 4);
-                    if (fo + i * 4 + 4 > end || fa + 4 > end) break;
+                    if (fo64 + (uint64_t)i * 4 + 4 > end) break;
+                    uint32_t fo = (uint32_t)fo64;
+                    uint64_t fa64 = (uint64_t)pos + r32(&r, fo + i * 4);
+                    if (fa64 + 4 > end) break;
+                    uint32_t fa = (uint32_t)fa64;
                     p->frame[i].mat = r16(&r, fa);
                     p->frame[i].flip = b[fa + 2];
                     p->nframe = i + 1;
@@ -528,8 +532,9 @@ wlanim_t *wlanim_load(const uint8_t *b, uint32_t n, const char **err)
             a->e = calloc(ec, sizeof(aent_t));
             if (!a->e) goto oom;
             for (uint32_t i = 0; i < ec; i++) {
-                uint32_t ent = pos + r32(&r, eo + i * 4);
-                if (ent + 0x20 > end) continue;
+                uint64_t ent64 = (uint64_t)pos + r32(&r, eo + i * 4);
+                if (ent64 + 0x20 > end) continue;
+                uint32_t ent = (uint32_t)ent64;
                 aent_t *e = &a->e[a->ne];
                 rstr(&r, ent, e->name, sizeof(e->name));
                 e->mat = b[ent + 0x1D] != 0;
@@ -537,16 +542,19 @@ wlanim_t *wlanim_load(const uint8_t *b, uint32_t n, const char **err)
                 e->c = calloc(ntag * 16 + 1, sizeof(acurve_t));
                 if (!e->c) goto oom;
                 a->ne++;
-                for (unsigned j = 0; j < ntag && ent + 0x20 + j * 4 + 4 <= end; j++) {
-                    uint32_t tg = ent + r32(&r, ent + 0x20 + j * 4);
-                    if (tg + 8 > end) continue;
+                for (unsigned j = 0; j < ntag && ent64 + 0x20 + (uint64_t)j * 4 + 4 <= end; j++) {
+                    uint64_t tg64 = ent64 + r32(&r, ent + 0x20 + j * 4);
+                    if (tg64 + 8 > end) continue;
+                    uint32_t tg = (uint32_t)tg64;
                     unsigned nc = b[tg + 4];
-                    for (unsigned q = 0; q < nc && q < 16 && tg + 8 + q * 4 + 4 <= end; q++) {
-                        uint32_t en = tg + r32(&r, tg + 8 + q * 4);
-                        if (en + 12 > end) continue;
+                    for (unsigned q = 0; q < nc && q < 16 && tg64 + 8 + (uint64_t)q * 4 + 4 <= end; q++) {
+                        uint64_t en64 = tg64 + r32(&r, tg + 8 + q * 4);
+                        if (en64 + 12 > end) continue;
+                        uint32_t en = (uint32_t)en64;
                         unsigned type = b[en + 2], kc = r16(&r, en + 4), kw = type == 2 ? 12 : 8;
-                        uint32_t ko = en + r32(&r, en + 8);
-                        if ((type != 1 && type != 2) || !kc || ko + (uint64_t)kc * kw > end) continue;
+                        uint64_t ko64 = en64 + r32(&r, en + 8);
+                        if ((type != 1 && type != 2) || !kc || ko64 + (uint64_t)kc * kw > end) continue;
+                        uint32_t ko = (uint32_t)ko64;
                         acurve_t *c = &e->c[e->nc];
                         memcpy(c->tag, b + tg, 4);
                         c->index = b[en];

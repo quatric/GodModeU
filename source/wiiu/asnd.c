@@ -279,7 +279,6 @@ void ASND_Init(void)
     OSInitMutex(&lock);
     memset(v, 0, sizeof(v));
     if (!ax_start()) return;
-    inited = true;
     stack = memalign(16, 0x8000);
     running = true;
     if (!stack || !OSCreateThread(&thread, (OSThreadEntryPointFn)mixer_thread, 0, NULL, stack + 0x8000, 0x8000, 10,
@@ -287,8 +286,18 @@ void ASND_Init(void)
         free(stack);
         stack = NULL;
         running = false;
+        for (int c = 0; c < 2; c++) {
+            if (ax[c]) {
+                AXSetVoiceState(ax[c], AX_VOICE_STATE_STOPPED);
+                AXFreeVoice(ax[c]);
+                ax[c] = NULL;
+            }
+            free(ring[c]);
+            ring[c] = NULL;
+        }
         return;
     }
+    inited = true;
     OSSetThreadName(&thread, "GodModeU audio");
     OSResumeThread(&thread);
 }
@@ -326,7 +335,7 @@ int32_t ASND_GetFirstUnusedVoice(void)
 static int32_t set_voice(int32_t n, int32_t format, int32_t pitch, void *snd, int32_t size, int32_t vl, int32_t vr,
                          ASNDVoiceCallback cb, bool infinite)
 {
-    if (n < 0 || n >= MAX_SND_VOICES || !snd || size <= 0 || format < 0 || format > 7) return SND_INVALID;
+    if (n < 0 || n >= MAX_SND_VOICES || !snd || format < 0 || format > 7 || size < frame_bytes(format)) return SND_INVALID;
     if (!inited) ASND_Init();
     if (!inited) return SND_INVALID;
     OSLockMutex(&lock);
@@ -366,6 +375,10 @@ int32_t ASND_AddVoice(int32_t n, void *snd, int32_t size)
     if (n < 0 || n >= MAX_SND_VOICES || !snd || size <= 0 || !inited) return SND_INVALID;
     OSLockMutex(&lock);
     voice_t *vc = &v[n];
+    if (size < frame_bytes(vc->format)) {
+        OSUnlockMutex(&lock);
+        return SND_INVALID;
+    }
     int32_t r = SND_OK;
     uint32_t frames = size / frame_bytes(vc->format);
     if (vc->state != SND_WORKING) {

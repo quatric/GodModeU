@@ -135,7 +135,7 @@ typedef struct {
 static const char *byml_str(const byml_t *y, uint32_t tab, uint32_t idx, char *tmp, size_t tn)
 {
     tmp[0] = 0;
-    if (!tab || tab + 8 > y->n || y->b[tab] != 0xC2) return tmp;
+    if (!tab || (uint64_t)tab + 8 > y->n || y->b[tab] != 0xC2) return tmp;
     uint32_t cnt = e24(y->b + tab + 1, y->le);
     if (idx >= cnt || tab + 8 + idx * 4ull > y->n) return tmp;
     return cstr(y->b, y->n, (uint64_t)tab + e32(y->b + tab + 4 + idx * 4, y->le), tmp, tn);
@@ -145,7 +145,7 @@ static void byml_value(sb_t *s, const byml_t *y, uint8_t type, uint32_t v, int d
 
 static void byml_node(sb_t *s, const byml_t *y, uint32_t off, int depth)
 {
-    if (depth > 64 || off + 4 > y->n) {
+    if (depth > 64 || (uint64_t)off + 4 > y->n) {
         sb_put(s, "<bad>\n", 6);
         return;
     }
@@ -412,36 +412,41 @@ static void aamp_value(sb_t *s, const uint8_t *b, uint32_t n, uint32_t at, uint3
 static void aamp_v2_list(sb_t *s, const uint8_t *b, uint32_t n, uint32_t off, bool le, int d)
 {
     char tmp[16];
-    if (d > 32 || off + 12 > n || s->full) return;
+    if (d > 32 || (uint64_t)off + 12 > n || s->full) return;
     indent(s, d);
     pf(s, "list %s:\n", aamp_name(e32(b + off, le), tmp, sizeof(tmp)));
     uint32_t lo = e16(b + off + 4, le), lc = e16(b + off + 6, le), oo = e16(b + off + 8, le),
              oc = e16(b + off + 10, le);
     for (uint32_t i = 0; i < oc && oo; i++) {
-        uint32_t ob = off + oo * 4 + i * 8;
-        if (ob + 8 > n) break;
+        uint64_t ob64 = (uint64_t)off + oo * 4 + (uint64_t)i * 8;
+        if (ob64 + 8 > n) break;
+        uint32_t ob = (uint32_t)ob64;
         indent(s, d + 1);
         pf(s, "object %s:\n", aamp_name(e32(b + ob, le), tmp, sizeof(tmp)));
         uint32_t po = e16(b + ob + 4, le), pc = e16(b + ob + 6, le);
         for (uint32_t k = 0; k < pc && po; k++) {
-            uint32_t pe = ob + po * 4 + k * 8;
-            if (pe + 8 > n) break;
+            uint64_t pe64 = (uint64_t)ob + po * 4 + (uint64_t)k * 8;
+            if (pe64 + 8 > n) break;
+            uint32_t pe = (uint32_t)pe64;
             uint32_t f4 = e32(b + pe + 4, le);
             indent(s, d + 2);
             pf(s, "%s: ", aamp_name(e32(b + pe, le), tmp, sizeof(tmp)));
-            aamp_value(s, b, n, pe + (f4 & 0xFFFFFF) * 4, 1024, f4 >> 24, le, true);
+            uint64_t vo = (uint64_t)pe + (uint64_t)(f4 & 0xFFFFFF) * 4;
+            if (vo <= n) aamp_value(s, b, n, (uint32_t)vo, 1024, f4 >> 24, le, true);
         }
     }
-    for (uint32_t i = 0; i < lc && lo; i++)
-        aamp_v2_list(s, b, n, off + lo * 4 + i * 12, le, d + 1);
+    for (uint32_t i = 0; i < lc && lo; i++) {
+        uint64_t nxt = (uint64_t)off + lo * 4 + (uint64_t)i * 12;
+        if (nxt <= n) aamp_v2_list(s, b, n, (uint32_t)nxt, le, d + 1);
+    }
 }
 
 static uint32_t aamp_v1_list(sb_t *s, const uint8_t *b, uint32_t n, uint32_t off, bool le, int d)
 {
     char tmp[16];
-    if (d > 32 || off + 16 > n || s->full) return 0;
+    if (d > 32 || (uint64_t)off + 16 > n || s->full) return 0;
     uint32_t size = e32(b + off, le), lc = e32(b + off + 8, le), oc = e32(b + off + 12, le);
-    if (size < 16 || off + size > n) return 0;
+    if (size < 16 || (uint64_t)off + size > n) return 0;
     indent(s, d);
     pf(s, "list %s:\n", aamp_name(e32(b + off + 4, le), tmp, sizeof(tmp)));
     uint32_t cur = off + 16, end = off + size;
@@ -486,7 +491,7 @@ static bool dump_aamp(sb_t *s, const uint8_t *b, uint32_t n)
     if (ver == 2 && n >= 0x30) {
         uint32_t po = e32(b + 20, le);
         pf(s, "AAMP v2 (%s endian), type \"%s\"\n", le ? "little" : "big", cstr(b, n, 0x30, t, sizeof(t)));
-        aamp_v2_list(s, b, n, 0x30 + po, le, 0);
+        if (po <= n - 0x30) aamp_v2_list(s, b, n, 0x30 + po, le, 0);
         return true;
     }
     return false;
@@ -659,11 +664,11 @@ static bool dump_fseq(sb_t *s, const uint8_t *b, uint32_t n)
        "so it is shown as its labels here.\n\n",
        (unsigned)((ver >> 16) & 255), (unsigned)((ver >> 8) & 255), (unsigned)(ver & 255));
     if (data) pf(s, "DATA block: %u bytes at %X\n", (unsigned)dsz, (unsigned)data);
-    if (labl && labl + 12 <= n && !memcmp(b + labl, "LABL", 4)) {
+    if (labl && (uint64_t)labl + 12 <= n && !memcmp(b + labl, "LABL", 4)) {
         uint32_t cnt = e32(b + labl + 8, le);
         pf(s, "%u labels:\n", (unsigned)cnt);
         char t[128];
-        for (uint32_t i = 0; i < cnt && labl + 12 + i * 8 + 8 <= n && !s->full; i++) {
+        for (uint32_t i = 0; i < cnt && (uint64_t)labl + 12 + (uint64_t)i * 8 + 8 <= n && !s->full; i++) {
             uint32_t loff = e32(b + labl + 12 + i * 8 + 4, le);
             if (loff > n - labl - 8 || n - labl - 8 - loff < 16) continue;
             uint32_t lo = labl + 8 + loff;

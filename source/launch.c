@@ -302,6 +302,7 @@ static bool rpx_launch(const char *path)
     if (OSDynLoad_Acquire("homebrew_rpx_loader", &m) != OS_DYNLOAD_OK) return false;
     bool ok = OSDynLoad_FindExport(m, OS_DYNLOAD_EXPORT_FUNC, "RL_LaunchHomebrew", (void **)&fn) == OS_DYNLOAD_OK &&
               fn && fn(path) == 0;
+    if (!ok) OSDynLoad_Release(m);
     return ok;
 }
 

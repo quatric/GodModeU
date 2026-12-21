@@ -1100,7 +1100,7 @@ static bool load_set(set_t *s, const char *path)
 {
     memset(s, 0, sizeof(*s));
     s->buf = load_file(path, &s->len);
-    if (!s->buf) return false;
+    if (!s->buf || s->len < 8) return false;
 
     const u8 *b = s->buf;
     const char *wk;
