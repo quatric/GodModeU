@@ -77,6 +77,11 @@ static bool start(void)
 /* UTF-8 -> UTF-16 (BMP only; anything else becomes '?') */
 static void to_utf16(const char *s, char16_t *out, size_t n)
 {
+    if (!n) return;
+    if (!s) {
+        out[0] = 0;
+        return;
+    }
     size_t o = 0;
     const unsigned char *p = (const unsigned char *)s;
     while (*p && o + 1 < n) {

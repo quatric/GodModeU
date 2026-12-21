@@ -299,10 +299,12 @@ bool miiface_open(char *err, size_t errsz)
     int sd = nand < 0 ? load_res("sd") : MII_OK;
     have_res = sd == MII_OK;
     /* without the Mii Channel's bodies, MiiKit builds a plainer one of its own */
-    have_bodies = bodies_from_nand();
-    if (!have_bodies && body_from_sd(&male, MII_BODY_MALE_PATH)) {
-        have_bodies = body_from_sd(&female, MII_BODY_FEMALE_PATH);
-        if (!have_bodies) mii_body_free(&male);
+    if (have_res) {
+        have_bodies = bodies_from_nand();
+        if (!have_bodies && body_from_sd(&male, MII_BODY_MALE_PATH)) {
+            have_bodies = body_from_sd(&female, MII_BODY_FEMALE_PATH);
+            if (!have_bodies) mii_body_free(&male);
+        }
     }
     if (!have_res)
         snprintf(err, errsz,

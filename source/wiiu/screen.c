@@ -429,7 +429,13 @@ bool screen_init(void)
     if (!xfb) return false;
     screen_clear(0x00800080);
     GX2Init(NULL);
-    if (!stage_init(&scr[0].stage, TV_W, TV_H) || !stage_init(&scr[1].stage, DRC_W, DRC_H)) return false;
+    if (!stage_init(&scr[0].stage, TV_W, TV_H) || !stage_init(&scr[1].stage, DRC_W, DRC_H)) {
+        free(scr[0].stage.image);
+        scr[0].stage.image = NULL;
+        free(xfb);
+        xfb = NULL;
+        return false;
+    }
     acquired(NULL);
     ProcUIRegisterCallback(PROCUI_CALLBACK_ACQUIRE, acquired, NULL, 100);
     ProcUIRegisterCallback(PROCUI_CALLBACK_RELEASE, released, NULL, 100);
@@ -442,6 +448,8 @@ bool screen_init(void)
         OSSetThreadName(&thread, "GodModeU screen");
         OSResumeThread(&thread);
     } else {
+        free(stack);
+        stack = NULL;
         running = false;
     }
     return ready;
