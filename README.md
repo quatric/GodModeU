@@ -49,7 +49,8 @@ listed in [Not yet tested](#not-yet-tested). Reports from real hardware are very
 
 FAT32 has the usual 4 GiB file limit; exFAT and NTFS don't. An NTFS drive that Windows didn't shut down cleanly is left
 alone. Remount drives from the HOME menu after plugging one in or out. A card or drive GodModeU mounted itself that
-is swapped for another without remounting is left alone (reads and writes are refused) until you remount.
+is swapped for another without remounting is left alone (reads and writes are refused) until you remount. USB drives
+hidden from the Wii U with uStealth (FAT32, exFAT, NTFS and ext) are mounted too, and stay hidden.
 
 ## Controls
 
