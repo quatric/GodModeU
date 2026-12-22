@@ -9,6 +9,7 @@
 #include "ui.h"
 #include "vfs.h"
 #include "screen.h"
+#include "console.h"
 
 #define AW 12
 #define AH 16
@@ -134,9 +135,9 @@ void ptr_overlay_update(void)
 bool ptr_cell(int *row, int *col)
 {
     int x, y;
-    if (!ptr_get(&x, &y) || x < 16 || y < 16) return false;
-    *col = (x - 16) / 8; /* the console: 16 pixels in, 8 x 16 cells */
-    *row = (y - 16) / 16;
+    if (!ptr_get(&x, &y) || x < CON_X0 || y < CON_Y0) return false;
+    *col = (x - CON_X0) / CON_CW;
+    *row = (y - CON_Y0) / CON_CH;
     return true;
 }
 

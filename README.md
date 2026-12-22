@@ -390,7 +390,7 @@ These couldn't be checked without a console:
 
 * exFAT USB drives, NTFS / ext SD cards, more than one non-WFS USB drive at once, and the WFS reader on a dump
   of a real Wii U drive
-* the screen: an 852x480 widescreen picture (102 columns of text) drawn 1.5x on the TV and 1:1 on the GamePad
+* the screen: an 852x480 widescreen picture (106 columns of text) drawn 1.5x on the TV and 1:1 on the GamePad
   (`source/wiiu/screen.c`), and the screens shared with GodModeWii, which was laid out for 640 pixels and 76 columns
 * sound: GodModeWii's sound voices mixed onto two AX voices (`source/wiiu/asnd.c`)
 * installing to the SD card through MCP's `/vol/app_sd/...` path (`source/wiiu_install.c`)

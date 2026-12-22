@@ -9,6 +9,7 @@
 #include "input.h"
 #include "pointer.h"
 #include "ui.h"
+#include "console.h"
 
 /* 5 x 7 digits */
 static const unsigned char GLYPH[11][7] = {
@@ -130,7 +131,7 @@ static void draw_time(const struct tm *t, bool full)
         x += 5 * S + G;
         glyph(x, y, t->tm_min % 10, S, fg, bg);
         ui_color(C_WHITE, true);
-        ui_field((y + 7 * S - 16) / 16, (x0 + big + 2 * S) / 8, 3, "%s", t->tm_hour < 12 ? "AM" : "PM");
+        ui_field((y + 7 * S - 16) / 16, (x0 + big + 2 * S - CON_X0) / CON_CW, 3, "%s", t->tm_hour < 12 ? "AM" : "PM");
         ui_reset();
     }
     /* the seconds, small, beside it: ":SS" */

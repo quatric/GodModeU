@@ -1411,7 +1411,7 @@ static void saver_begin(void)
     saver_seed ^= (u32)gettime();
     for (int i = 0; i < SAVER_DROPS; i++)
         drop_reset(i, true);
-    box_x = 16 + saver_rand() % (SCREEN_W - 32 - BOX_W);
+    box_x = CON_X0 + saver_rand() % (SCREEN_W - 2 * CON_X0 - BOX_W);
     box_y = 16 + saver_rand() % (SCREEN_H - 32 - BOX_H);
     saver_frame = 0;
     saver_on = true;
@@ -1485,7 +1485,7 @@ static void saver_draw_frame(void)
         box_dy = -box_dy;
         box_color = 1 + (box_color % 6);
     }
-    if (box_x <= 16 || box_x >= SCREEN_W - 16 - BOX_W) {
+    if (box_x <= CON_X0 || box_x >= SCREEN_W - CON_X0 - BOX_W) {
         box_dx = -box_dx;
         box_color = 1 + (box_color % 6);
     }
@@ -1507,7 +1507,7 @@ static void saver_draw_frame(void)
     fputs("+----------------+", stdout);
     ui_reset();
     for (int y = 0; y < BOX_H; y++) {
-        u32 *row = (u32 *)(fb + (16 + y) * SCREEN_W * 2) + 8; /* the console's corner: 16, 16 */
+        u32 *row = (u32 *)(fb + (CON_Y0 + y) * SCREEN_W * 2) + CON_X0 / 2; /* the console's corner */
         memcpy(box_px[y], row, BOX_W * 2);
         for (int x = 0; x < BOX_W / 2; x++)
             row[x] = wipe_color;

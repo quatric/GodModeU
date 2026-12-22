@@ -1,7 +1,7 @@
 /*
- * A text console in the YUY2 framebuffer that behaves like libogc's: the same 8 x 16 font,
- * the same 16 pixel margin (102 x 28 cells, where GodModeWii's 640 pixels have 76 x 28), the same ANSI escapes and the
- * same 24-entry colour table (normal, bright and dim sets of the eight ANSI colours, as YUY2 pixel pairs), so
+ * A text console in the YUY2 framebuffer that behaves like libogc's: the same 8 x 16 font
+ * (106 x 28 cells, out to the picture's sides, where GodModeWii's 640 pixels have 76 x 28), the same ANSI escapes and
+ * the same 24-entry colour table (normal, bright and dim sets of the eight ANSI colours, as YUY2 pixel pairs), so
  * GodModeWii's interface code (and its colour themes, which rewrite that table) prints to it unchanged through stdout.
  */
 #include <stdio.h>
@@ -15,10 +15,11 @@
 
 extern const uint8_t console_font_8x16[4096];
 
-#define X0 16
-#define Y0 16
-#define CW 8
-#define CH 16
+#define X0  CON_X0
+#define Y0  CON_Y0
+#define CW  CON_CW
+#define CH  CON_CH
+#define VIS ((SCREEN_W - 2 * X0) / CW) /* the columns on the screen */
 
 static int cols, rows; /* set by con_init() from the framebuffer's size */
 static int cx, cy, saved_x, saved_y;
@@ -81,7 +82,7 @@ static inline uint32_t pair(uint32_t a, uint32_t b)
 
 static void draw_char(int col, int row, uint8_t ch)
 {
-    if (col < 0 || col >= cols || row < 0 || row >= rows) return;
+    if (col < 0 || col >= VIS || row < 0 || row >= rows) return;
     uint32_t *fb = (uint32_t *)screen_xfb();
     const uint8_t *g = console_font_8x16 + ch * 16;
     uint32_t f = fg_word(), b = bg_word();
@@ -102,7 +103,7 @@ static void clear_cells(int row, int c0, int c1)
     uint32_t *fb = (uint32_t *)screen_xfb();
     uint32_t b = bg_word();
     if (c0 < 0) c0 = 0;
-    if (c1 > cols) c1 = cols;
+    if (c1 > VIS) c1 = VIS;
     for (int y = 0; y < CH; y++) {
         uint32_t *line = fb + (Y0 + row * CH + y) * (SCREEN_W / 2) + (X0 + c0 * CW) / 2;
         for (int i = 0; i < (c1 - c0) * CW / 2; i++)
@@ -115,7 +116,7 @@ static void scroll_up(void)
     uint8_t *fb = screen_xfb();
     int pitch = SCREEN_W * 2;
     for (int y = Y0; y < Y0 + (rows - 1) * CH; y++)
-        memmove(fb + y * pitch + X0 * 2, fb + (y + CH) * pitch + X0 * 2, cols * CW * 2);
+        memmove(fb + y * pitch + X0 * 2, fb + (y + CH) * pitch + X0 * 2, VIS * CW * 2);
     clear_cells(rows - 1, 0, cols);
 }
 
@@ -326,7 +327,7 @@ static const devoptab_t discard_tab = {.name = "stderr", .write_r = discard_writ
 
 void con_init(void)
 {
-    cols = (SCREEN_W - 2 * X0) / CW; /* 102 x 28 cells */
+    cols = VIS + 1; /* see con_cols() */
     rows = (SCREEN_H - 2 * Y0) / CH;
     con_reset_colors();
     owner = OSGetCurrentThread();
