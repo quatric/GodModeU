@@ -28,6 +28,9 @@
 #include "qrcodegen.h"
 #include "mii3ds.h"
 #include "pda.h"
+#ifdef GMU
+#include "console.h"
+#endif
 
 #define RFL_PATH  "nand:/shared2/menu/FaceLib/RFL_DB.dat"
 #define RFL_SLOTS 100
@@ -65,11 +68,11 @@ static int fav_color(const u8 *r)
 #ifdef GMU
 static int cell_x(int col)
 {
-    return 16 + col * 8;
+    return CON_X0 + col * CON_CW;
 }
 static int cell_y(int row)
 {
-    return 16 + row * 16;
+    return CON_Y0 + row * CON_CH;
 }
 #else
 static int cell_x(int col)
