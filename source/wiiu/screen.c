@@ -52,10 +52,8 @@ static volatile uint32_t border = 0x00800080;
 static bool border_dirty[2]; /* per screen: the staging border is stale */
 
 typedef struct {
-    GX2Surface stage;        /* linear, in MEM2: kept while the app is in the background */
-    uint32_t hash[SCREEN_H]; /* what the staging surface holds, per framebuffer row */
-    bool valid;
-    bool copy; /* the CPU changed the staging surface since the GPU last read it */
+    GX2Surface stage; /* linear, in MEM2: kept while the app is in the background */
+    bool copy;        /* the CPU changed the staging surface since the GPU last read it */
 } scr_t;
 static scr_t scr[2];
 static bool scan_on; /* the TV and GamePad were switched to the scan buffers */
@@ -93,26 +91,46 @@ static inline uint32_t avg(uint32_t a, uint32_t b)
     return ((a >> 1) & 0x7f7f7f7f) + ((b >> 1) & 0x7f7f7f7f) + (a & b & 0x01010101);
 }
 
-/* One framebuffer row to SCREEN_W RGBA pixels. */
-static void row_rgba(const uint8_t *s, uint32_t *out)
+/* n pixels (even) of a framebuffer row to RGBA. */
+static void px_rgba(const uint8_t *s, uint32_t *out, int n)
 {
-    for (int x = 0; x < SCREEN_W; x += 2, s += 4) {
+    for (int x = 0; x < n; x += 2, s += 4) {
         out[x] = rgba(s[0], s[1], s[3]);
         out[x + 1] = rgba(s[2], s[1], s[3]);
     }
 }
 
-static uint32_t row_hash(const uint8_t *row)
+/* Only the blocks of 16 pixels that changed are converted, a bit for each in a row's mask: moving text (the
+ * screensaver's rain) changes a few cells in nearly every row, and converting whole rows took most of a frame. */
+#define BLOCK  16
+#define BLOCKS ((SCREEN_W + BLOCK - 1) / BLOCK)
+_Static_assert(BLOCKS <= 64, "a row's blocks fit its mask");
+
+static uint64_t row_changes(const uint8_t *now, const uint8_t *before)
 {
-    /* every bit of every word counts: a row that changes anywhere must hash differently, or it is
-     * never redrawn and the old picture shows through as stripes */
-    const uint32_t *w = (const uint32_t *)row;
-    uint32_t h = 2166136261u;
-    for (int i = 0; i < SCREEN_W / 2; i++) {
-        h = (h ^ w[i]) * 16777619u;
-        h ^= h >> 15;
+    const uint32_t *a = (const uint32_t *)now, *b = (const uint32_t *)before;
+    uint64_t mask = 0;
+    for (int k = 0; k < BLOCKS; k++) {
+        int end = (k + 1) * BLOCK / 2 < SCREEN_W / 2 ? (k + 1) * BLOCK / 2 : SCREEN_W / 2;
+        uint32_t diff = 0;
+        for (int i = k * BLOCK / 2; i < end; i++)
+            diff |= a[i] ^ b[i];
+        if (diff) mask |= 1ull << k;
     }
-    return h;
+    return mask;
+}
+
+/* The next run of changed blocks from *k on, as pixels [x0, x1). */
+static bool next_run(uint64_t mask, int *k, int *x0, int *x1)
+{
+    while (*k < BLOCKS && !(mask >> *k & 1))
+        ++*k;
+    if (*k >= BLOCKS) return false;
+    *x0 = *k * BLOCK;
+    while (*k < BLOCKS && (mask >> *k & 1))
+        ++*k;
+    *x1 = *k * BLOCK < SCREEN_W ? *k * BLOCK : SCREEN_W;
+    return true;
 }
 
 static uint32_t border_rgba(void)
@@ -206,11 +224,14 @@ static void fill_border(GX2Surface *st, int w, int h, int x0, int pw)
     }
 }
 
-static uint32_t cur_hash[SCREEN_H];
 static uint32_t rowbuf[2][SCREEN_W];
-/* The app draws into the framebuffer while a frame is converted, so each frame is hashed and converted from one
- * copy: a row hashed before a redraw and converted after it would otherwise keep the old picture for good. */
-static uint8_t snap[SCREEN_W * SCREEN_H * 2] __attribute__((aligned(64)));
+static uint64_t changed[SCREEN_H];
+/* The app draws into the framebuffer while a frame is converted, so each frame is compared and converted from one
+ * copy: a row compared before a redraw and converted after it would otherwise keep the old picture for good. The
+ * other copy is the frame before, which is what the staging surfaces hold (once snap_valid). */
+static uint8_t snap[2][SCREEN_W * SCREEN_H * 2] __attribute__((aligned(64)));
+static int snap_cur;
+static bool snap_valid;
 
 /* TV: two framebuffer rows -> three screen rows (the middle one their average), and two pixels ->
  * three the same way, so the 1.5 scale stays even. */
@@ -224,29 +245,28 @@ static void draw_tv(scr_t *s, const uint8_t *src)
         s->copy = true;
     }
     for (int r = 0; r < SCREEN_H; r += 2) {
-        if (s->valid && s->hash[r] == cur_hash[r] && s->hash[r + 1] == cur_hash[r + 1]) continue;
-        row_rgba(src + r * SCREEN_W * 2, rowbuf[0]);
-        row_rgba(src + (r + 1) * SCREEN_W * 2, rowbuf[1]);
+        uint64_t mask = changed[r] | changed[r + 1];
         int y = r * 3 / 2;
         uint32_t *l0 = buf + y * st->pitch + TV_X0, *l1 = l0 + st->pitch, *l2 = l1 + st->pitch;
-        for (int x = 0, o = 0; x < SCREEN_W; x += 2, o += 3) {
-            uint32_t a = rowbuf[0][x], b = rowbuf[0][x + 1], c = rowbuf[1][x], d = rowbuf[1][x + 1];
-            uint32_t ab = avg(a, b), cd = avg(c, d);
-            l0[o] = a;
-            l0[o + 1] = ab;
-            l0[o + 2] = b;
-            l1[o] = avg(a, c);
-            l1[o + 1] = avg(ab, cd);
-            l1[o + 2] = avg(b, d);
-            l2[o] = c;
-            l2[o + 1] = cd;
-            l2[o + 2] = d;
+        for (int k = 0, x0, x1; next_run(mask, &k, &x0, &x1);) {
+            px_rgba(src + (r * SCREEN_W + x0) * 2, rowbuf[0] + x0, x1 - x0);
+            px_rgba(src + ((r + 1) * SCREEN_W + x0) * 2, rowbuf[1] + x0, x1 - x0);
+            for (int x = x0, o = x0 * 3 / 2; x < x1; x += 2, o += 3) {
+                uint32_t a = rowbuf[0][x], b = rowbuf[0][x + 1], c = rowbuf[1][x], d = rowbuf[1][x + 1];
+                uint32_t ab = avg(a, b), cd = avg(c, d);
+                l0[o] = a;
+                l0[o + 1] = ab;
+                l0[o + 2] = b;
+                l1[o] = avg(a, c);
+                l1[o + 1] = avg(ab, cd);
+                l1[o + 2] = avg(b, d);
+                l2[o] = c;
+                l2[o + 1] = cd;
+                l2[o + 2] = d;
+            }
+            s->copy = true;
         }
-        s->hash[r] = cur_hash[r];
-        s->hash[r + 1] = cur_hash[r + 1];
-        s->copy = true;
     }
-    s->valid = true;
 }
 
 /* GamePad: 1:1. */
@@ -260,23 +280,26 @@ static void draw_drc(scr_t *s, const uint8_t *src)
         s->copy = true;
     }
     for (int r = 0; r < SCREEN_H; r++) {
-        if (s->valid && s->hash[r] == cur_hash[r]) continue;
-        row_rgba(src + r * SCREEN_W * 2, buf + r * st->pitch + SCREEN_DRC_X0);
-        s->hash[r] = cur_hash[r];
-        s->copy = true;
+        for (int k = 0, x0, x1; next_run(changed[r], &k, &x0, &x1);) {
+            px_rgba(src + (r * SCREEN_W + x0) * 2, buf + r * st->pitch + SCREEN_DRC_X0 + x0, x1 - x0);
+            s->copy = true;
+        }
     }
-    s->valid = true;
 }
 
+enum { P_SHOWN, P_BUSY, P_OFF };
+
 /* Converts what changed, has the GPU copy it to the colour buffers, and shows them. Every frame swaps, even
- * a still one, since plugins act inside the swap (the plugin menu opens there, a screenshot is taken there). */
-static void present(void)
+ * a still one, since plugins act inside the swap (the plugin menu opens there, a screenshot is taken there).
+ * P_BUSY: not yet, the last flip is pending or the app is in the middle of a redraw. */
+static int present(void)
 {
-    if (bg) return;
+    if (bg) return P_OFF;
     OSLockMutex(&lock);
     if (!ready || gx2_on || hold || bg) {
+        int r = ready && !gx2_on && !bg ? P_BUSY : P_OFF;
         OSUnlockMutex(&lock);
-        return;
+        return r;
     }
     /* A flip still pending skips this frame rather than waiting: flips stop while the system takes the
      * foreground away, and released() needs the lock. Checked before the staging surfaces are written, since
@@ -286,13 +309,17 @@ static void present(void)
     GX2GetSwapStatus(&swaps, &flips, &last_flip, &last_vsync);
     if (swaps != flips) {
         OSUnlockMutex(&lock);
-        return;
+        return P_BUSY;
     }
-    memcpy(snap, src_buf ? src_buf : xfb, (size_t)SCREEN_W * SCREEN_H * 2);
+    const uint8_t *before = snap[snap_cur];
+    snap_cur ^= 1;
+    uint8_t *now = snap[snap_cur];
+    memcpy(now, src_buf ? src_buf : xfb, sizeof(snap[0]));
     for (int r = 0; r < SCREEN_H; r++)
-        cur_hash[r] = row_hash(snap + r * SCREEN_W * 2);
-    draw_tv(&scr[0], snap);
-    draw_drc(&scr[1], snap);
+        changed[r] = snap_valid ? row_changes(now + r * SCREEN_W * 2, before + r * SCREEN_W * 2) : ~0ull;
+    snap_valid = true;
+    draw_tv(&scr[0], now);
+    draw_drc(&scr[1], now);
     for (int i = 0; i < 2; i++) {
         GX2SetContextState(tgt[i].ctx);
         if (scr[i].copy) {
@@ -313,18 +340,18 @@ static void present(void)
     }
     frames++;
     OSUnlockMutex(&lock);
+    return P_SHOWN;
 }
 
+/* The flips set the pace: the next frame goes as soon as the last one is on the screen and the app is done drawing.
+ * A sleep of a frame's length instead drifted against the TV's refresh, and each time a flip was still pending or the
+ * app was drawing when it ended, a whole frame was missed, which made movement (the screensaver's box) stutter. */
 static int present_thread(int argc, const char **argv)
 {
     (void)argc;
     (void)argv;
-    while (running) {
-        OSTime start = OSGetSystemTime();
-        present();
-        OSTime spent = OSGetSystemTime() - start, frame = OSMicrosecondsToTicks(16667);
-        OSSleepTicks(spent < frame ? frame - spent : OSMillisecondsToTicks(1));
-    }
+    while (running)
+        OSSleepTicks(OSMillisecondsToTicks(present() == P_OFF ? 16 : 1));
     return 0;
 }
 
@@ -395,8 +422,8 @@ static uint32_t acquired(void *ctx)
     ready = tv_scan && drc_scan && target_init(&tgt[0], TV_W, TV_H, GX2_SURFACE_USE_TEXTURE_COLOR_BUFFER_TV) &&
             target_init(&tgt[1], DRC_W, DRC_H, GX2_SURFACE_USE_TEXTURE_COLOR_BUFFER_TV);
     if (!ready) free_targets();
+    snap_valid = false;
     for (int i = 0; i < 2; i++) {
-        scr[i].valid = false;
         scr[i].copy = true;
         border_dirty[i] = true;
     }
