@@ -1360,7 +1360,7 @@ static void drop_reset(int i, bool anywhere)
 {
     drop[i].col = saver_rand() % g_cols;
     drop[i].y16 = anywhere ? (int)(saver_rand() % (g_rows * 16)) : -(int)(saver_rand() % (g_rows * 16));
-    drop[i].speed = 3 + saver_rand() % 9;
+    drop[i].speed = 1 + saver_rand() % 4; /* 1/16 row a frame: about 4 to 15 rows a second */
     for (int k = 0; k < 8; k++)
         drop[i].ch[k] = saver_char();
 }
@@ -1471,6 +1471,28 @@ void ui_saver_draw(void)
     }
 }
 
+/* The clock's box at its pixel position. At an odd x it straddles the framebuffer's pixel pairs, so each word takes a
+ * pixel from two of the box's: drawn at even positions only, it moved two pixels every other frame. */
+static void saver_box_put(u8 *fb)
+{
+    for (int y = 0; y < BOX_H; y++) {
+        u32 *row = (u32 *)(fb + (box_y + y) * SCREEN_W * 2) + box_x / 2;
+        const u32 *px = box_px[y];
+        if (!(box_x & 1)) {
+            memcpy(row, px, BOX_W * 2);
+            continue;
+        }
+        row[0] = (row[0] & 0xFF000000u) | (px[0] & 0x00FF00FFu) | (px[0] >> 16 & 0x0000FF00u);
+        for (int k = 1; k < BOX_W / 2; k++) {
+            u32 a = px[k - 1], b = px[k];
+            u32 uv = ((a & 0x00FF00FFu) + (b & 0x00FF00FFu)) >> 1 & 0x00FF00FFu;
+            row[k] = (a << 16 & 0xFF000000u) | uv | (b >> 16 & 0x0000FF00u);
+        }
+        u32 last = px[BOX_W / 2 - 1];
+        row[BOX_W / 2] = (last << 16 & 0xFF000000u) | (last & 0x00FF00FFu) | (row[BOX_W / 2] & 0x0000FF00u);
+    }
+}
+
 static void saver_draw_frame(void)
 {
     saver_frame++;
@@ -1517,7 +1539,7 @@ static void saver_draw_frame(void)
         drop[i].y16 += drop[i].speed;
         int head = drop[i].y16 / 16;
         if (head - 8 >= g_rows) drop_reset(i, false);
-        if (!(saver_rand() % 6)) drop[i].ch[saver_rand() % 8] = saver_char();
+        if (!(saver_rand() % 30)) drop[i].ch[saver_rand() % 8] = saver_char();
         for (int k = 0; k < 8; k++) {
             int r = head - k;
             if (r < 0 || r >= g_rows) continue;
@@ -1527,8 +1549,7 @@ static void saver_draw_frame(void)
             fputs(one, stdout);
         }
     }
-    for (int y = 0; y < BOX_H; y++)
-        memcpy((u32 *)(fb + (box_y + y) * SCREEN_W * 2) + (box_x & ~1) / 2, box_px[y], BOX_W * 2);
+    saver_box_put(fb);
 }
 
 /* After each input poll. True: swallow this poll (the press only woke the screen up). */
