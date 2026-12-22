@@ -45,7 +45,7 @@ static void set_status(const char *s)
     OSUnlockMutex(&mtx);
 }
 
-static int worker(int argc, void *argv)
+static int worker(int argc, const char **argv)
 {
     (void)argc;
     (void)argv;
