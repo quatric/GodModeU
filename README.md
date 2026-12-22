@@ -267,7 +267,7 @@ Miis, tools, settings, and exit and power.
   button bits
 * Clock and calendar
 * Colour themes
-* Sound effects (off until you turn them on in Settings)
+* Sound effects (off until you turn them on in Settings), on the GamePad or the TV
 * Screensaver: after a few idle minutes (Settings), or now from Settings; the screen comes back as it was
 * Lock the protected drives again, remount, reboot Aroma (relaunches it without restarting the console), reboot the console, power off, exit to the Homebrew Launcher or Wii U Menu
 * A TiVo sound mode, as an easter egg
@@ -392,7 +392,7 @@ These couldn't be checked without a console:
   of a real Wii U drive
 * the screen: an 852x480 widescreen picture (102 columns of text) drawn 1.5x on the TV and 1:1 on the GamePad
   (`source/wiiu/screen.c`), and the screens shared with GodModeWii, which was laid out for 640 pixels and 76 columns
-* sound: GodModeWii's sound voices mixed onto two AX voices (`source/wiiu/asnd.c`)
+* sound: GodModeWii's sound voices mixed onto AX voices for the TV and the GamePad (`source/wiiu/asnd.c`)
 * installing to the SD card through MCP's `/vol/app_sd/...` path (`source/wiiu_install.c`)
 * Wii U game discs (`source/wiiu_install.c`, `source/vfs.c`): reading the drive raw through Mocha and the disc key from
   it were written from wudump's code, and the WUX writer was checked on a PC against GodModeU's own WUX reader, but no

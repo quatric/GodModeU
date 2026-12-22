@@ -2,8 +2,8 @@
 #define GMU_COMPAT_ASNDLIB_H
 
 /* libogc's ASND (16 software voices, each with a buffer playing and one queued behind it), as the
- * audio code shared with GodModeWii uses it. On the Wii U the voices are mixed by wiiu/asnd.c into one
- * stereo stream that two AX voices play on the TV and the GamePad. */
+ * audio code shared with GodModeWii uses it. On the Wii U the voices are mixed by wiiu/asnd.c into a
+ * stereo stream for the TV and one for the GamePad. */
 
 #include <stdint.h>
 #include <stdbool.h>
@@ -55,5 +55,14 @@ int32_t ASND_StatusVoice(int32_t voice);
 int32_t ASND_ChangeVolumeVoice(int32_t voice, int32_t volume_l, int32_t volume_r);
 int32_t ASND_ChangePitchVoice(int32_t voice, int32_t pitch);
 int32_t ASND_TestPointer(int32_t voice, void *pointer);
+
+/* Not in libogc: where a voice is heard. ASND_SetVoice() starts it on both; to start one elsewhere, call this right
+ * after it with the audio lock (gmu_audio_lock) held around the two. */
+#define ASND_OUT_TV   1
+#define ASND_OUT_DRC  2 /* the GamePad */
+#define ASND_OUT_BOTH 3
+int32_t ASND_SetVoiceOutput(int32_t voice, int32_t outputs);
+void gmu_audio_lock(void);
+void gmu_audio_unlock(void);
 
 #endif

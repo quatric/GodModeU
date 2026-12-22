@@ -1,8 +1,8 @@
 /*
  * libogc's ASND on the Wii U. See compat/asndlib.h.
  *
- * Every ASND voice is mixed in software into one 48 kHz stereo stream, written into two looping AX
- * voices (left and right, each sent to the TV and the GamePad) a few milliseconds ahead of where AX
+ * Every ASND voice is mixed in software into a 48 kHz stereo stream for the TV, one for the GamePad or
+ * both, each written into two looping AX voices (left and right) a few milliseconds ahead of where AX
  * is playing. The mixing runs on its own thread, so the voice callbacks (which queue the next buffer)
  * run there too, and the players' "interrupts off" sections (_CPU_ISR_Disable) take its lock.
  * The AX side follows SDL2's Wii U audio driver.
@@ -26,6 +26,9 @@
 #define AHEAD 2048 /* how far ahead of the play position to keep it filled */
 #define CHUNK 256
 
+enum { TV, DRC, OUTS };
+#define LINES (OUTS * 2) /* AX voices: the TV's left and right, then the GamePad's */
+
 typedef struct {
     int state; /* SND_UNUSED / SND_WORKING */
     bool paused, infinite, starved;
@@ -37,6 +40,7 @@ typedef struct {
     const uint8_t *next;
     uint32_t next_frames;
     int vol_l, vol_r; /* 0 .. 256 */
+    int out;          /* ASND_OUT_* */
     ASNDVoiceCallback cb;
 } voice_t;
 
@@ -46,10 +50,10 @@ static bool inited, paused_all;
 static volatile bool running;
 static OSThread thread;
 static uint8_t *stack;
-static AXVoice *ax[2];
-static int16_t *ring[2];
+static AXVoice *ax[LINES];
+static int16_t *ring[LINES];
 static uint32_t wpos;
-static int32_t mixbuf[CHUNK * 2];
+static int32_t mixbuf[OUTS][CHUNK * 2];
 
 void gmu_audio_lock(void)
 {
@@ -146,7 +150,8 @@ static void advance(int n)
 
 static void mix_chunk(int count)
 {
-    memset(mixbuf, 0, count * 2 * sizeof(int32_t));
+    for (int o = 0; o < OUTS; o++)
+        memset(mixbuf[o], 0, count * 2 * sizeof(int32_t));
     if (!paused_all) {
         for (int n = 0; n < MAX_SND_VOICES; n++) {
             voice_t *vc = &v[n];
@@ -164,16 +169,22 @@ static void mix_chunk(int count)
                 }
                 int l = 0, r = 0;
                 sample(vc, f, &l, &r);
-                mixbuf[i * 2] += l * vc->vol_l >> 8;
-                mixbuf[i * 2 + 1] += r * vc->vol_r >> 8;
+                l = l * vc->vol_l >> 8;
+                r = r * vc->vol_r >> 8;
+                for (int o = 0; o < OUTS; o++) {
+                    if (!(vc->out >> o & 1)) continue;
+                    mixbuf[o][i * 2] += l;
+                    mixbuf[o][i * 2 + 1] += r;
+                }
                 vc->pos += vc->step;
             }
         }
     }
     for (int i = 0; i < count; i++) {
-        int32_t l = mixbuf[i * 2], r = mixbuf[i * 2 + 1];
-        ring[0][wpos] = l > 32767 ? 32767 : l < -32768 ? -32768 : l;
-        ring[1][wpos] = r > 32767 ? 32767 : r < -32768 ? -32768 : r;
+        for (int c = 0; c < LINES; c++) {
+            int32_t s = mixbuf[c / 2][i * 2 + c % 2];
+            ring[c][wpos] = s > 32767 ? 32767 : s < -32768 ? -32768 : s;
+        }
         wpos = (wpos + 1) % RING;
     }
 }
@@ -193,8 +204,8 @@ static void fill(void)
         int n = CHUNK;
         if (start + n > RING) n = RING - start;
         mix_chunk(n);
-        DCFlushRange(ring[0] + start, n * 2);
-        DCFlushRange(ring[1] + start, n * 2);
+        for (int c = 0; c < LINES; c++)
+            DCFlushRange(ring[c] + start, n * 2);
         ahead += n;
     }
 }
@@ -212,39 +223,38 @@ static int mixer_thread(int argc, const char **argv)
     return 0;
 }
 
+static void ax_stop(void)
+{
+    for (int c = 0; c < LINES; c++) {
+        if (ax[c]) {
+            AXSetVoiceState(ax[c], AX_VOICE_STATE_STOPPED);
+            AXFreeVoice(ax[c]);
+            ax[c] = NULL;
+        }
+        free(ring[c]);
+        ring[c] = NULL;
+    }
+}
+
 static bool ax_start(void)
 {
     if (!AXIsInit()) {
         AXInitParams p = {AX_INIT_RENDERER_48KHZ, {0}, AX_INIT_PIPELINE_SINGLE};
         AXInitWithParams(&p);
     }
-    for (int c = 0; c < 2; c++) {
+    for (int c = 0; c < LINES; c++) {
         ring[c] = memalign(64, RING * 2);
-        if (!ring[c]) {
-            for (int j = 0; j < c; j++) {
-                AXFreeVoice(ax[j]);
-                ax[j] = NULL;
-                free(ring[j]);
-                ring[j] = NULL;
-            }
-            return false;
+        if (ring[c]) {
+            memset(ring[c], 0, RING * 2);
+            DCFlushRange(ring[c], RING * 2);
+            ax[c] = AXAcquireVoice(31, NULL, NULL);
         }
-        memset(ring[c], 0, RING * 2);
-        DCFlushRange(ring[c], RING * 2);
-        ax[c] = AXAcquireVoice(31, NULL, NULL);
         if (!ax[c]) {
-            free(ring[c]);
-            ring[c] = NULL;
-            for (int j = 0; j < c; j++) {
-                AXFreeVoice(ax[j]);
-                ax[j] = NULL;
-                free(ring[j]);
-                ring[j] = NULL;
-            }
+            ax_stop();
             return false;
         }
     }
-    for (int c = 0; c < 2; c++) {
+    for (int c = 0; c < LINES; c++) {
         AXVoiceBegin(ax[c]);
         AXSetVoiceType(ax[c], 0);
         AXVoiceVeData ve = {.volume = 0x8000, .delta = 0};
@@ -252,8 +262,10 @@ static bool ax_start(void)
         AXVoiceDeviceMixData tv[6], drc[4];
         memset(tv, 0, sizeof(tv));
         memset(drc, 0, sizeof(drc));
-        tv[c].bus[0].volume = 0x8000;
-        drc[c].bus[0].volume = 0x8000;
+        if (c / 2 == TV)
+            tv[c % 2].bus[0].volume = 0x8000;
+        else
+            drc[c % 2].bus[0].volume = 0x8000;
         AXSetVoiceDeviceMix(ax[c], AX_DEVICE_TYPE_TV, 0, tv);
         AXSetVoiceDeviceMix(ax[c], AX_DEVICE_TYPE_DRC, 0, drc);
         AXSetVoiceSrcType(ax[c], AX_VOICE_SRC_TYPE_LINEAR);
@@ -268,8 +280,8 @@ static bool ax_start(void)
         AXVoiceEnd(ax[c]);
     }
     wpos = CHUNK;
-    AXSetVoiceState(ax[0], AX_VOICE_STATE_PLAYING);
-    AXSetVoiceState(ax[1], AX_VOICE_STATE_PLAYING);
+    for (int c = 0; c < LINES; c++)
+        AXSetVoiceState(ax[c], AX_VOICE_STATE_PLAYING);
     return true;
 }
 
@@ -286,15 +298,7 @@ void ASND_Init(void)
         free(stack);
         stack = NULL;
         running = false;
-        for (int c = 0; c < 2; c++) {
-            if (ax[c]) {
-                AXSetVoiceState(ax[c], AX_VOICE_STATE_STOPPED);
-                AXFreeVoice(ax[c]);
-                ax[c] = NULL;
-            }
-            free(ring[c]);
-            ring[c] = NULL;
-        }
+        ax_stop();
         return;
     }
     inited = true;
@@ -348,6 +352,7 @@ static int32_t set_voice(int32_t n, int32_t format, int32_t pitch, void *snd, in
     vc->frames = size / frame_bytes(format);
     vc->vol_l = vl < 0 ? 0 : vl > 255 ? 256 : vl;
     vc->vol_r = vr < 0 ? 0 : vr > 255 ? 256 : vr;
+    vc->out = ASND_OUT_BOTH;
     vc->cb = cb;
     vc->infinite = infinite;
     vc->state = SND_WORKING;
@@ -450,4 +455,13 @@ int32_t ASND_TestPointer(int32_t n, void *p)
 {
     if (n < 0 || n >= MAX_SND_VOICES) return SND_INVALID;
     return v[n].buf == p ? 1 : v[n].next == p ? 2 : 0;
+}
+
+int32_t ASND_SetVoiceOutput(int32_t n, int32_t outputs)
+{
+    if (n < 0 || n >= MAX_SND_VOICES || !inited) return SND_INVALID;
+    OSLockMutex(&lock);
+    v[n].out = outputs & ASND_OUT_BOTH;
+    OSUnlockMutex(&lock);
+    return SND_OK;
 }
