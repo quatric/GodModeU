@@ -1823,6 +1823,7 @@ static bool system_menu(void)
         M_MEMOS,
         M_IR,
         M_SFX,
+        M_SFX_OUT,
         M_SAVER,
         M_SAVER_NOW,
         M_ALARM,
@@ -1914,6 +1915,10 @@ static bool system_menu(void)
             ITEM(theme_item, M_THEME);
             ITEM(sfx_enabled() ? "Sound effects: ON (select to turn off)" : "Sound effects: OFF (select to turn on)",
                  M_SFX);
+            if (sfx_enabled())
+                ITEM(sfx_on_tv() ? "Sound effects play on: the TV (select for the GamePad)"
+                                 : "Sound effects play on: the GamePad (select for the TV)",
+                     M_SFX_OUT);
             if (ui_saver_minutes())
                 snprintf(saver_item, sizeof(saver_item), "Screensaver: after %d min (select to change)",
                          ui_saver_minutes());
@@ -2082,6 +2087,13 @@ static bool system_menu(void)
             sfx_play(SFX_CLICK);
             status(C_GREEN, sfx_enabled() ? "Sound effects on (saved on the card)." : "Sound effects off.");
             return false;
+        case M_SFX_OUT: {
+            bool saved = sfx_set_on_tv(!sfx_on_tv());
+            sfx_play(SFX_CLICK);
+            status(saved ? C_GREEN : C_YELLOW, "Sound effects play on the %s%s.", sfx_on_tv() ? "TV" : "GamePad",
+                   saved ? " (saved on the card)" : ", but that could not be saved");
+            return false;
+        }
         case M_SAVES:
             saves_export_all();
             reload_keep_safe();

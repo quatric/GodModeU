@@ -15,8 +15,9 @@
 #define DIR          GMW_REAL
 #define SETTING      DIR "/sfx_on"
 #define TIVO_SETTING DIR "/tivo"
+#define TV_SETTING   DIR "/sfx_tv"
 
-static bool asnd_on, enabled, tivo;
+static bool asnd_on, enabled, tivo, on_tv;
 static int last_voice = -1;
 
 /* the order of the sounds in res/sfx.bin (scripts/make_sfx.py) */
@@ -152,6 +153,18 @@ void sfx_load_setting(void)
 {
     enabled = access(SETTING, F_OK) == 0;
     tivo = access(TIVO_SETTING, F_OK) == 0;
+    on_tv = access(TV_SETTING, F_OK) == 0;
+}
+
+bool sfx_on_tv(void)
+{
+    return on_tv;
+}
+
+bool sfx_set_on_tv(bool tv)
+{
+    on_tv = tv;
+    return flag_file(TV_SETTING, tv);
 }
 
 static unsigned be32(const unsigned char *p)
@@ -160,24 +173,27 @@ static unsigned be32(const unsigned char *p)
 }
 
 /* Plays sound i of a bank (sfx.bin at 48 kHz, tivo.bin at 32 kHz; both stereo 16-bit big-endian). */
-static void play_bank(const unsigned char *b, int i, int rate, int vol)
+static void play_bank(const unsigned char *b, int i, int rate, int vol, int out)
 {
     if (i < 0 || memcmp(b, "SFX0", 4) || (int)be32(b + 4) <= i) return;
     sfx_asnd_acquire();
     int v = ASND_GetFirstUnusedVoice();
     if (v < 0) return;
     unsigned off = be32(b + 8 + i * 8), len = be32(b + 12 + i * 8);
+    gmu_audio_lock(); /* so that nothing of it is mixed before the output is set */
     ASND_SetVoice(v, VOICE_STEREO_16BIT, rate, 0, (void *)(b + off), len, vol, vol, NULL);
+    ASND_SetVoiceOutput(v, out);
+    gmu_audio_unlock();
     last_voice = v;
 }
 
-static void play(int id)
+static void play(int id, int out)
 {
     if (id < 0 || id >= SFX_COUNT) return;
     if (tivo)
-        play_bank(tivo_bin, tivo_set[id], 32000, 230);
+        play_bank(tivo_bin, tivo_set[id], 32000, 230, out);
     else
-        play_bank(sfx_bin, moonshell[id], 48000, 200);
+        play_bank(sfx_bin, moonshell[id], 48000, 200, out);
 }
 
 bool sfx_tivo(void)
@@ -202,12 +218,12 @@ void sfx_cancel(void)
 
 void sfx_play(int id)
 {
-    if (enabled) play(id);
+    if (enabled) play(id, on_tv ? ASND_OUT_TV : ASND_OUT_DRC);
 }
 
 void sfx_play_force(int id)
 {
-    play(id);
+    play(id, ASND_OUT_BOTH); /* the alarm: wherever you are */
 }
 
 static int noise_voice = -1;

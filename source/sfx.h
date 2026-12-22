@@ -56,6 +56,10 @@ void sfx_wait(void);
 void sfx_cancel(void);
 bool sfx_enabled(void);
 void sfx_set_enabled(bool on);
+/* The sounds play on the GamePad, or on the TV when sd:/wiiu/apps/GodModeU/sfx_tv exists; the alarm plays on both.
+ * False if the setting could not be saved. */
+bool sfx_on_tv(void);
+bool sfx_set_on_tv(bool tv);
 /* sd:/wiiu/apps/GodModeU/sfx_on exists: the sounds were turned on (they start off);
  * sd:/wiiu/apps/GodModeU/tivo exists: TiVo mode is on. */
 void sfx_load_setting(void);
