@@ -16,6 +16,7 @@
 #include "gmu_types.h"
 #include "rawguard.h"
 #include "sdlock.h"
+#include "stealth.h"
 
 #define SECTOR    512
 #define DMA_ALIGN 0x40 /* FSA's raw I/O wants 64-byte-aligned buffers, as Dumpling uses */
@@ -27,6 +28,7 @@ typedef struct {
     int32_t handle;
     u8 *bounce; /* MAX_IO sectors, for buffers FSA can't use directly */
     RawGuard guard;
+    bool hidden; /* by uStealth: see stealth.h */
 } RawDisc;
 
 static bool raw_io(RawDisc *d, u8 *p, sec_t first, sec_t n, bool write)
@@ -37,10 +39,13 @@ static bool raw_io(RawDisc *d, u8 *p, sec_t first, sec_t n, bool write)
         bool direct = ((uintptr_t)p & (DMA_ALIGN - 1)) == 0;
         u8 *io = direct ? p : d->bounce;
         if (write && !direct) memcpy(io, p, chunk * SECTOR);
+        bool mark = write && !first && d->hidden && stealth_write(io);
         FSError e = write ? FSAEx_RawWriteEx(d->client, io, SECTOR, chunk, first, d->handle)
                           : FSAEx_RawReadEx(d->client, io, SECTOR, chunk, first, d->handle);
+        if (write && e >= 0) rawguard_wrote(&d->guard, io, first, chunk);
+        if (mark) stealth_wrote(io);
         if (e < 0) return false;
-        if (write) rawguard_wrote(&d->guard, io, first, chunk);
+        if (!write && !first) d->hidden = stealth_read(io);
         if (!write && !direct) memcpy(p, io, chunk * SECTOR);
         p += chunk * SECTOR;
         first += chunk;

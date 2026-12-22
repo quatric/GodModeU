@@ -16,6 +16,7 @@
 #include "vfs.h"
 #include "rawguard.h"
 #include "sdlock.h"
+#include "stealth.h"
 
 #define SECTOR    512
 #define DMA_ALIGN 0x40 /* FSA's raw I/O wants 64-byte-aligned buffers */
@@ -25,6 +26,7 @@ static struct {
     FSAClientHandle client;
     int32_t handle;
     bool open;
+    bool hidden; /* by uStealth: see stealth.h */
     RawGuard guard;
 } slot[USB_SLOTS + 1]; /* the USB slots, then the SD card (USBNTFS_SD_SLOT) */
 static u8 *bounce;
@@ -38,10 +40,13 @@ static bool raw_io(int i, uint32_t first, uint32_t n, u8 *p, bool write)
         bool direct = ((uintptr_t)p & (DMA_ALIGN - 1)) == 0;
         u8 *io = direct ? p : bounce;
         if (write && !direct) memcpy(io, p, chunk * SECTOR);
+        bool mark = write && !first && slot[i].hidden && stealth_write(io);
         FSError e = write ? FSAEx_RawWriteEx(slot[i].client, io, SECTOR, chunk, first, slot[i].handle)
                           : FSAEx_RawReadEx(slot[i].client, io, SECTOR, chunk, first, slot[i].handle);
+        if (write && e >= 0) rawguard_wrote(&slot[i].guard, io, first, chunk);
+        if (mark) stealth_wrote(io);
         if (e < 0) return false;
-        if (write) rawguard_wrote(&slot[i].guard, io, first, chunk);
+        if (!write && !first) slot[i].hidden = stealth_read(io);
         if (!write && !direct) memcpy(p, io, chunk * SECTOR);
         p += chunk * SECTOR;
         first += chunk;
@@ -107,6 +112,7 @@ int usbntfs_mount_dev(FSAClientHandle client, int i, const char *dev, const char
     if (!bounce || sdlock_raw_open(client, dev, &slot[i].handle) < 0) return USBNTFS_NONE;
     slot[i].client = client;
     slot[i].open = true;
+    slot[i].hidden = false;
     memset(&slot[i].guard, 0, sizeof(slot[i].guard));
 
     sec_t *parts = NULL;
@@ -140,6 +146,7 @@ int usbntfs_mount_part(FSAClientHandle client, int drive, int i, unsigned start,
     if (!bounce || slot[i].open || FSAEx_RawOpenEx(client, dev, &slot[i].handle) < 0) return USBNTFS_NONE;
     slot[i].client = client;
     slot[i].open = true;
+    slot[i].hidden = false;
     memset(&slot[i].guard, 0, sizeof(slot[i].guard));
     rawguard_arm(&slot[i].guard, client, slot[i].handle, start, bounce);
     errno = 0;

@@ -20,6 +20,7 @@
 #include "usbntfs.h"
 #include "usbcd.h"
 #include "sdlock.h"
+#include "stealth.h"
 #include "archive.h"
 #include <sys/statvfs.h>
 
@@ -305,6 +306,7 @@ bool vfs_usb_raw_read(int slot, u64 off, void *buf, u32 len)
         u32 in = off & 511, n = (in + len + 511) >> 9;
         if (n > RAW_IO) n = RAW_IO;
         if (FSAEx_RawReadEx(fsa_client, raw_buf, 512, n, lba, raw_h[slot]) < 0) return false;
+        if (!lba) stealth_read(raw_buf); /* a drive uStealth hid reads like any other */
         u32 k = n * 512 - in < len ? n * 512 - in : len;
         memcpy(out, raw_buf + in, k);
         out += k, off += k, len -= k;
