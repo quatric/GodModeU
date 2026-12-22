@@ -128,7 +128,8 @@ static bool start(void)
     snprintf(status, sizeof(status), "Loading the presets...");
     /* core 2: the player and the screen are on core 1 and the sound on core 0 */
     /* the cast: wut has changed how it declares the second parameter */
-    if (!OSCreateThread(&thread, (OSThreadEntryPointFn)worker, 0, NULL, stack + STACK, STACK, 20, OS_THREAD_ATTRIB_AFFINITY_CPU2))
+    if (!OSCreateThread(&thread, (OSThreadEntryPointFn)worker, 0, NULL, stack + STACK, STACK, 20,
+                        OS_THREAD_ATTRIB_AFFINITY_CPU2))
         return false;
     OSSetThreadName(&thread, "MilkDrop");
     OSResumeThread(&thread);
