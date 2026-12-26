@@ -7,6 +7,7 @@
 #include <malloc.h>
 
 #include "app.h"
+#include "bca.h"
 #include "ui.h"
 #include "input.h"
 #include "pointer.h"
@@ -667,6 +668,20 @@ static void textview(const char *path)
 }
 
 /* A mail by its extension, or by its first bytes (MIME headers). */
+/* A .bca dump: its mastering record, decoded. False (so the file opens as anything else) for another size. */
+static bool bca_view(const char *path)
+{
+    vfs_file f;
+    if (!vfs_open_read(&f, path)) return false;
+    static u8 buf[256] ATTRIBUTE_ALIGN(64);
+    s32 n = vfs_read(&f, buf, sizeof(buf));
+    vfs_close(&f);
+    char m[600];
+    if (n <= 0 || !bca_format(buf, (size_t)n, m, sizeof(m))) return false;
+    ui_message("BCA", C_CYAN, m);
+    return true;
+}
+
 static bool mail_file(const char *path, const char *name)
 {
     if (arc_name_has_ext(name, ".eml") || arc_name_has_ext(name, ".msg")) return true;
@@ -2379,7 +2394,9 @@ int app_run(void)
                         char *here = cwd;
                         wup_install_paths(&here, 1);
                         reload_keep();
-                    } else if (ftype_is_media(ft) && media_open_type(path, ft))
+                    } else if (joined && arc_name_has_ext(en->name, ".bca") && bca_view(path))
+                        ;
+                    else if (ftype_is_media(ft) && media_open_type(path, ft))
                         ;
                     else if (joined && arcfs_can_open(path))
                         open_archive(en);
