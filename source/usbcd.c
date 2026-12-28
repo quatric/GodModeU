@@ -90,7 +90,7 @@ static int command(const uint8_t *cdb, uint8_t cl, void *data, uint32_t len, boo
     b[13] = cur_lun;
     b[14] = cl;
     memcpy(b + 15, cdb, cl);
-    if (bulk(false, b, 31, 2000) < 0) {
+    if (bulk(false, b, 31, 2000) < 31) {
         recover();
         return -1;
     }
@@ -192,7 +192,7 @@ static bool take(UhsInterfaceProfile *p)
     memset(ml, 0, ALIGN);
     DCFlushRange(ml, ALIGN);
     int32_t max_lun = 0;
-    if ((int32_t)UhsSubmitControlRequest(uh, ifh, ml, 0xFE, 0xA1, 0, ifnum, 1, 2000) >= 0) {
+    if ((int32_t)UhsSubmitControlRequest(uh, ifh, ml, 0xFE, 0xA1, 0, ifnum, 1, 2000) >= 1) {
         DCInvalidateRange(ml, ALIGN);
         if (ml[0] <= 7) max_lun = ml[0];
     }

@@ -268,6 +268,7 @@ static u8 *raw_buf; /* 64-byte aligned, RAW_IO sectors */
 
 static bool raw_open(int s)
 {
+    if (s < 0 || s >= USB_SLOTS) return false;
     if (raw_on[s]) return true;
     if (!fsa_ready || !mocha_ready || (!raw_buf && !(raw_buf = memalign(0x40, RAW_IO * 512)))) return false;
     char dev[24];
@@ -276,10 +277,13 @@ static bool raw_open(int s)
     raw_on[s] = true;
     FSADeviceInfo info;
     raw_bytes[s] = FSAGetDeviceInfo(fsa_client, dev, &info) == (FSError)FS_STATUS_OK
-                       ? info.deviceSizeInSectors * (info.deviceSectorSize ? info.deviceSectorSize : 512)
+                       ? (u64)info.deviceSizeInSectors * (info.deviceSectorSize ? info.deviceSectorSize : 512)
                        : 0;
-    if (!raw_bytes[s] && FSAEx_RawReadEx(fsa_client, raw_buf, 512, 1, 0, raw_h[s]) >= 0 && !memcmp(raw_buf, "WBFS", 4))
-        raw_bytes[s] = (u64)(raw_buf[4] << 24 | raw_buf[5] << 16 | raw_buf[6] << 8 | raw_buf[7]) << raw_buf[8];
+    if (!raw_bytes[s] && FSAEx_RawReadEx(fsa_client, raw_buf, 512, 1, 0, raw_h[s]) >= 0 &&
+        !memcmp(raw_buf, "WBFS", 4) && raw_buf[8] < 64) {
+        u32 n = ((u32)raw_buf[4] << 24) | ((u32)raw_buf[5] << 16) | ((u32)raw_buf[6] << 8) | raw_buf[7];
+        raw_bytes[s] = (u64)n << raw_buf[8];
+    }
     return true;
 }
 
@@ -303,7 +307,8 @@ bool vfs_usb_raw_read(int slot, u64 off, void *buf, u32 len)
     u8 *out = buf;
     while (len) {
         u64 lba = off >> 9;
-        u32 in = off & 511, n = (in + len + 511) >> 9;
+        u32 in = off & 511;
+        u64 n = ((u64)in + len + 511) >> 9;
         if (n > RAW_IO) n = RAW_IO;
         if (FSAEx_RawReadEx(fsa_client, raw_buf, 512, n, lba, raw_h[slot]) < 0) return false;
         if (!lba) stealth_read(raw_buf); /* a drive uStealth hid reads like any other */
@@ -733,7 +738,7 @@ const char *vfs_foreign_fs(int dev)
     if (usbntfs_on[s]) return "NTFS";
     if (usbfat_on[s]) return d->fat ? NULL : d->readonly ? "ext" : "exFAT";
     if (d->mounted) return NULL;   /* Wii U formatted, mounted by Cafe OS */
-    if (d->note[0]) return "NTFS"; /* NTFS that wouldn't mount */
+    if (strstr(d->note, "NTFS")) return "NTFS"; /* NTFS that wouldn't mount */
     return raw_open(s) ? "unreadable" : NULL;
 }
 
