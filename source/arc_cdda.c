@@ -185,6 +185,7 @@ static void cdda_destroy(archive_t *a)
 static int cache_dir(char *out, size_t cap)
 {
     if (!g_devs[DEV_SD].mounted) return -1;
+    mkdir(GMW_REAL, 0777);
     snprintf(out, cap, GMW_REAL "/cdnames");
     mkdir(out, 0777);
     return DEV_SD;
