@@ -190,7 +190,7 @@ static bool take(UhsInterfaceProfile *p)
     /* Query GET_MAX_LUN (single-LUN devices may stall it, so default to 0). */
     uint8_t *ml = bounce;
     memset(ml, 0, ALIGN);
-    DCInvalidateRange(ml, ALIGN);
+    DCFlushRange(ml, ALIGN);
     int32_t max_lun = 0;
     if ((int32_t)UhsSubmitControlRequest(uh, ifh, ml, 0xFE, 0xA1, 0, ifnum, 1, 2000) >= 0) {
         DCInvalidateRange(ml, ALIGN);
