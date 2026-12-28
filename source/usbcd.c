@@ -94,11 +94,14 @@ static int command(const uint8_t *cdb, uint8_t cl, void *data, uint32_t len, boo
     }
     if (len) {
         if (!in) memcpy(b, data, len);
-        if (bulk(in, b, len, timeout_ms) < 0) {
+        int32_t got = bulk(in, b, len, timeout_ms);
+        if (got < 0) {
             /* a stall in the data phase: clear it and still read the CSW */
             UhsClearEndpointHalt(uh, ifh, in ? ep_in : ep_out, in ? ENDPOINT_TRANSFER_IN : ENDPOINT_TRANSFER_OUT);
         } else if (in) {
-            memcpy(data, b, len);
+            uint32_t copy = (uint32_t)got < len ? (uint32_t)got : len;
+            if (copy) memcpy(data, b, copy);
+            if (copy < len) memset((uint8_t *)data + copy, 0, len - copy);
         }
     }
     static uint8_t csw[ALIGN] __attribute__((aligned(ALIGN)));

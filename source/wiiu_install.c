@@ -771,8 +771,13 @@ static bool disc_open(wimg_t *im, const char *path, disc_t *d, char *err, size_t
         return false;
     }
     d->fst = memalign(0x40, (size_t)ALIGN16(d->fstsize));
+    if (!d->fst) {
+        free(fstenc);
+        snprintf(err, errn, "Out of memory reading the game's file table.");
+        return false;
+    }
     bool found = false;
-    for (int k = 0; k < nk && d->fst && !found; k++) {
+    for (int k = 0; k < nk && !found; k++) {
         u8 iv[16] = {0};
         memcpy(iv, d->tik + 0x1DC, 8);
         aes128_t a;
@@ -1194,7 +1199,10 @@ archive_t *arc_wud_open_drive(char *label, size_t ln)
     drive_dkey = NULL;
     memset(key, 0, sizeof(key));
     if (!a) {
-        snprintf(label, ln, "%s: can't read it", id);
+        if (wud_err[0])
+            snprintf(label, ln, "%s: %s", id, wud_err);
+        else
+            snprintf(label, ln, "%s: can't read it", id);
         odd_src_close(o);
     }
     return a;

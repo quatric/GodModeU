@@ -109,6 +109,7 @@ static bool g_rw;
 static int g_install;             /* FTP_INSTALL_*: unpack uploaded archives */
 static char g_pend[VFS_PATH_MAX]; /* archive waiting to be installed */
 static bool net_ready;
+static unsigned pasv_next; /* passive ports in sequence, avoiding TIME_WAIT collisions */
 
 /* ---------------------------------------------------------------- log */
 
@@ -856,7 +857,7 @@ static void do_pasv(sess_t *s, bool ext)
     }
     pasv_close(s);
     for (int i = 0; i < 12; i++) {
-        int port = 49152 + (rand() % 16000);
+        int port = 49152 + (pasv_next++ % 16000);
         s32 l = make_listener(port);
         if (l < 0) continue;
         tune_data(l);
@@ -1474,6 +1475,7 @@ bool ftp_run(bool read_write, int install_mode)
     g_install = install_mode;
     g_pend[0] = '\0';
     log_n = 0;
+    pasv_next = (unsigned)rand(); /* a restarted server doesn't reuse the last run's ports */
     for (int i = 0; i < MAX_SESS; i++) {
         memset(&S[i], 0, sizeof(S[i]));
         S[i].ctl = S[i].pasv = S[i].ds = -1;
