@@ -504,7 +504,10 @@ static void mount_cd(void)
         vfs_dev *d = &g_devs[DEV_USB0 + i];
         if (!d->mounted && !d->note[0] && !d->always_show && !usbfat_on[i] && !usbntfs_on[i]) dev = DEV_USB0 + i;
     }
-    if (dev < 0) return;
+    if (dev < 0) {
+        usbcd_close();
+        return;
+    }
     vfs_dev *d = &g_devs[dev];
     snprintf(usb_dev_name[dev - DEV_USB0], sizeof(usb_dev_name[0]), "USB CD Drive");
     archive_t *a = arc_cdda_open_slot(0);

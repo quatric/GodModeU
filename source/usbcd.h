@@ -16,6 +16,7 @@ const char *usbcd_why(void);  /* why usbcd_find found none */
  * (FF FF FF: the transfer itself failed). */
 bool usbcd_scsi(const unsigned char *cdb, unsigned char cl, void *data, unsigned len, bool in);
 extern unsigned char usbcd_sense[3];
+extern unsigned usbcd_got; /* bytes actually returned by the last IN command */
 bool usbcd_eject(void);
 
 #endif

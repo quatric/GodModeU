@@ -24,12 +24,13 @@
 #define CSW_SIG      0x53425355u
 
 unsigned char usbcd_sense[3];
+unsigned usbcd_got;
 
 static UhsConfig *cfg;
 static UhsHandle *uh;
 static bool open_ok, have;
 static uint32_t ifh; /* the interface we hold */
-static uint8_t ifnum, ep_in, ep_out;
+static uint8_t ifnum, ep_in, ep_out, cur_lun;
 static uint32_t tag = 1;
 static uint8_t *bounce; /* MAX_XFER, aligned */
 static char name[48], why[96];
@@ -78,6 +79,7 @@ static void recover(void)
 /* One command: CBW out, the data, CSW in. 0 done, 1 the drive said CHECK CONDITION, -1 the transfer failed. */
 static int command(const uint8_t *cdb, uint8_t cl, void *data, uint32_t len, bool in, int timeout_ms)
 {
+    usbcd_got = 0;
     if (!have || len > MAX_XFER) return -1;
     uint8_t *b = bounce;
     memset(b, 0, ALIGN);
@@ -85,13 +87,14 @@ static int command(const uint8_t *cdb, uint8_t cl, void *data, uint32_t len, boo
     put32le(b + 4, ++tag);
     put32le(b + 8, len);
     b[12] = in ? 0x80 : 0;
-    b[13] = 0; /* LUN 0 */
+    b[13] = cur_lun;
     b[14] = cl;
     memcpy(b + 15, cdb, cl);
     if (bulk(false, b, 31, 2000) < 0) {
         recover();
         return -1;
     }
+    uint32_t xgot = 0;
     if (len) {
         if (!in) memcpy(b, data, len);
         int32_t got = bulk(in, b, len, timeout_ms);
@@ -102,6 +105,7 @@ static int command(const uint8_t *cdb, uint8_t cl, void *data, uint32_t len, boo
             uint32_t copy = (uint32_t)got < len ? (uint32_t)got : len;
             if (copy) memcpy(data, b, copy);
             if (copy < len) memset((uint8_t *)data + copy, 0, len - copy);
+            xgot = copy;
         }
     }
     static uint8_t csw[ALIGN] __attribute__((aligned(ALIGN)));
@@ -117,7 +121,10 @@ static int command(const uint8_t *cdb, uint8_t cl, void *data, uint32_t len, boo
         recover();
         return -1;
     }
-    if (csw[12] == 0) return 0;
+    if (csw[12] == 0) {
+        usbcd_got = xgot;
+        return 0;
+    }
     if (csw[12] == 1) return 1;
     recover(); /* phase error */
     return -1;
@@ -180,27 +187,59 @@ static bool take(UhsInterfaceProfile *p)
         have = false;
         return false;
     }
-    /* INQUIRY: a CD / DVD drive is peripheral type 5 */
-    static uint8_t inq[36];
-    uint8_t cdb[6] = {0x12, 0, 0, 0, 36, 0};
-    memset(inq, 0, sizeof(inq));
-    if (!usbcd_scsi(cdb, 6, inq, 36, true) && !usbcd_scsi(cdb, 6, inq, 36, true)) {
-        snprintf(why, sizeof(why), "A USB storage device didn't answer INQUIRY.");
-    } else if ((inq[0] & 0x1F) == 5) {
-        char v[9], m[17];
-        memcpy(v, inq + 8, 8);
-        v[8] = 0;
-        memcpy(m, inq + 16, 16);
-        m[16] = 0;
-        for (int i = 7; i >= 0 && v[i] == ' '; i--)
-            v[i] = 0;
-        for (int i = 15; i >= 0 && m[i] == ' '; i--)
-            m[i] = 0;
-        snprintf(name, sizeof(name), "%s %s", v, m);
-        return true;
-    } else {
-        snprintf(why, sizeof(why), "The USB storage device isn't a CD / DVD drive.");
+    /* Query GET_MAX_LUN (single-LUN devices may stall it, so default to 0). */
+    uint8_t *ml = bounce;
+    memset(ml, 0, ALIGN);
+    DCInvalidateRange(ml, ALIGN);
+    int32_t max_lun = 0;
+    if ((int32_t)UhsSubmitControlRequest(uh, ifh, ml, 0xFE, 0xA1, 0, ifnum, 1, 2000) >= 0) {
+        DCInvalidateRange(ml, ALIGN);
+        if (ml[0] <= 7) max_lun = ml[0];
     }
+
+    uint8_t sub = p->if_desc.bInterfaceSubClass;
+    bool answered = false;
+    static uint8_t inq[36];
+    static uint8_t gcfg[8];
+    for (int lun = 0; lun <= max_lun; lun++) {
+        cur_lun = (uint8_t)lun;
+        uint8_t cdb[6] = {0x12, 0, 0, 0, 36, 0};
+        bool ok = false;
+        for (int t = 0; t < 3 && !ok; t++) {
+            memset(inq, 0, sizeof(inq));
+            ok = usbcd_scsi(cdb, 6, inq, 36, true) && usbcd_got >= 5;
+            if (!ok && t < 2) {
+                recover();
+                OSSleepTicks(OSMillisecondsToTicks(300));
+            }
+        }
+        if (!ok) continue;
+        answered = true;
+        bool is_odd = (inq[0] & 0x1F) == 5;
+        if (!is_odd) {
+            /* Some USB-to-ATAPI bridges report another type or need GET CONFIGURATION (0x46). */
+            uint8_t gcdb[10] = {0x46, 0, 0, 0, 0, 0, 0, 0, 8, 0};
+            memset(gcfg, 0, sizeof(gcfg));
+            if ((usbcd_scsi(gcdb, 10, gcfg, 8, true) && usbcd_got >= 8) || sub == 0x02 || sub == 0x05) is_odd = true;
+        }
+        if (is_odd) {
+            char v[9], m[17];
+            memcpy(v, inq + 8, 8);
+            v[8] = 0;
+            memcpy(m, inq + 16, 16);
+            m[16] = 0;
+            for (int i = 7; i >= 0 && v[i] == ' '; i--)
+                v[i] = 0;
+            for (int i = 15; i >= 0 && m[i] == ' '; i--)
+                m[i] = 0;
+            snprintf(name, sizeof(name), "%s %s", v, m);
+            return true;
+        }
+    }
+    snprintf(why, sizeof(why),
+             answered ? "The USB storage device isn't a CD / DVD drive."
+                      : "A USB storage device didn't answer INQUIRY.");
+    cur_lun = 0;
     UhsReleaseInterface(uh, ifh, false);
     have = false;
     return false;

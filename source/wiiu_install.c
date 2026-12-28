@@ -1160,7 +1160,12 @@ static void odd_src_close(void *ctx)
 /* The disc's ID ("WUP-P-ARPE"), sanitized for a folder name; false if it isn't a Wii U disc. */
 static bool odd_disc_id(u8 *sector, char id[11])
 {
-    if (!vfs_odd_read(0, 1, sector) || memcmp(sector, "WUP-", 4)) return false;
+    bool ok = false;
+    for (int t = 0; t < 5 && !ok; t++) {
+        ok = vfs_odd_read(0, 1, sector);
+        if (!ok && t < 4) OSSleepTicks(OSMillisecondsToTicks(200));
+    }
+    if (!ok || memcmp(sector, "WUP-", 4)) return false;
     memcpy(id, sector, 10);
     id[10] = '\0';
     for (int i = 0; i < 10; i++)
