@@ -109,7 +109,7 @@ int usbntfs_mount(FSAClientHandle client, int i, const char *name)
 int usbntfs_mount_dev(FSAClientHandle client, int i, const char *dev, const char *name)
 {
     if (!bounce) bounce = memalign(DMA_ALIGN, MAX_IO * SECTOR);
-    if (!bounce || sdlock_raw_open(client, dev, &slot[i].handle) < 0) return USBNTFS_NONE;
+    if (!bounce || slot[i].open || sdlock_raw_open(client, dev, &slot[i].handle) < 0) return USBNTFS_NONE;
     slot[i].client = client;
     slot[i].open = true;
     slot[i].hidden = false;

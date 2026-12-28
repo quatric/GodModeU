@@ -112,11 +112,12 @@ static bool find_ext(RawDisc *d, u8 *buf, u32 *start)
     if (!raw_io(d, buf, 0, 1, false) || buf[510] != 0x55 || buf[511] != 0xAA) return false;
     if (buf[0x1C2] == 0xEE) {
         if (!raw_io(d, buf, 1, 1, false) || memcmp(buf, "EFI PART", 8)) return false;
+        if (rd32le(buf + 76) != 0) return false;
         u32 table = rd32le(buf + 72), count = rd32le(buf + 80);
         for (u32 i = 0; i < count && i < 128; i++) {
             if (i % 4 == 0 && !raw_io(d, buf, table + i / 4, 1, false)) break;
             const u8 *e = buf + i % 4 * 128;
-            if (!memcmp(e, gpt_linux, 16)) cand[n++] = rd32le(e + 32);
+            if (!memcmp(e, gpt_linux, 16) && rd32le(e + 36) == 0) cand[n++] = rd32le(e + 32);
         }
     } else {
         for (int i = 0; i < 4; i++)
@@ -152,11 +153,12 @@ static int volume_type(RawDisc *d, u8 *buf, u32 *at)
     if (buf[510] != 0x55 || buf[511] != 0xAA) return VOL_NONE;
     if (buf[0x1C2] == 0xEE) {
         if (!raw_io(d, buf, 1, 1, false) || memcmp(buf, "EFI PART", 8)) return VOL_NONE;
+        if (rd32le(buf + 76) != 0) return VOL_NONE;
         u32 table = rd32le(buf + 72), count = rd32le(buf + 80);
         for (u32 i = 0; i < count && i < 128; i++) {
             if (i % 4 == 0 && !raw_io(d, buf, table + i / 4, 1, false)) break;
             const u8 *e = buf + i % 4 * 128;
-            if (!memcmp(e, gpt_basic_data, 16)) start[n++] = rd32le(e + 32);
+            if (!memcmp(e, gpt_basic_data, 16) && rd32le(e + 36) == 0) start[n++] = rd32le(e + 32);
         }
     } else {
         for (int i = 0; i < 4; i++)
@@ -221,6 +223,10 @@ int usbfat_mount_dev(FSAClientHandle client, const char *dev, const char *name, 
 
     /* The cache takes over the raw disc and destroys it with the volume. */
     DvmDisc *disc = dvmDiscCacheCreate(&d->base, 8, 64);
+    if (!disc) {
+        raw_destroy(&d->base);
+        return USBFAT_NONE;
+    }
     if (!dvmMountVolume(name, disc, start, type == VOL_EXT ? "ext2" : "vfat")) {
         disc->vt->destroy(disc);
         return USBFAT_NONE;
@@ -269,11 +275,12 @@ int usbfat_list_parts(FSAClientHandle client, int slot, usbfat_part *out, int ma
         goto done; /* no partition table: a single volume */
     if (tab[0x1C2] == 0xEE) {
         if (!raw_io(d, buf, 1, 1, false) || memcmp(buf, "EFI PART", 8)) goto done;
+        if (rd32le(buf + 76) != 0) goto done;
         u32 table = rd32le(buf + 72), count = rd32le(buf + 80);
         for (u32 i = 0; i < count && i < 128 && n < max; i++) {
             if (i % 4 == 0 && !raw_io(d, tab, table + i / 4, 1, false)) break;
             const u8 *e = tab + i % 4 * 128;
-            if (memcmp(e, gpt_basic_data, 16)) continue;
+            if (memcmp(e, gpt_basic_data, 16) || rd32le(e + 36) != 0) continue;
             u32 start = rd32le(e + 32);
             int kind = part_kind(d, buf, start);
             if (kind >= 0) {
@@ -306,6 +313,10 @@ bool usbfat_mount_part(FSAClientHandle client, int slot, u32 start, const char *
     if (!d) return false;
     rawguard_arm(&d->guard, client, d->handle, start, d->bounce);
     DvmDisc *disc = dvmDiscCacheCreate(&d->base, 8, 64);
+    if (!disc) {
+        raw_destroy(&d->base);
+        return false;
+    }
     if (!dvmMountVolume(name, disc, start, "vfat")) {
         disc->vt->destroy(disc);
         return false;

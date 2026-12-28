@@ -112,6 +112,8 @@ void hexcompare(const char *pa, const char *pb)
     input_flush();
 
     int rows = ui_rows(), cols = ui_cols(), L = rows - 7;
+    if (L < 1) L = 1;
+    if (L > 64) L = 64;
     u64 end = a.size > b.size ? a.size : b.size, off = 0;
     s64 first = find_diff(&a, &b, 0, false, ba, bb);
     if (first > 0) off = (u64)first / ROWB * ROWB;
@@ -259,7 +261,19 @@ static bool stream_replace(const char *dst, const char *src, u64 at, bool inject
     if (have_in) vfs_close(&in);
     vfs_close(&ins);
     ok = vfs_close_checked(&out) && ok;
-    if (ok) ok = vfs_remove(dst, false) && vfs_rename(tmp, dst);
+    if (ok) {
+        char bak[VFS_PATH_MAX + 8];
+        snprintf(bak, sizeof(bak), "%s.gmwbak", dst);
+        bool had_old = vfs_exists(dst);
+        ok = !had_old || vfs_rename(dst, bak);
+        if (ok) {
+            ok = vfs_rename(tmp, dst);
+            if (!ok && had_old)
+                vfs_rename(bak, dst);
+            else if (ok && had_old)
+                vfs_remove(bak, false);
+        }
+    }
     if (!ok) vfs_remove(tmp, false);
     return ok;
 }
@@ -592,13 +606,13 @@ void titleinfo_show(const char *path)
                 add(&s, "WAD:          type \"%c%c\", %u contents bytes, certificates %u, CRL %u\n", h[4], h[5],
                     (unsigned)dl, (unsigned)cl, (unsigned)rl);
                 u64 off = ((u64)hl + 63) & ~63ull;
-                off += (cl + 63) & ~63u;
-                off += (rl + 63) & ~63u;
+                off += ((u64)cl + 63) & ~63ull;
+                off += ((u64)rl + 63) & ~63ull;
                 if (kl && kl < 0x10000 && (tik = memalign(32, kl + 32)) && read_at(&f, off, tik, kl) != (s32)kl) {
                     free(tik);
                     tik = NULL;
                 }
-                off += (kl + 63) & ~63u;
+                off += ((u64)kl + 63) & ~63ull;
                 if (tl && tl < 0x100000 && (tmd = memalign(32, tl + 32)) && read_at(&f, off, tmd, tl) != (s32)tl) {
                     free(tmd);
                     tmd = NULL;

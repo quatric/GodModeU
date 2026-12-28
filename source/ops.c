@@ -540,7 +540,11 @@ static bool delete_tree(const char *path)
         }
         for (int i = 0; i < n && !X.cancelled; i++) {
             char child[VFS_PATH_MAX];
-            if (!vfs_join(child, sizeof(child), path, list[i].name)) continue;
+            if (!vfs_join(child, sizeof(child), path, list[i].name)) {
+                fail("Path too long", list[i].name);
+                ok = false;
+                continue;
+            }
             ok &= delete_tree(child);
         }
         free(list);

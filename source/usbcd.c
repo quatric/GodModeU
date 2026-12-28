@@ -80,7 +80,7 @@ static void recover(void)
 static int command(const uint8_t *cdb, uint8_t cl, void *data, uint32_t len, bool in, int timeout_ms)
 {
     usbcd_got = 0;
-    if (!have || len > MAX_XFER) return -1;
+    if (!have || !cl || cl > 16 || len > MAX_XFER) return -1;
     uint8_t *b = bounce;
     memset(b, 0, ALIGN);
     put32le(b, CBW_SIG);
@@ -110,9 +110,9 @@ static int command(const uint8_t *cdb, uint8_t cl, void *data, uint32_t len, boo
     }
     static uint8_t csw[ALIGN] __attribute__((aligned(ALIGN)));
     memset(csw, 0, sizeof(csw));
-    if (bulk(true, csw, 13, 5000) < 0) {
+    if (bulk(true, csw, 13, 5000) != 13) {
         UhsClearEndpointHalt(uh, ifh, ep_in, ENDPOINT_TRANSFER_IN);
-        if (bulk(true, csw, 13, 5000) < 0) {
+        if (bulk(true, csw, 13, 5000) != 13) {
             recover();
             return -1;
         }
@@ -197,7 +197,6 @@ static bool take(UhsInterfaceProfile *p)
         if (ml[0] <= 7) max_lun = ml[0];
     }
 
-    uint8_t sub = p->if_desc.bInterfaceSubClass;
     bool answered = false;
     static uint8_t inq[36];
     static uint8_t gcfg[8];
@@ -220,7 +219,7 @@ static bool take(UhsInterfaceProfile *p)
             /* Some USB-to-ATAPI bridges report another type or need GET CONFIGURATION (0x46). */
             uint8_t gcdb[10] = {0x46, 0, 0, 0, 0, 0, 0, 0, 8, 0};
             memset(gcfg, 0, sizeof(gcfg));
-            if ((usbcd_scsi(gcdb, 10, gcfg, 8, true) && usbcd_got >= 8) || sub == 0x02 || sub == 0x05) is_odd = true;
+            if (usbcd_scsi(gcdb, 10, gcfg, 8, true) && usbcd_got >= 8) is_odd = true;
         }
         if (is_odd) {
             char v[9], m[17];
