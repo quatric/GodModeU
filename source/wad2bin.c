@@ -196,6 +196,10 @@ static bool wad_open(wad_t *w, const src_t *f, w2b_result_t *r)
     w->tik_off = w->cert_off + a64(w->cert_sz) + a64(crl);
     w->tmd_off = w->tik_off + a64(w->tik_sz);
     w->data_off = w->tmd_off + a64(w->tmd_sz);
+    if (w->data_off > f->size) {
+        err(r, "The WAD's header is damaged");
+        return false;
+    }
     w->cert = rd(f, w->cert_off, w->cert_sz);
     w->tik = rd(f, w->tik_off, w->tik_sz);
     w->tmd = rd(f, w->tmd_off, w->tmd_sz);
@@ -838,7 +842,9 @@ static uint8_t *portable_ticket(const wad_t *w, uint32_t console_id)
     uint8_t *tik = malloc(w->tik_sz);
     if (!tik) return NULL;
     memcpy(tik, w->tik, w->tik_sz);
-    uint32_t tb = sig_len(rb32(tik)), owner = rb32(tik + tb + 0x98);
+    uint32_t tb = sig_len(rb32(tik));
+    if (!tb || w->tik_sz < tb + 0x124) return tik;
+    uint32_t owner = rb32(tik + tb + 0x98);
     if (zero_sig(tik, tb) || (owner && owner != console_id)) {
         memset(tik + 4, 0, tb - 0x3C - 4);
         memset(tik + tb + 0x40, 0, 0x3C); /* ECDH data */
