@@ -737,7 +737,7 @@ const char *vfs_foreign_fs(int dev)
     if (arcfs_dev_pinned(dev)) return strcmp(arcfs_pin_kind(dev), "WFS") ? arcfs_pin_kind(dev) : NULL;
     if (usbntfs_on[s]) return "NTFS";
     if (usbfat_on[s]) return d->fat ? NULL : d->readonly ? "ext" : "exFAT";
-    if (d->mounted) return NULL;   /* Wii U formatted, mounted by Cafe OS */
+    if (d->mounted) return NULL;                /* Wii U formatted, mounted by Cafe OS */
     if (strstr(d->note, "NTFS")) return "NTFS"; /* NTFS that wouldn't mount */
     return raw_open(s) ? "unreadable" : NULL;
 }
