@@ -423,7 +423,7 @@ static bool img_detect(wimg_t *im, char *err, size_t errn)
         im->dstart = (0x20 + (u64)im->nidx * 4 + im->ssz - 1) / im->ssz * im->ssz;
     } else {
         im->kind = IMG_PLAIN;
-        im->size = im->f.size;
+        im->size = im->s ? im->s->size : im->f.size;
     }
     return true;
 }
