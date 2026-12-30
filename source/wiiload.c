@@ -362,12 +362,17 @@ static bool receive(conn_t *c, char *path, size_t pathsz, u8 *head, u32 *headn)
         vfs_remove(tmp, false);
         return false;
     }
-    vfs_remove(path, false);
-    if (!vfs_rename(tmp, path)) {
+    char bak[VFS_PATH_MAX + 8];
+    bool had_old = vfs_exists(path);
+    int bn = had_old ? snprintf(bak, sizeof(bak), "%s.gmwbak", path) : 0;
+    bool moved = !had_old || (bn > 0 && (size_t)bn < sizeof(bak) && vfs_rename(path, bak));
+    if (!moved || !vfs_rename(tmp, path)) {
+        if (moved && had_old) vfs_rename(bak, path);
         wl_log("Can't rename the upload");
         vfs_remove(tmp, false);
         return false;
     }
+    if (had_old) vfs_remove(bak, false);
     char sz[24];
     ui_fmt_size(sz, sizeof(sz), size);
     wl_log("Received %s (%s) from %u.%u.%u.%u", name, sz, c->ip >> 24, (c->ip >> 16) & 255, (c->ip >> 8) & 255,
@@ -427,8 +432,12 @@ static bool handle(const char *path, const u8 *head, u32 headn, int dev, char *l
         }
         mkdirs(dir);
         if (vfs_join(dest, sizeof(dest), dir, name)) {
-            if (vfs_exists(dest)) vfs_remove(dest, false);
-            if (vfs_rename(path, dest)) {
+            char bak[VFS_PATH_MAX + 8];
+            bool had_old = vfs_exists(dest);
+            int bn = had_old ? snprintf(bak, sizeof(bak), "%s.gmwbak", dest) : 0;
+            bool moved = !had_old || (bn > 0 && (size_t)bn < sizeof(bak) && vfs_rename(dest, bak));
+            if (moved && vfs_rename(path, dest)) {
+                if (had_old) vfs_remove(bak, false);
                 char shown[VFS_PATH_MAX];
                 vfs_shown_path(dest, shown, sizeof(shown));
                 wl_log("Installed %s", shown);
@@ -436,6 +445,7 @@ static bool handle(const char *path, const u8 *head, u32 headn, int dev, char *l
                 vfs_update_space(dev);
                 return false;
             }
+            if (moved && had_old) vfs_rename(bak, dest);
         }
         wl_log("Can't move it: kept GodModeU/wiiload/%s", name);
         return false;
