@@ -1717,7 +1717,7 @@ bool wud_menu(const char *path)
             break;
         }
         if (c == 3) {
-            char t[1536];
+            char t[1536] = "";
             size_t n = 0;
             for (int i = 0; i < d->nparts && n < sizeof(t) - 80; i++) {
                 char pn[0x20];
