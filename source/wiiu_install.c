@@ -1639,7 +1639,7 @@ void wud_dump_drive(void)
                 int k = snprintf(line, sizeof(line), "Skipped sector %u: 0x%011llX-0x%011llX, filled with zeros\n",
                                  (unsigned)bad[i], (unsigned long long)bad[i] * VFS_ODD_SECTOR,
                                  (unsigned long long)(bad[i] + 1) * VFS_ODD_SECTOR);
-                vfs_write(&lf, line, (u32)k);
+                if (k > 0) vfs_write(&lf, line, (u32)((size_t)k < sizeof(line) ? (size_t)k : sizeof(line) - 1));
             }
             vfs_close_checked(&lf);
         }
