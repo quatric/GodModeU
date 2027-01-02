@@ -232,7 +232,7 @@ drive*. Plug the drive in, then *Remount drives*. A bus-powered drive may need a
 * Wii U Pro Controllers and the GameCube adapter
 * USB game controllers, keyboards, mice and pen tablets
 * **Typing names** uses the Wii U's own on-screen keyboard on the GamePad. If it can't start, GodModeWii's character
-  roller is used.
+  roller is used. A Pro or Classic Controller's right stick moves the text cursor, as the GamePad's does.
 * **Aroma's plugin menu** opens over the app with its usual combo (L + Down + Minus).
 
 ### Launching

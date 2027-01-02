@@ -118,6 +118,70 @@ static void to_utf8(const char16_t *s, char *out, int max)
     out[o] = '\0';
 }
 
+/*
+ * The keyboard moves its text cursor with the GamePad's right stick only, so a Pro or Classic Controller's is
+ * done here. The applet has no way to ask where the cursor is: follow it from how the text changes.
+ */
+static char16_t seen[512];                          /* the text as of the last frame */
+static int caret, held_dir, held_frames;
+
+static int length(const char16_t *s)
+{
+    int n = 0;
+    while (s && s[n] && n < (int)(sizeof(seen) / sizeof(seen[0])) - 1) n++;
+    return n;
+}
+
+/* The cursor after `was` became `now`. Typing and deleting at `pos` is checked first, so runs of one letter
+ * don't throw it off; anything else (the highlighted name typed over) ends where the two stop differing. */
+static int caret_after(const char16_t *was, const char16_t *now, int pos)
+{
+    const int a = length(was), b = length(now), d = b - a;
+    const size_t c = sizeof(char16_t);
+    if (d > 0 && !memcmp(was, now, pos * c) && !memcmp(was + pos, now + pos + d, (a - pos) * c))
+        return pos + d;
+    if (d < 0 && pos + d >= 0 && !memcmp(was, now, (pos + d) * c) && !memcmp(was + pos, now + pos + d, (a - pos) * c))
+        return pos + d;
+    int head = 0, tail = 0;
+    while (head < a && head < b && was[head] == now[head]) head++;
+    while (tail < a - head && tail < b - head && was[a - 1 - tail] == now[b - 1 - tail]) tail++;
+    return head == a && head == b ? pos : b - tail;
+}
+
+static void text_changed(void)
+{
+    const char16_t *now = nn::swkbd::GetInputFormString();
+    const int n = length(now);
+    if (n == length(seen) && !memcmp(seen, now, n * sizeof(char16_t))) return;
+    caret = caret_after(seen, n ? now : u"", caret);
+    if (n) memcpy(seen, now, n * sizeof(char16_t));
+    seen[n] = 0;
+}
+
+/* -1, 0 or 1 from a Pro or Classic Controller's right stick */
+static int stick_dir(const KPADStatus &k)
+{
+    float x = 0;
+    if (k.extensionType == WPAD_EXT_PRO_CONTROLLER) x = k.pro.rightStick.x;
+    else if (k.extensionType == WPAD_EXT_CLASSIC || k.extensionType == WPAD_EXT_MPLUS_CLASSIC)
+        x = k.classic.rightStick.x;
+    return x > 0.5f ? 1 : x < -0.5f ? -1 : 0;
+}
+
+/* One step when pushed, then repeating while held */
+static void move_caret(int dir)
+{
+    if (dir != held_dir) held_frames = 0;
+    held_dir = dir;
+    if (!dir) return;
+    const int f = held_frames++;
+    if (f && (f < 24 || f % 6)) return;
+    int pos = caret + dir;
+    if (pos < 0 || pos > length(seen)) return;
+    caret = pos;
+    nn::swkbd::SetCursorPos(caret);
+}
+
 static void draw_tv(void) { nn::swkbd::DrawTV(); }
 static void draw_drc(void) { nn::swkbd::DrawDRC(); }
 
@@ -132,13 +196,24 @@ static void frame(void)
     nn::swkbd::ControllerInfo info;
     info.vpad = err == VPAD_READ_SUCCESS ? &vpad : nullptr;
     static KPADStatus kpad[4];
+    static int dir[4];                              /* kept over frames with no new sample */
     for (int ch = 0; ch < 4; ch++) {
         KPADError kerr = KPAD_ERROR_OK;
         memset(&kpad[ch], 0, sizeof(kpad[ch]));
-        if (KPADReadEx((KPADChan)ch, &kpad[ch], 1, &kerr) > 0 && kerr == KPAD_ERROR_OK)
+        if (KPADReadEx((KPADChan)ch, &kpad[ch], 1, &kerr) > 0 && kerr == KPAD_ERROR_OK) {
             info.kpad[ch] = &kpad[ch];
+            dir[ch] = stick_dir(kpad[ch]);
+        } else if (kerr != KPAD_ERROR_NO_SAMPLES) {
+            dir[ch] = 0;
+        }
     }
     nn::swkbd::Calc(info);
+    if (nn::swkbd::GetStateInputForm() == nn::swkbd::State::Visible) {
+        text_changed();
+        int any = 0;
+        for (int ch = 0; ch < 4 && !any; ch++) any = dir[ch];
+        move_caret(any);
+    }
     if (nn::swkbd::IsNeedCalcSubThreadFont()) nn::swkbd::CalcSubThreadFont();
     if (nn::swkbd::IsNeedCalcSubThreadPredict()) nn::swkbd::CalcSubThreadPredict();
     /* drawn once, for the screen its controller uses, and shown on both */
@@ -170,6 +245,10 @@ extern "C" int swkbd_input(const char *hint, char *buf, int maxlen)
         return -1;
     }
     nn::swkbd::MuteAllSound(false);
+    caret = length(init);                           /* it opens with the cursor at the end */
+    memcpy(seen, init, caret * sizeof(char16_t));
+    seen[caret] = 0;
+    held_dir = 0;
 
     int result;
     for (;;) {
